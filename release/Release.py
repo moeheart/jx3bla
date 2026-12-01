@@ -1,24 +1,30 @@
-# Created by moeheart at 11/13/2020
-# 发布流程。只能在Windows下运行。
-
+"""Publish an already verified HTTPS download via the production SSH account."""
+import argparse
 import json
-import urllib.request
-from Constants import *
 import subprocess
+from urllib.parse import urlencode, urlsplit
 
-if __name__ == "__main__":
-    #第一步：运行Release.ps1
-    #第二步：将生成的exe文件上传到网盘
-    #第三步：运行此脚本
-    
-    url = input("请记录下载链接：")
-    result = {"version": EDITION, "announcement": ANNOUNCEMENT, "updateurl": url}
-    Jdata = json.dumps(result)
-    jpost = {'jdata': Jdata}
-    print(jpost)
-    jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-    print(jparse)
-    print("准备更新……")
-    resp = urllib.request.urlopen(get_api_url('/setAnnouncement'), data=jparse)
-    print("更新完成！")
+from Constants import ANNOUNCEMENT, EDITION
 
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ssh-host', required=True, help="正式机 SSH 配置名")
+    parser.add_argument('--url', required=True, help="已验收的 HTTPS 下载地址")
+    args = parser.parse_args()
+    link = urlsplit(args.url)
+    if link.scheme != 'https' or not link.hostname or link.username or link.password:
+        parser.error('需要有效的 HTTPS 下载地址')
+    fields = dict(version=EDITION, announcement=ANNOUNCEMENT, updateurl=args.url)
+    body = urlencode({'jdata': json.dumps(fields, ensure_ascii=False)}).encode('ascii')
+    result = subprocess.run(
+        ['ssh', '--', args.ssh_host, 'curl -fsS --max-time 30 --data-binary @- '
+         'http://127.0.0.1:8009/setAnnouncement'],
+        input=body, stdout=subprocess.PIPE, check=True)
+    if json.loads(result.stdout).get('result') != 'success':
+        raise RuntimeError('正式服未确认公告写入')
+    print(f'公告已更新到 {EDITION}')
+
+
+if __name__ == '__main__':
+    main()

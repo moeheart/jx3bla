@@ -217,7 +217,7 @@ class PublicationTests(unittest.TestCase):
         refresh.RefreshStat()
         statements = [c.args[0] for c in self.cursor.execute.call_args_list]
         migration = statements.index("ALTER TABLE ReplayProStatRank MODIFY COLUMN records TEXT")
-        self.assertLess(migration, statements.index("DELETE FROM ReplayProStatRank WHERE name REGEXP %s"))
+        self.assertLess(migration, statements.index("SELECT name, number, records FROM ReplayProStatRank WHERE name REGEXP %s"))
         self.cursor.executemany.assert_called_once_with(
             "INSERT INTO ReplayProStatRank (name, number, records) VALUES (%s, %s, %s)", [(key, 2, values)])
         self.db.commit.assert_called_once_with()
@@ -253,14 +253,15 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse(any("DELETE FROM ReplayProStatRank" in c.args[0] for c in self.cursor.execute.call_args_list))
         self.open_url.assert_not_called()
 
-    def test_empty_active_scope_removes_only_obsolete_managed_keys(self):
+    def test_empty_active_scope_preserves_previous_publication(self):
         self.calculate.return_value = {}, []
         self.cursor.rowcount = 1
         self.cursor.fetchall.side_effect = [self.engines, [(self.keys[0], 1, "[12]")]]
         self.cursor.fetchone.side_effect = [(1,), ("text",), (0, 0), (self.previous,)]
-        refresh.RefreshStat()
+        with self.assertRaisesRegex(RuntimeError, "No eligible samples"):
+            refresh.RefreshStat()
         sql, args = next(c.args for c in self.cursor.execute.call_args_list
-                         if c.args[0].startswith("DELETE FROM ReplayProStatRank"))
+                         if c.args[0].startswith("SELECT name, number, records"))
         self.assertIn("WHERE name REGEXP %s", sql)
         for key in self.keys:
             self.assertIsNotNone(re.fullmatch(args[0], key))
@@ -268,7 +269,27 @@ class PublicationTests(unittest.TestCase):
                     "a-828-史朝义-stat-rdps-161", "a-794-阿史那承庆-835-rdps-161", "a-835-161"):
             self.assertIsNone(re.fullmatch(args[0], key))
         self.cursor.executemany.assert_not_called()
-        self.open_url.assert_called_once()
+        self.assertFalse(any(c.args[0].startswith("DELETE") for c in self.cursor.execute.call_args_list))
+        self.open_url.assert_not_called()
+
+    def test_production_dry_run_never_migrates_writes_notifies_or_commits(self):
+        self.cursor.fetchone.side_effect = [(1,), ("varchar(1280)",), (self.previous,)]
+        self.cursor.fetchall.side_effect = [self.engines, [(self.keys[0], 2, "[0]")]]
+        result = refresh.RefreshStat(dry_run=True)
+        self.assertEqual(result, {"dryRun": True, "edition": "161", "readRows": 0, "groups": 2, "changedGroups": 1,
+                                  "changedPersonalRows": 0, "rateEdition": self.previous})
+        self.assertTrue(all(c.args[0].startswith("SELECT") for c in self.cursor.execute.call_args_list))
+        self.cursor.executemany.assert_not_called()
+        self.db.commit.assert_not_called()
+        self.open_url.assert_not_called()
+
+    def test_existing_publication_only_replaces_changed_keys(self):
+        self.cursor.fetchall.side_effect = [self.engines, [(self.keys[0], 2, "[0]"), (self.keys[1], 2, "[old]")]]
+        self.cursor.rowcount = 1
+        refresh.RefreshStat()
+        changes, inserted = self.cursor.executemany.call_args_list
+        self.assertEqual(changes.args[1], [(self.keys[1].encode(),)])
+        self.assertEqual(inserted.args[1], [(self.keys[1], 2, "[1]")])
 
     def test_identical_distribution_does_not_write_or_advance_version(self):
         self.cursor.fetchall.side_effect = [self.engines, [(key, val["num"], val["value"])

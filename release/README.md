@@ -88,8 +88,8 @@ build/qt9-acceptance/candidate/MainWindow.exe --release-smoke-test --report buil
 
 1. 审核源码、版本公告和生成文件的变更；用准确文件路径暂存本次修改，检查 `git diff --cached --name-only` 和 `git diff --cached --check`，确保没有带入其他分析任务的文件。
 2. 提交，并确认当前分支与远端目标后推送。发布脚本没有自动提交或推送步骤。
-3. 将已验证的 `dist/j3jz.exe` 人工上传到发布网盘，确认用户可下载，再记录真实下载链接。
-4. 运行 `python -m release.Release`，输入该链接。此步骤会将 `Constants.py` 的版本号、公告和下载地址写入 `/setAnnouncement`，属于实际发布动作；只有文件上传成功后才执行。
+3. 将验收通过的 EXE 保存到正式站的版本化下载路径，或上传到发布网盘。从玩家使用的 HTTPS 链接回下载并核对文件长度与 SHA-256。
+4. 在冻结版本的源码目录执行 `python -m release.Release --ssh-host 正式机SSH别名 --url 已验证的HTTPS下载地址`。发布工具通过 SSH 在正式机本地提交公告。用旧版与新版的版本号分别访问正式站的 `/getAnnouncement`，核对版本、正文与下载地址。
 
 构建成功本身不代表下载链接、网盘文件或服务器公告已经更新。
 

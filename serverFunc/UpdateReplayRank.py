@@ -4,6 +4,7 @@
 import numpy as np
 import pymysql
 import configparser
+import argparse
 import json
 import time
 import math
@@ -197,7 +198,7 @@ def _percentiles(groups):
     return percentResults
 
 
-def _collect_snapshot(reader, edition):
+def _collect_snapshot(reader, edition, report=None):
     """Take a per-replay committed SQL/file pair; release shared locks after each batch."""
     best = {}
     candidates = []
@@ -219,6 +220,8 @@ def _collect_snapshot(reader, edition):
         finally:
             reader.rollback()  # Read-only transaction. Parsing takes place outside the lock.
         parsed = [(row, _parse_replay(row, text, strict=True)) for row, text in paired]
+        if report is not None:
+            report["readRows"] += len(parsed)
         battle_ids = tuple(sorted({row[16] for row, _ in parsed if row[16]}))
         try:
             # Actor uploads can replace the team file before a commit, or restore it on rollback.
@@ -266,7 +269,7 @@ def _rank_changes(records, percentiles, edition):
 
 # Protect a replay that was re-uploaded while percentile sampling was in progress.
 _RANK_INPUTS = {"server": 0, "id": 1, "occ": 2, "mapdetail": 5, "boss": 6, "shortID": 8,
-                "edition": 10, "editionfull": 11, "submittime": 15, "battleID": 16, "gameEdition": 31,
+                "edition": 10, "editionfull": 11, "battletime": 14, "submittime": 15, "battleID": 16, "gameEdition": 31,
                 "hold": 30, **STAT_ID, **{m + "Rank": i for m, i in RANK_ID.items()}}
 
 
@@ -275,10 +278,10 @@ def updatePercent(percentiles, cursor, candidates, edition):
     changes = _rank_changes(candidates, percentiles, edition)
     batch = list(islice(changes, 500))
     if not batch:
-        return
+        return 0
     outputs = [m + "Rank" for m in RANK_ID]
     fields = ["hash", *_RANK_INPUTS] + [f"{field} AS new_{field}" for field in outputs]
-    cursor.execute("CREATE TEMPORARY TABLE PendingReplayRanks ENGINE=InnoDB AS SELECT "
+    cursor.execute("CREATE TEMPORARY TABLE PendingReplayRanks (PRIMARY KEY (hash)) ENGINE=InnoDB AS SELECT "
                    + ", ".join(fields) + " FROM ReplayProStat WHERE 1=0")
     insert = "INSERT INTO PendingReplayRanks VALUES (" + ", ".join(["%s"] * len(fields)) + ")"
     expected = 0
@@ -288,21 +291,24 @@ def updatePercent(percentiles, cursor, candidates, edition):
         batch = list(islice(changes, 500))
     unchanged = " AND ".join(f"r.{field} <=> p.{field}" for field in _RANK_INPUTS)
     assignments = ", ".join(f"r.{field} = p.new_{field}" for field in outputs)
-    cursor.execute("UPDATE ReplayProStat r JOIN PendingReplayRanks p ON r.hash = p.hash "
+    cursor.execute("UPDATE PendingReplayRanks p STRAIGHT_JOIN ReplayProStat r FORCE INDEX(PRIMARY) ON r.hash = p.hash "
                    + "SET " + assignments + " WHERE r.mapdetail IN %s AND r.gameEdition=%s AND " + unchanged,
                    (tuple(_DAILY_MAP_NAMES), edition))
     if cursor.rowcount != expected:
         raise RuntimeError("Replay changed since percentile sampling; previous publication retained")
+    return expected
 
 
-def _publish_percentiles(db, connection_options, edition):
+def _publish_percentiles(db, connection_options, edition, dry_run=False):
+    report = {"edition": edition, "readRows": 0, "dryRun": dry_run}
     cursor = db.cursor()
     cursor.execute("SELECT GET_LOCK('jx3bla.refresh_replay_rank', 0)")
     if cursor.fetchone()[0] != 1:
         raise RuntimeError("Another replay rank refresh is already running")
     # Bootstrap a new installation before starting the publishing transaction.
-    cursor.execute("CREATE TABLE IF NOT EXISTS ReplayProStatRank (name VARCHAR(128), number INT, "
-                   "records TEXT) ENGINE=InnoDB DEFAULT CHARSET utf8mb4")
+    if not dry_run:
+        cursor.execute("CREATE TABLE IF NOT EXISTS ReplayProStatRank (name VARCHAR(128), number INT, "
+                       "records TEXT) ENGINE=InnoDB DEFAULT CHARSET utf8mb4")
     cursor.execute("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() "
                    "AND TABLE_NAME IN ('ReplayProStat', 'ActorStat', 'ReplayProStatRank', 'PreloadInfo')")
     engines = {name.lower(): engine for name, engine in cursor.fetchall()}
@@ -311,13 +317,13 @@ def _publish_percentiles(db, connection_options, edition):
     cursor.execute("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
                    "AND TABLE_NAME = 'ReplayProStatRank' AND COLUMN_NAME = 'records'")
     records_type = cursor.fetchone()
-    if records_type and records_type[0].lower() == "varchar(1280)":
+    if not dry_run and records_type and records_type[0].lower() == "varchar(1280)":
         # The 8.16 publisher could exceed this limit with 101 percentile values.
         # ALTER commits implicitly. Run it under the refresh lock before any rank writes.
         cursor.execute("ALTER TABLE ReplayProStatRank MODIFY COLUMN records TEXT")
     reader = pymysql.connect(**connection_options)
     try:
-        percentiles, candidates = _collect_snapshot(reader, edition)
+        percentiles, candidates = _collect_snapshot(reader, edition, report)
     finally:
         reader.close()
     # The map is the second field and the game stage is the last field.
@@ -325,18 +331,38 @@ def _publish_percentiles(db, connection_options, edition):
     key_pattern = r"^[^-]+-((835|836)-[^-]+-.+-.+|828-[^-]+-healerTiming[0-9]+B[0-9.]+Q[0-9.]+-thps)-%s$" % edition
     if any(not re.fullmatch(key_pattern, key) for key in percentiles):
         raise ValueError("Percentile sample outside the active official Luoyang scope")
-    updatePercent(percentiles, cursor, candidates, edition)
     entries = [(key, data["num"], data["value"]) for key, data in percentiles.items()]
     scope = (key_pattern,)
     cursor.execute("SELECT name, number, records FROM ReplayProStatRank WHERE name REGEXP %s", scope)
     published = cursor.fetchall()
-    if len(published) == len(entries) and set(published) == set(entries):
-        return False
-    cursor.execute("DELETE FROM ReplayProStatRank WHERE name REGEXP %s", scope)
-    if cursor.rowcount != len(published):
-        raise RuntimeError("Published percentile rows changed during refresh")
-    if entries:
-        cursor.executemany("INSERT INTO ReplayProStatRank (name, number, records) VALUES (%s, %s, %s)", entries)
+    previous_groups = {key: (num, value) for key, num, value in published}
+    if len(previous_groups) != len(published):
+        raise RuntimeError("Duplicate published Luoyang percentile key")
+    if published and not entries:
+        raise RuntimeError("No eligible samples; previous publication retained")
+    desired = {key: (num, value) for key, num, value in entries}
+    changed = sorted(key for key in previous_groups.keys() | desired.keys() if previous_groups.get(key) != desired.get(key))
+    report.update(groups=len(desired), changedGroups=len(changed))
+    if dry_run or not changed:
+        cursor.execute("SELECT datavalue FROM PreloadInfo WHERE datakey='rateEdition'")
+        generation = cursor.fetchone()
+        report["rateEdition"] = str(generation[0]) if generation else None
+    if dry_run:
+        report["changedPersonalRows"] = sum(1 for _ in _rank_changes(candidates, percentiles, edition))
+        return report
+    report["changedPersonalRows"] = updatePercent(percentiles, cursor, candidates, edition)
+    if not changed:
+        return report
+    if published:
+        cursor.execute("CREATE TEMPORARY TABLE PendingGroupChanges (name VARBINARY(512) PRIMARY KEY) ENGINE=InnoDB")
+        cursor.executemany("INSERT INTO PendingGroupChanges VALUES (%s)", [(key.encode(),) for key in changed])
+        cursor.execute("DELETE r FROM ReplayProStatRank r STRAIGHT_JOIN PendingGroupChanges p ON p.name=BINARY r.name "
+                       "WHERE r.name REGEXP %s", scope)
+        if cursor.rowcount != sum(key in previous_groups for key in changed):
+            raise RuntimeError("Published percentile rows changed during refresh")
+    inserts = [(key, *desired[key]) for key in changed if key in desired]
+    if inserts:
+        cursor.executemany("INSERT INTO ReplayProStatRank (name, number, records) VALUES (%s, %s, %s)", inserts)
     cursor.execute("SELECT COUNT(*), COALESCE(SUM(OCTET_LENGTH(name) + OCTET_LENGTH(records)), 0) "
                    "FROM ReplayProStatRank WHERE name REGEXP %s", scope)
     expected_bytes = sum(len(key.encode()) + len(value.encode()) for key, _, value in entries)
@@ -347,10 +373,12 @@ def _publish_percentiles(db, connection_options, edition):
     generation = max(int(time.time()), int(previous[0]) + 1 if previous else 0)
     cursor.execute("DELETE FROM PreloadInfo WHERE datakey = 'rateEdition'")
     cursor.execute("INSERT INTO PreloadInfo (datakey, datavalue) VALUES ('rateEdition', %s)", (str(generation),))
-    return True
+    report["rateEdition"] = str(generation)
+    return report
 
 
-def RefreshStat():
+def RefreshStat(dry_run=False):
+    start = time.monotonic()
     active_edition = _daily_edition(time.time())
     config = configparser.RawConfigParser()
     with open("settings.cfg", encoding="utf-8-sig") as stream:
@@ -360,7 +388,9 @@ def RefreshStat():
                               port=3306, charset="utf8mb4", autocommit=False)
     db = pymysql.connect(**connection_options)
     try:
-        published = _publish_percentiles(db, connection_options, active_edition)
+        report = _publish_percentiles(db, connection_options, active_edition, dry_run=dry_run)
+        if dry_run:
+            return report
         db.commit()
     except Exception:
         db.rollback()
@@ -368,11 +398,18 @@ def RefreshStat():
     finally:
         db.close()  # Also releases the refresh lock and the connection-local staging table.
 
-    if published:
+    if report["changedGroups"]:
         with urllib.request.urlopen("http://localhost:8009/refreshRateData", timeout=30) as response:
             if json.load(response).get("result") != "success":
                 raise RuntimeError("Percentiles committed, but API cache refresh failed")
+    report["cacheRefreshed"] = bool(report["changedGroups"])
+    report["seconds"] = round(time.monotonic() - start, 3)
+    return report
 
 
 if __name__ == "__main__":
-    RefreshStat()
+    parser = argparse.ArgumentParser(description="Refresh current Luoyang percentiles")
+    parser.add_argument("--dry-run", action="store_true", help="Compare the next generation without publishing it")
+    verdict = RefreshStat(dry_run=parser.parse_args().dry_run)
+    if verdict is not None:
+        print(json.dumps(verdict, ensure_ascii=False), flush=True)

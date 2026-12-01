@@ -130,26 +130,33 @@ def getAnnouncement():
 
 @app.route('/setAnnouncement', methods=['POST'])
 def setAnnouncement():
-    jdata = json.loads(request.form.get('jdata'))
-    print(jdata)
-    version = jdata["version"]
-    announcement = jdata["announcement"]
-    updateurl = jdata["updateurl"]
-    dataDict = {"version": version,
-                "announcement": announcement,
-                "updateurl": updateurl}
-
+    # The release operator connects over SSH. Nginx sets forwarding headers on
+    # public requests, even though its connection to Flask is also loopback.
+    if request.remote_addr not in ('127.0.0.1', '::1') or any(
+            header in request.headers for header in
+            ('Forwarded', 'X-Forwarded-For', 'X-Forwarded-Proto', 'X-Real-IP', 'Origin', 'Sec-Fetch-Site')):
+        abort(403)
+    try:
+        fields = json.loads(request.form['jdata'])
+        data = {key: fields[key] for key in ('version', 'announcement', 'updateurl')}
+        if not all(isinstance(value, str) and value.strip() for value in data.values()):
+            abort(400)
+        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', data['version']):
+            abort(400)
+        link = urllib.parse.urlsplit(data['updateurl'])
+        if link.scheme != 'https' or not link.hostname or link.username or link.password:
+            abort(400)
+    except (KeyError, TypeError, ValueError):
+        abort(400)
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
-    cursor = db.cursor()
-
-    for key in dataDict:
-        sql = '''DELETE FROM PreloadInfo WHERE datakey = "%s";''' % key
-        cursor.execute(sql)
-        sql = '''INSERT INTO PreloadInfo VALUES ("%s", "%s");''' % (key, dataDict[key])
-        cursor.execute(sql)
-    db.commit()
-    db.close()
-    
+    try:
+        cursor = db.cursor()
+        for key, value in data.items():
+            cursor.execute("DELETE FROM PreloadInfo WHERE datakey = %s", (key,))
+            cursor.execute("INSERT INTO PreloadInfo VALUES (%s, %s)", (key, value))
+        db.commit()
+    finally:
+        db.close()
     return jsonify({'result': 'success'})
 
 @app.route('/getAttribute', methods=['POST'])

@@ -213,6 +213,21 @@ class ServerCollectionTests(unittest.TestCase):
                                      (EDITION, ANNOUNCEMENT, download))
                     self.db.close.assert_called_once_with()
 
+    def test_announcement_write_requires_a_direct_maintenance_connection(self):
+        for peer, headers in [('203.0.113.9', {}), ('127.0.0.1', {'X-Real-IP': '127.0.0.1'}),
+                              ('::1', {'X-Forwarded-Proto': 'https'}), ('127.0.0.1', {'Origin': 'null'})]:
+            with self.subTest(peer=peer, headers=headers):
+                response = self.client.post('/setAnnouncement', headers=headers,
+                                            environ_overrides={'REMOTE_ADDR': peer})
+                self.assertEqual(response.status_code, 403)
+        self.db.commit.assert_not_called()
+        fields = dict(version='9.0.0', announcement='警长 "9.0"', updateurl='https://example.invalid/9.exe')
+        with patch.object(self.cursor, 'execute', wraps=self.cursor.execute) as execute:
+            response = self.client.post('/setAnnouncement', data={'jdata': json.dumps(fields)})
+            self.assertEqual(response.get_json(), {'result': 'success'})
+            execute.assert_any_call('INSERT INTO PreloadInfo VALUES (%s, %s)', ('announcement', fields['announcement']))
+        self.db.commit.assert_called_once_with()
+
     def test_discovery_and_download_recover_after_missed_cache_refresh(self):
         announcement = [('version', '8.16.8'), ('updateurl', 'url'), ('rateEdition', '42')]
         fresh = [('42', 'key', 1, '[0]')]
