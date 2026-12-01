@@ -3,6 +3,7 @@
 The optional local JCL fixtures are never uploaded: the client HTTP call is
 redirected to Flask's test client, and SQL/file persistence uses isolated fakes.
 """
+import gzip
 import hashlib
 import json
 from collections import Counter
@@ -10,7 +11,6 @@ from io import BytesIO
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
-from urllib.parse import parse_qs
 
 import test_server_collection as fixtures
 
@@ -143,14 +143,13 @@ class LuoyangUploadPipelineTests(unittest.TestCase):
                 anchors = [row["anchor"] for row in window.uploadData if row["type"] == "replay"]
                 received = []
 
-                def local_upload(url, *, data, timeout):
-                    self.assertEqual(url, "offline://uploadCombinedData")
-                    self.assertEqual(timeout, get_upload_timeout(len(data)))
+                def local_upload(request, *, timeout):
+                    self.assertEqual(request.full_url, "offline://uploadCombinedData")
+                    self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(request.data))))
                     self.assertGreater(timeout, 120)
-                    form = parse_qs(data.decode("utf-8"))
-                    response = self.client.post("/uploadCombinedData", data={"jdata": form["jdata"][0]})
+                    response = self.client.post("/uploadCombinedData", data=request.data, headers=dict(request.header_items()))
                     self.assertEqual(response.status_code, 200,
-                                     "payload=%d bytes; %s" % (len(data), response.get_data(as_text=True)))
+                                     "payload=%d bytes; %s" % (len(request.data), response.get_data(as_text=True)))
                     received.append(response.get_json())
                     return BytesIO(response.data)
 

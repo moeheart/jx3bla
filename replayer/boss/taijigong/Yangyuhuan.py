@@ -281,7 +281,7 @@ class YangyuhuanReplayer(SpecificReplayerPro):
         if self.bld.info.map == "太极宫":
             self.bh.critPeriodDesc = "暂无."
         if self.bld.info.map == "25人普通太极宫":
-            self.bh.critPeriodDesc = "[烽火]的两次承伤间隔期间.\n由于部分打法中需要快速抬血，chps在这里是有意义的。"
+            self.bh.critPeriodDesc = "两次[烽火]承伤之间的治疗区间。"
         if self.bld.info.map == "25人英雄太极宫":
             self.bh.critPeriodDesc = "待定."
 

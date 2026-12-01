@@ -102,6 +102,10 @@ from replayer.occ.Dps import DpsReplayer
 from replayer.occ.HuaJianYou import HuaJianYouReplayer
 
 from replayer.CombatTracker import CombatTracker
+from replayer.boss.luoyangzhizhan.SwordHealing import find_sword_windows
+from ConfigTools import get_custom_thps
+from data.PanelHealing import panel_timing
+from replayer.JclTimingHps import gu_huo_transfer, update_gu_huo_host
 from replayer.ZhenyanRecord import ZhenyanRecord
 
 
@@ -220,9 +224,14 @@ class ActorProReplayer(ReplayerBase):
         # allInfo["statDict"] = self.statDict
         # allInfo["potList"] = self.potList
         allInfo["battleTime"] = self.battleTime
-        allInfo["act"] = self.combatTracker.generateJson()
-        allInfo["mask"] = self.config.item["general"]["mask"]
+        allInfo["act"] = {key: value for key, value in self.combatTracker.generateJson().items()
+                          if key != "thpsCustom"}
         allInfo["attributeStatus"] = status
+        if getattr(self, "detail", {}).get("winReason"):
+            allInfo["winReason"] = self.detail["winReason"]
+            if self.detail.get("winInferred"):
+                allInfo["winEvidence"] = self.detail["winEvidence"]
+                allInfo["winInferred"] = True
         mark_recalculation(allInfo, self.bld.info.map, self.bossname)
 
         result["statistics"] = allInfo
@@ -340,7 +349,7 @@ class ActorProReplayer(ReplayerBase):
         self.strEquip = {}
 
         requests = {"server": self.bld.info.server, "players": []}
-        ad = AttributeDisplay()
+        ad = AttributeDisplay(table_cache=getattr(self.window, "equipmentTableCache", None))
         ea = EquipmentAnalyser(ad.ac.equipmentInfo)
         eee = ExcelExportEquipment()
         self.equipmentSourceNotes = {}
@@ -487,6 +496,34 @@ class ActorProReplayer(ReplayerBase):
 
         return 0  # 正确结束
 
+    def _resolve_boss_end(self, analyser):
+        times = analyser.trimTime()
+        if not analyser.win and not getattr(analyser, "completeAttemptFailed", False) and isLuoyangMap(self.mapDetail):
+            from replayer.boss.luoyangzhizhan.DamageVictory import apply_damage_verdict, damage_verdict
+            verdict = damage_verdict(analyser, self.bossAnalyseName, self.mapDetail,
+                                     times[0], times[1], self.bld.log[-1].time)
+            if verdict:
+                apply_damage_verdict(analyser, verdict)
+                analyser.detail["winInferred"] = True
+                times = analyser.trimTime()
+        return times
+
+    def _full_luoyang_attempt_won(self, analyser):
+        # FileLookUp's lastTry only describes file order. Check the complete
+        # encounter before discarding its last seconds as wipe cleanup.
+        probe = type(analyser)(self.bld, analyser.occDetailList, self.startTime, self.finalTime,
+                               self.battleTime, self.bossNamePrint, self.config)
+        probe.recordEquipment(self.equipmentDict)
+        probe.initBattle()
+        end = self.finalTime
+        for event in self.bld.log:
+            if self.startTime <= event.time <= end:
+                probe.analyseSecondStage(event)
+                if probe.trimmedFinalTime:
+                    end = min(end, probe.trimmedFinalTime)
+        self._resolve_boss_end(probe)
+        return bool(probe.win)
+
     def SecondStageAnalysis(self):
         '''
         第二阶段复盘.
@@ -534,7 +571,8 @@ class ActorProReplayer(ReplayerBase):
             "阿史那承庆": LuoyangAshinaChengqingReplayer,
             "史朝义": ShiChaoyiReplayer,
         }
-        if isLuoyangMap(self.mapDetail) and self.bossAnalyseName in luoyangReplayers:
+        luoyang_encounter = isLuoyangMap(self.mapDetail) and self.bossAnalyseName in luoyangReplayers
+        if luoyang_encounter:
             bossAnalyser = luoyangReplayers[self.bossAnalyseName](
                 self.bld, occDetailList, self.startTime, self.finalTime,
                 self.battleTime, self.bossNamePrint, self.config)
@@ -722,7 +760,9 @@ class ActorProReplayer(ReplayerBase):
             self.deathDict[line] = {"num": 0, "log": []}  # 重伤统计
             self.unusualDeathDict[line] = {"num": 0, "log": []}  # 非正常重伤统计
 
-        if not self.lastTry:
+        if not self.lastTry and luoyang_encounter:
+            bossAnalyser.completeAttemptFailed = not self._full_luoyang_attempt_won(bossAnalyser)
+        if not self.lastTry and (not luoyang_encounter or bossAnalyser.completeAttemptFailed):
             self.finalTime -= self.failThreshold * 1000
             if isLuoyangMap(self.mapDetail):
                 self.finalTime = max(self.startTime + 1, self.finalTime)
@@ -889,6 +929,8 @@ class ActorProReplayer(ReplayerBase):
 
                 if event.target in self.bld.info.player:
                     # if occdict[item[5]][0] != '0':
+                    if event.id == "3579" and event.caster in self.bld.info.player:
+                        update_gu_huo_host(self.guHuoTarget, event)
 
                     # data = self.checkFirst(item[5], data, occdict)
                     # if item[7] in self.actorSkillList and int(item[10]) != 2:
@@ -935,15 +977,13 @@ class ActorProReplayer(ReplayerBase):
                                     [event.time, self.bld.info.getSkillName(event.full_id), event.healEff, event.caster,
                                      1, event.effect, 0])
                         # 计算蛊惑
-                        if event.caster in self.guHuoTarget and self.guHuoTarget[event.caster] != "0" and int(
-                                int(event.healEff) / 2) > 2000:
-                            guHuo = self.guHuoTarget[event.caster]
-                            if guHuo in deathHitDetail:
-                                if len(deathHitDetail[guHuo]) >= 20:
-                                    del deathHitDetail[guHuo][0]
-                                deathHitDetail[guHuo].append(
-                                    [event.time, self.bld.info.getSkillName(event.full_id) + "(蛊惑)",
-                                     int(int(event.healEff) / 2), event.caster, 1, event.effect, 0])
+                        transfer = gu_huo_transfer(self.guHuoTarget, event)
+                        if transfer and transfer[1] > 2000 and transfer[0] in deathHitDetail:
+                            entries = deathHitDetail[transfer[0]]
+                            if len(entries) >= 20:
+                                del entries[0]
+                            entries.append([event.time, self.bld.info.getSkillName(event.full_id) + "(蛊惑推算)",
+                                            int(transfer[1]), event.caster, 1, event.effect, 0])
 
                 elif event.target in self.bld.info.npc:
                     # 检查反弹
@@ -1071,11 +1111,8 @@ class ActorProReplayer(ReplayerBase):
                 if event.id in ["15774", "17200"] and event.target in self.penalty2:  # buff精神匮乏
                     self.penalty2[event.target].setState(event.time, event.stack)
 
-                if event.id in ["2316"]:  # 蛊惑众生
-                    if event.stack == 1:
-                        self.guHuoTarget[event.caster] = event.target
-                    else:
-                        self.guHuoTarget[event.caster] = "0"
+                if event.id == "2316":
+                    update_gu_huo_host(self.guHuoTarget, event)
 
                 if event.id in ["6214"] and event.stack == 0 and event.target in deathHitDetail:  # 断禅语
                     if len(deathHitDetail[event.target]) >= 20:
@@ -1147,6 +1184,8 @@ class ActorProReplayer(ReplayerBase):
 
             elif event.dataType == "Death":  # 重伤记录
 
+                self.guHuoTarget = {owner: host for owner, host in self.guHuoTarget.items()
+                                    if event.id not in (owner, host[0])}
                 # if item[4] not in occdict or occdict[item[4]][0] == '0':
                 #     continue
 
@@ -1283,7 +1322,7 @@ class ActorProReplayer(ReplayerBase):
                 self.boostPredict[key]["id"] = "0"
 
         # 调整战斗时间
-        self.startTime, self.finalTime, self.battleTime = self.bossAnalyser.trimTime()
+        self.startTime, self.finalTime, self.battleTime = self._resolve_boss_end(self.bossAnalyser)
         self.battleTime += 1e-10  # 防止0战斗时间导致错误
 
         statDict, potList, detail, stunCounter = self.bossAnalyser.getResult()
@@ -1540,11 +1579,41 @@ class ActorProReplayer(ReplayerBase):
         目前实现了战斗的数值统计.
         '''
 
-        combatTracker = CombatTracker(self.bld.info, self.bh, self.occDetailList, self.zhenyanInfer, self.stunCounter,
-                                      self.boostPredict, self.baseAttribDict)
+        info = self.bld.info
+        markers = getattr(info, "recountMarkers", ())
+        panel_bounds = (min(self.startTime, self.bld.log[0].time) if self.bld.log else self.startTime,
+                        max(self.finalTime, self.bld.log[-1].time if self.bld.log else self.finalTime,
+                            markers[-1][3] if markers else self.finalTime))
+        panel_ms, panel_away = panel_timing(self.bld, getattr(info, "jclPath", None))
+        combatTracker = CombatTracker(info, self.bh, self.occDetailList, self.zhenyanInfer, self.stunCounter,
+                                      self.boostPredict, self.baseAttribDict, getattr(self, "bossAnalyseName", None),
+                                      custom_thps=get_custom_thps(getattr(self, "config", None)),
+                                      healing_bounds=(self.startTime, self.finalTime), panel_bounds=panel_bounds,
+                                      shield_panels=getattr(self, "panelAttribDict", None),
+                                      collect_recount=getattr(self, "collectRecountCredits", False))
 
-        for event in self.bld.log:
+        timing = getattr(combatTracker, "timing", None)
+        sword_starts = {}
+        if timing is not None:
+            timing.index_health(self.bld.log)
+            if combatTracker.swordHealingRows is not None:
+                windows = find_sword_windows(self.bld.log, info, self.bossAnalyseName, self.startTime, self.finalTime)
+                sword_starts = {window.start_index: window for window in windows}
+        for order, event in enumerate(self.bld.log):
+            if order in sword_starts:
+                combatTracker.recordSwordHealing(sword_starts[order], self.bld.log)
+            if timing is not None:
+                timing.source_order = order
+            if event.dataType == "Skill" and not self.startTime <= event.time <= self.finalTime:
+                combatTracker.recordPanelHeal(event)
             if event.time < self.startTime:
+                if timing is not None:
+                    if event.dataType == "Buff":
+                        timing.buff(event)
+                    elif event.dataType == "Death":
+                        timing.death(event.id)
+                    elif event.dataType == "Battle" and getattr(event, "isPlayerState", False):
+                        timing.player_state(event)
                 continue
             if event.time > self.finalTime:
                 continue
@@ -1552,16 +1621,25 @@ class ActorProReplayer(ReplayerBase):
                 combatTracker.recordSkill(event)
             elif event.dataType == "Buff":
                 combatTracker.recordBuff(event)
+            elif event.dataType == "Death" and timing is not None:
+                timing.death(event.id)
+            elif event.dataType == "Battle" and timing is not None and getattr(event, "isPlayerState", False):
+                timing.player_state(event)
             elif event.dataType == "Shout":
                 combatTracker.recordShout(event)
 
-        combatTracker.export(self.battleTime, self.bh.sumTime("dps"), self.bh.sumTime("healer"), self.stunCounter)
+        # A truncated JCL can end on the grant with no subsequent skill packets.
+        if len(self.bld.log) in sword_starts:
+            combatTracker.recordSwordHealing(sword_starts[len(self.bld.log)], self.bld.log)
+        combatTracker.export(self.battleTime, self.bh.sumTime("dps"), self.bh.sumTime("healer"), self.stunCounter,
+                             panel_time=panel_ms, panel_away=panel_away)
         self.combatTracker = combatTracker
         if combatTracker.rdpsStatus.get("status") in ("incomplete", "estimated"):
             self.attributeStatus.update(combatTracker.rdpsStatus)
         if self.attributeStatus.get("status") in ("incomplete", "estimated"):
             self.detail["rdpsStatus"] = getattr(combatTracker, "rdpsStatus", self.attributeStatus)
         byName = {self.bld.info.getName(player): player for player in self.bld.info.player}
+        thps_players = getattr(combatTracker, "thps", {}).get("player", {})
         for row in self.statDict:
             player = byName[row["name"]]
             # Boss mechanics initially count direct damage. Replace that value
@@ -1570,6 +1648,9 @@ class ActorProReplayer(ReplayerBase):
             row["rdps"] = int(combatTracker.getRdps(player, "rdps"))
             row["ndps"] = int(combatTracker.getRdps(player, "ndps"))
             row["hps"] = int(combatTracker.getRhps(player, "hps"))
+            row["rhps"] = int(combatTracker.getRhps(player, "rhps"))
+            if player in thps_players:
+                row["thps"] = int(thps_players[player]["hps"])
             row["rdpsRank"] = row["scoreRank"] = -1
             row["rdpsRankNum"] = row["scoreRankNum"] = 0
             row["rdpsStatus"] = self.attributeStatus.get("status", "supported")
@@ -1616,6 +1697,8 @@ class ActorProReplayer(ReplayerBase):
         actorData["beginTime"] = self.beginTime  # 这个是具体的时间戳
         actorData["mapid"] = getIDFromMap(self.mapDetail)
         actorData["win"] = self.win
+        if self.detail.get("winInferred"):
+            actorData["winInferred"] = True
         actorData["bossBh"] = self.bh
         actorData["battleDict"] = self.battleDict
         actorData["deathDict"] = self.deathDict
@@ -1655,7 +1738,8 @@ class ActorProReplayer(ReplayerBase):
             #                               "10t",
             #                               "21d", "21t", "22d", "23", "24", "25", "211", "212d", "213", "214",
             #                               "215"] and rdps != 0:
-            elif rdps != 0:
+            elif rdps != 0 or (getOccType(self.occDetailList[id]) == "healer"
+                               and id in getattr(self.combatTracker, "thps", {}).get("player", {})):
                 replayer = DpsReplayer(self.config, self.fileNameInfo, self.path, self.bldDict, self.window, name,
                                        actorData, self.occDetailList[id])
             if replayer is not None:
@@ -1674,6 +1758,10 @@ class ActorProReplayer(ReplayerBase):
                         self.statDict[i]["ndps"] = ndps
                         self.statDict[i]["rdpsRank"] = rdpsRank["percent"]
                         self.statDict[i]["rdpsRankNum"] = rdpsRank.get("num", 0)
+                        timing_rank = replayer.result["rank"].get("healer", {}).get("thps")
+                        if timing_rank and timing_rank.get("num", 0) > 0:
+                            self.statDict[i]["thpsRank"] = timing_rank["percent"]
+                            self.statDict[i]["thpsRankNum"] = timing_rank["num"]
                         if score is not None:
                             self.statDict[i].update(score=score, scoreRank=scoreRank["percent"],
                                                     scoreRankNum=scoreRank.get("num", 0))
@@ -1715,7 +1803,6 @@ class ActorProReplayer(ReplayerBase):
         self.config = config
         self.failThreshold = config.item["actor"]["failthreshold"]  # BOSS失败时倒推的秒数
         self.win = 0
-        self.mask = config.item["general"]["mask"]
         self.bldDict = bldDict
         self.fileNameInfo = fileNameInfo
         self.path = path

@@ -2,6 +2,7 @@
 # 输出复盘的通用方法。尝试将共享的部分尽可能提取。
 
 from replayer.ReplayerBase import ReplayerBase
+from tools.HealingRank import personal_healing, sword_healer_rows
 from replayer.BattleHistory import BattleHistory, SingleSkill
 from tools.Names import *
 from tools.Functions import *
@@ -87,7 +88,14 @@ class DpsReplayer(ReplayerBase):
         self.result["skill"]["healer"]["ohps"] = self.result["dps"]["stat"].get("ohps", 0)
         self.result["skill"]["healer"]["hps"] = self.result["dps"]["stat"].get("hps", 0)
         self.result["skill"]["healer"]["rhps"] = self.result["dps"]["stat"].get("rhps", 0)
-        self.result["skill"]["healer"]["ahps"] = self.result["dps"]["stat"].get("ahps", 0)
+        if getOccType(self.occCode) == "healer":
+            personal = personal_healing(self.act, self.mykey)
+            row = dict(self.result["skill"]["healer"], occ=self.occCode, name=self.myname)
+            row.update(heal=row["ohps"], healEff=row["hps"])
+            if "thps" in personal:
+                row["thps"] = self.result["skill"]["healer"]["thps"] = int(personal["thps"]["hps"])
+            table = [row, *sword_healer_rows(self.act, self.bld.info, self.mykey)]
+            self.result["healer"] = {**personal, "table": table}
 
         self.getRankFromStat(self.occ)
         self.result["rank"] = self.rank
@@ -126,8 +134,7 @@ class DpsReplayer(ReplayerBase):
         player = self.mykey
         res = {"rhps": int(self.act.getRhps(player)),
                "hps": int(self.act.getRhps(player, "hps")),
-               "ahps": int(self.act.getRhps(player, "ahps")),
-               "phps": int(self.act.getRhps(player, "ohps")),
+               "ohps": int(self.act.getRhps(player, "ohps")),
                "rdps": int(self.act.getRdps(player)),
                "ndps": int(self.act.getRdps(player, "ndps")),
                "mrdps": int(self.act.getRdps(player, "mrdps")),
@@ -344,7 +351,6 @@ class DpsReplayer(ReplayerBase):
         self.result["overall"]["sumTimeEffPrint"] = parseTime(self.result["overall"]["sumTimeEff"] / 1000)
         self.result["overall"]["sumTimeDpsEff"] = self.bossBh.sumTime("dps")
         self.result["overall"]["dataType"] = self.bld.dataType
-        self.result["overall"]["mask"] = self.config.item["general"]["mask"]
         self.result["overall"]["win"] = self.win
 
     def completeFirstState(self):
@@ -567,7 +573,6 @@ class DpsReplayer(ReplayerBase):
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, actorData)
         self.haste = 100  # 默认指定一段加速
-        self.public = 1  # 暂时强制公开，反正没什么东西  TODO 更改设置中的选项，简化内容
         self.myname = myname
         self.occ = OCC_PINYIN_DICT[myocc]
         self.occCode = myocc

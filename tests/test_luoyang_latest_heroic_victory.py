@@ -1,7 +1,7 @@
 """Optional original missed clears through Actor, rank quality and real upload form.
 
-Set JX3BLA_HEROIC_LOG_DIR. Database/files/HTTP are isolated test doubles;
-original player logs and payloads never leave this machine.
+Set JX3BLA_HEROIC_LOG_DIR. The Flask test client uses an in-memory database
+fixture and writes replay files in a private temporary directory.
 """
 import copy
 import gc

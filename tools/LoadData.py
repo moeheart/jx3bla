@@ -1,6 +1,20 @@
 # Created by moeheart at 09/06/2021
 # 读取数据的方法库，维护从jx3dat, jcl读取数据的方法。
 
+import re
+
+
+_SCALAR = r"(?:-?[0-9]+|true|false)"
+_INDEXED = rf"\[-?[0-9]+\]={_SCALAR}"
+# JCL 13 has ten fields, with an optional validity flag. JCL 21 has eight
+# scalar fields followed by the combat-result table. Other layouts use the Lua reader.
+_BUFF_TABLE = re.compile(rf"\{{({_SCALAR}(?:,{_SCALAR}){{9,10}})\}}\r?")
+_SKILL_TABLE = re.compile(rf"\{{({_SCALAR}(?:,{_SCALAR}){{7}}),"
+                         rf"\{{((?:{_INDEXED}(?:,{_INDEXED})*)?)\}}\}}\r?")
+_RESULT_FIELD = re.compile(rf"\[(-?[0-9]+)\]=({_SCALAR})")
+_POSITIONS = tuple(str(index) for index in range(1, 12))
+
+
 class LuaTableAnalyserToDict():
     '''
     LuaTable到dict形式的python dict的解析类，中间维护一个显示百分比的算法。
@@ -32,7 +46,8 @@ class LuaTableAnalyserToDict():
             if nowi > self.nextI:
                 self.lastPercent += 1
                 if self.hasWindow:
-                    self.window.setNotice({"t2": "已完成：%d%%" % self.lastPercent, "c2": "#0000ff"})
+                    self.window.setNotice({"t2": "已读取：%d%%" % self.lastPercent, "c2": "#0000ff",
+                                           "readPercent": self.lastPercent})
                 self.nextI = int((self.lastPercent + 1) * self.maxn / 100)
 
             c = self.s[nowi]
@@ -76,6 +91,21 @@ class LuaTableAnalyserToDict():
             if nowi >= maxn:
                 break
         return nowDict, nowi
+
+    def analyseJcl(self, kind, payload):
+        """Read common Buff and skill layouts; preserve Lua spelling, including numeric keys."""
+        if not self.hasWindow:
+            if kind == "13":
+                match = _BUFF_TABLE.fullmatch(payload)
+                if match:
+                    return dict(zip(_POSITIONS, match[1].split(",")))
+            elif kind == "21":
+                match = _SKILL_TABLE.fullmatch(payload)
+                if match:
+                    fields = dict(zip(_POSITIONS, match[1].split(",")))
+                    fields["9"] = dict(_RESULT_FIELD.findall(match[2]))
+                    return fields
+        return self.analyse(payload, delta=1)
 
     def analyse(self, s, delta=8):
         '''

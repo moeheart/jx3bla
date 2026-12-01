@@ -73,6 +73,7 @@ class SingleDataBuff(SingleData):
         self.frame = int(item[1])
         # JCL Buff slot identifies concurrent instances of the same ID/level.
         self.instanceID = item[5].get("3")
+        self.isInitial = item[5].get("8") in (True, "true", "1", 1)
         # The plugin's BUFF_UPDATE schema calls field 11 bIsValid. An
         # inactive instance can retain nonzero stacks until it is deleted.
         self.isValid = item[5].get("11", "true") not in (False, "false", "0", 0)
@@ -149,6 +150,9 @@ class SingleDataSkill(SingleData):
                       int(item[5]["9"].get("4", 0))
         self.damageEff = int(item[5]["9"].get("13", 0))
         self.fullResult = item[5]["9"]
+        # JCL 21 的独立会心标志。结果表自身的 [7] 是吸血。
+        critical = item[5].get("7")
+        self.isCritical = None if critical is None else critical in (True, "true", "1", 1)
         # JCL emits reflected damage as a separate resultType=1 record with
         # result[5], retaining the original attacker and defender. Keep those
         # identities and ordinary damage intact; the tracker owns attribution.
@@ -290,6 +294,7 @@ class SingleDataBattle(SingleData):
         '''
         self.time = int(item[3])
         self.id = item[5]["1"]
+        self.isPlayerState = item[4] == "5"
         self.fight = item[5]["2"]
         if self.fight == "true":
             self.fight = 1

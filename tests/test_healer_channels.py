@@ -17,7 +17,7 @@ class HealerChannelTests(unittest.TestCase):
         healer.bh, healer.bossBh = BattleHistory(0, 6000), BattleHistory(0, 6000)
         healer.bossBh.badPeriodHealerLog = [[0, 0], [4500, 1]]
         healer.bossBh.critPeriodDesc, healer.bossBh.critPeriodSum = "", 0
-        healer.act = SimpleNamespace(rhps={"player": {}})
+        healer.act = SimpleNamespace(rhps={"player": {}}, hps={"player": {}}, ohps={"player": {}})
         healer.result = {"skill": {}, "overall": {"sumTimeEff": 4500}}
         line = [None, "泷雾", ["28541", "28540", "45815", "45816"], "16221", True, 12, True, True, 0, 1]
         line[0] = SkillCounterAdvance(line, 0, 6000, 0, exclude=healer.bossBh.badPeriodHealerLog)

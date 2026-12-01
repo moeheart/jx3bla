@@ -8,11 +8,12 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, QUrl, Signal, Slot, 
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox,
+    QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea, QSpinBox,
     QStackedWidget, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from ConfigTools import Config, ensure_user_uuid
+from ConfigTools import Config, ensure_user_uuid, parse_thps_parameters
+from tools.Functions import calculFramesAfterHaste, healer_gcd_thresholds
 from Constants import get_api_url
 from window.LicenseText import LICENSE_TEXT
 
@@ -22,6 +23,10 @@ HEALERS = (("xiangzhi", "相知"), ("lingsu", "灵素"), ("lijing", "离经易�
 LINKS = (("复盘指南", "https://www.jx3box.com/bps/31349"),
          ("帮助文档", "https://wwe.lanzouy.com/iKY8Ayggt4j"),
          ("更新记录", "https://github.com/moeheart/jx3bla/blob/master/update.md"))
+RECOUNT_WRITE_WARNING = (
+    '<p style="color: #b42318"><b>这是一个写操作，存在被认定为“修改客户端”的可能性，请自行评估风险。'
+    '如果官方认定此功能违规，本工具会在第一时间将此功能移除。</b></p>'
+)
 
 
 def load_desktop_config(path):
@@ -31,6 +36,44 @@ def load_desktop_config(path):
     if not path.exists():
         config.printSettings()
     return config
+
+
+def _confirm_recount_write(parent, question, description="", accept="确认开启", decline="取消"):
+    box = QMessageBox(QMessageBox.Icon.Warning, "在游戏内查看警长复盘", question, parent=parent)
+    box.setOption(QMessageBox.Option.DontUseNativeDialog)
+    box.setTextFormat(Qt.TextFormat.RichText)
+    box.setInformativeText(description + RECOUNT_WRITE_WARNING)
+    enable = box.addButton(accept, QMessageBox.ButtonRole.AcceptRole)
+    later = box.addButton(decline, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(later)
+    box.setEscapeButton(later)
+    box.exec()
+    return box.clickedButton() is enable
+
+
+def offer_recount_writeback(config, parent):
+    """Offer this feature once when launching the desktop with a new or upgraded INI."""
+    general = config.item["general"]
+    if general["recountwritebackriskseen"]:
+        return
+    if general["recountwriteback"]:
+        enabled = _confirm_recount_write(parent, "是否继续将解析结果写入茗伊战斗统计？",
+                                         "<p>你已在旧版中开启回写，请阅读以下风险说明后选择是否继续使用。</p>",
+                                         "继续启用", "关闭回写")
+    elif general["recountwritebackintro"]:
+        return
+    else:
+        enabled = _confirm_recount_write(parent, "是否将解析结果写入茗伊战斗统计？",
+                "<p>开启后，手动解析和实时模式都会查找同场茗伊存档，新增一份「首领名（解析）」。"
+                "在游戏里的输出、治疗和化解统计中，可分别查看 rDPS、rHPS 和 tHPS。</p>"
+                "<p>默认仅回写当前激活的副本。你可以在「设置 → 日志与上传」中关闭回写，"
+                "或勾选「回写非主流副本」以包含其他副本。</p>", "立即开启", "稍后再说")
+    try:
+        config.saveSettings({"general": {"recountwritebackintro": 1, "recountwritebackriskseen": 1,
+                                         "recountwriteback": int(enabled)}})
+    except (OSError, ValueError) as exc:
+        config.item["general"]["recountwriteback"] = 0
+        QMessageBox.warning(parent, "无法保存回写设置", f"本次启动已关闭回写。请在「设置 → 日志与上传」中重试。\n{exc}")
 
 
 def _account_request(endpoint, **fields):
@@ -43,7 +86,7 @@ class _Signals(QObject):
     completed = Signal(str, object, str)
 
 
-class _Job(QRunnable):
+class RequestJob(QRunnable):
     def __init__(self, name, work):
         super().__init__()
         self.name = name
@@ -82,6 +125,7 @@ class SettingsDialog(QDialog):
         self.resize(640, 535)
         self.config = config
         self.fields = {}
+        self.saved_changes = {}
         self.jobs = {}
         self._closed = False
         self._account_loaded = False
@@ -102,6 +146,9 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.status)
         layout.addWidget(self.buttons)
         self._general()
+        display = self._page("本地显示")
+        mask = self._check(display, "general", "mask", "名称打码")
+        mask.setToolTip("在本机用代称显示玩家。已保存的复盘也会立即切换，悬停团队表中的玩家名称可查看全名。")
         self._actor()
         self._healers()
         self._user()
@@ -120,8 +167,8 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(scroll, title)
         return form
 
-    def _text(self, section, key):
-        entry = QLineEdit(str(self.config.item[section][key]))
+    def _text(self, section, key, default=""):
+        entry = QLineEdit(str(self.config.item[section].get(key, default)))
         entry.setObjectName(section + "." + key)
         self.fields[section, key] = entry.text
         return entry
@@ -129,49 +176,75 @@ class SettingsDialog(QDialog):
     def _check(self, form, section, key, text):
         box = QCheckBox(text)
         box.setObjectName(section + "." + key)
-        box.setChecked(bool(self.config.item[section][key]))
+        box.setChecked(bool(self.config.item[section].get(key, 0)))
         self.fields[section, key] = lambda: int(box.isChecked())
         form.addRow(box)
+        return box
 
-    def _number(self, form, section, key, label):
+    def _number(self, section, key):
         box = QSpinBox()
         box.setRange(0, 2147483647)
         box.setValue(int(self.config.item[section][key]))
         box.setObjectName(section + "." + key)
         self.fields[section, key] = box.value
-        form.addRow(label, box)
+        return box
 
-    def _choice(self, form, section, key, label, choices):
-        combo = QComboBox()
-        for name, value in choices:
-            combo.addItem(name, value)
-        combo.setCurrentIndex(max(0, combo.findData(self.config.item[section][key])))
-        combo.setObjectName(section + "." + key)
-        self.fields[section, key] = combo.currentData
-        form.addRow(label, combo)
-        return combo
+    def _healer_haste(self, group):
+        rating = self._number(group, "speed")
+        presets = QPushButton()
+        presets.setAutoDefault(False)
+        presets.setObjectName(group + ".hastePresets")
+        presets.setToolTip("选择 50 级、无额外加速效果时，基础 24 帧公共调息各档的最低加速等级。")
+        menu = QMenu(presets)
+        for minimum, frames in healer_gcd_thresholds():
+            action = menu.addAction(f"{minimum} 点 · {frames} 帧")
+            action.triggered.connect(lambda checked=False, value=minimum: rating.setValue(value))
+        presets.setMenu(menu)
+        def show_frames(value):
+            presets.setText(f"基础公共调息 {calculFramesAfterHaste(value, 24)} 帧")
+        rating.valueChanged.connect(show_frames)
+        show_frames(rating.value())
+        return _row(rating, presets)
 
     def _general(self):
         form = self._page("日志与上传")
         self.game_path = self._text("general", "jx3path")
         form.addRow("正式服目录", _row(self.game_path, _button("选择…", lambda: self._browse(self.game_path))))
-        self.datatype = self._choice(form, "general", "datatype", "日志格式",
-                                     [("JCL", "jcl"), ("JX3DAT（历史明文格式）", "jx3dat")])
+        writeback = self._check(form, "general", "recountwriteback", "将解析结果写入茗伊战斗统计")
+        writeback.setToolTip("手动解析和实时模式都会查找同场茗伊存档，默认仅回写当前激活的副本。")
+        noncurrent = self._check(form, "general", "recountwritebacknoncurrent", "回写非主流副本")
+        noncurrent.setStyleSheet("QCheckBox { margin-left: 20px; }")
+        noncurrent.setToolTip("勾选后，当前激活范围以外的副本也会生成解析副本。")
+        noncurrent.setEnabled(writeback.isChecked())
+        writeback.toggled.connect(noncurrent.setEnabled)
+        for option in (writeback, noncurrent):
+            option.toggled.connect(self._confirm_writeback_option)
         form.addRow("团队名", self._text("general", "team"))
-        for key, label in (("autoupload", "分析后自动上传"), ("mask", "名称打码"),
-                           ("color", "门派染色"), ("text", "保存文本结果"), ("trivia", "生成摘要统计")):
-            self._check(form, "general", key, label)
+        self._check(form, "general", "public", "公开所有心法的个人复盘")
+
+    @Slot(bool)
+    def _confirm_writeback_option(self, checked):
+        option = self.sender()
+        if checked and not _confirm_recount_write(self, f"是否开启「{option.text()}」？"):
+            option.setChecked(False)
 
     def _actor(self):
         form = self._page("团队复盘")
-        self._check(form, "actor", "active", "启用团队复盘")
-        self._number(form, "actor", "failthreshold", "拉脱末尾无效秒数")
+        form.addRow("拉脱末尾无效秒数", self._number("actor", "failthreshold"))
         entry = self._text("actor", "filter")
         entry.setPlaceholderText("s6746,b17933,b6131")
         form.addRow("时间轴过滤列表", entry)
 
     def _healers(self):
         form = self._page("治疗复盘")
+        self.thps_custom = self._check(form, "general", "thpscustom", "另算自定义 tHPS（仅本地展示）")
+        self.thps_seconds = self._text("general", "thpsseconds", "50")
+        self.thps_share = self._text("general", "thpsshare", "0.2")
+        for label, field in (("时间半衰期（秒）", self.thps_seconds), ("个人份额 q", self.thps_share)):
+            form.addRow(label, field)
+            field.setEnabled(self.thps_custom.isChecked())
+            self.thps_custom.toggled.connect(field.setEnabled)
+        form.addRow(QLabel("排名使用首领与难度的标准参数。"))
         selector = QComboBox()
         pages = QStackedWidget()
         for group, label in HEALERS:
@@ -179,18 +252,12 @@ class SettingsDialog(QDialog):
             page = QWidget()
             details = QFormLayout(page)
             self._check(details, group, "active", "启用此心法复盘")
-            self._number(details, group, "speed", "手动加速等级")
+            details.addRow("手动加速等级（50 级）", self._healer_haste(group))
             self._check(details, group, "speedforce", "始终使用手动加速")
-            self._check(details, group, "public", "公开此心法的个人复盘")
-            if group == "xiangzhi":
-                self._check(details, group, "caltank", "统计坦克心法覆盖率")
             pages.addWidget(page)
         selector.currentIndexChanged.connect(pages.setCurrentIndex)
         form.addRow("治疗心法", selector)
         form.addRow(pages)
-        self.public_id = QLineEdit()
-        self.public_id.setPlaceholderText("公开复盘编号或哈希")
-        form.addRow("在线复盘", _row(self.public_id, _button("打开", self._open_replay)))
 
     def _user(self):
         form = self._page("用户")
@@ -219,14 +286,6 @@ class SettingsDialog(QDialog):
         if path:
             entry.setText(path)
 
-    def _open_replay(self):
-        replay = self.public_id.text().strip()
-        if not replay or not replay.isascii() or not replay.isalnum():
-            self.status.setText("请填写有效的复盘编号或哈希。")
-            return
-        self._start("url", lambda: get_api_url("/showReplayPro.html", {"id": replay}),
-                    lambda url: QDesktopServices.openUrl(QUrl(url)))
-
     def _tab_changed(self, index):
         if index == self.account_tab and self.config.userUuid and not self._account_loaded:
             self._refresh_user()
@@ -254,7 +313,7 @@ class SettingsDialog(QDialog):
     def _start(self, name, work, callback):
         if name in self.jobs:
             return
-        job = _Job(name, work)
+        job = RequestJob(name, work)
         self.jobs[name] = (job, callback)
         job.signals.completed.connect(self._complete)
         QThreadPool.globalInstance().start(job)
@@ -276,13 +335,24 @@ class SettingsDialog(QDialog):
             (self.user_status if name == "account" else self.status).setText(f"操作未完成：{exc}")
 
     def _save(self, changes):
+        if "recountwriteback" in changes.get("general", {}):
+            changes["general"]["recountwritebackintro"] = 1
+            if changes["general"]["recountwriteback"]:
+                changes["general"]["recountwritebackriskseen"] = 1
         if changes:
             self.config.saveSettings(changes)
+        self.saved_changes = changes
         super().accept()
 
     def accept(self):
         if self._saving_account:
             return
+        if self.thps_custom.isChecked():
+            try:
+                parse_thps_parameters(self.thps_seconds.text(), self.thps_share.text())
+            except ValueError as error:
+                self.status.setText(str(error))
+                return
         changes = {}
         for (group, key), read in self.fields.items():
             value = read()

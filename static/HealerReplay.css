@@ -23,11 +23,24 @@
 }
 
 #healer{
+    overflow: auto;
     position: absolute;
     width: 310px;
     height: 150px;
     left: 430px;
     top: 10px;
+}
+
+#healing-guide:not([hidden]){
+    display: inline-block;
+    margin: 2px;
+    padding: 2px 8px;
+    border: 1px solid #777;
+    border-radius: 3px;
+    color: #222;
+    background: #f5f5f5;
+    font-size: 13px;
+    text-decoration: none;
 }
 
 #qixue{

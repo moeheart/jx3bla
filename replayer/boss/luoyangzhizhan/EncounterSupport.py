@@ -31,7 +31,9 @@ class EncounterReplayer(GeneralReplayer):
         self.detail["winEvidence"] = []
         self.finalized = False
         self.lastMainDamage = None
+        self.lastMainDamageTarget = None
         self.pendingCombatEnd = None
+        self.respawnedCombatEnd = None
         self.detail["endEvidence"] = []
         self.damageContributions = []
         self.mechanicContributions = []
@@ -65,7 +67,9 @@ class EncounterReplayer(GeneralReplayer):
             self.recordContribution(event, key)
             if targets == self.MAIN_IDS:
                 self.pendingCombatEnd = None
+                self.respawnedCombatEnd = None
                 self.lastMainDamage = event.time
+                self.lastMainDamageTarget = event.target
                 self.bh.setMainTarget(event.target)
             return True
         return False
@@ -124,14 +128,25 @@ class EncounterReplayer(GeneralReplayer):
     def observeCombatEnd(self, event):
         """Keep a candidate until all events rule out a temporary combat exit."""
         self.victoryEvidence.observe(event)
-        if event.dataType != "Battle" or self.template(event.id) not in self.MAIN_IDS:
+        if event.dataType not in ("Battle", "Scene") or self.template(event.id) not in self.MAIN_IDS:
             return
-        if event.fight != 0:
+        if event.dataType == "Scene":
+            if event.enter and self.lastMainDamageTarget == event.id:
+                # After a wipe the boss can spawn again while the recorder is
+                # still running. Keep the old exit for trimming a failed pull,
+                # but it can no longer corroborate a victory on the new spawn.
+                self.respawnedCombatEnd = self.pendingCombatEnd
+                self.pendingCombatEnd = None
+                self.lastMainDamageTarget = None
+            return
+        if event.fight:
             self.pendingCombatEnd = None
-        elif (self.lastMainDamage is not None
-              and 0 <= event.time-self.lastMainDamage <= 5000):
+            self.respawnedCombatEnd = None
+            if self.lastMainDamageTarget == event.id:
+                self.lastMainDamageTarget = None
+        elif self.lastMainDamageTarget == event.id and 0 <= event.time-self.lastMainDamage <= 5000:
             self.pendingCombatEnd = {"time": event.time, "rule": "main_npc_left_combat",
-                "template": self.template(event.id), "lastMainDamage": self.lastMainDamage}
+                "npcID": event.id, "template": self.template(event.id), "lastMainDamage": self.lastMainDamage}
 
     def applyCombatEnd(self):
         evidence = self.victoryEvidence.resolve()
@@ -141,6 +156,8 @@ class EncounterReplayer(GeneralReplayer):
                 if row.get("time") == evidence["time"] and row.get("rule") == evidence["rule"]:
                     row.update(evidence)
         candidate = self.pendingCombatEnd
+        if candidate is None and not self.win:
+            candidate = self.respawnedCombatEnd
         if candidate is None:
             return
         previous = min(self.finalTime, self.trimmedFinalTime or self.finalTime)

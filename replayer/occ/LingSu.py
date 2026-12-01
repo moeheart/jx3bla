@@ -982,7 +982,6 @@ class LingSuReplayer(HealerReplay):
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, myname, actorData)
         self.haste = config.item["lingsu"]["speed"]
-        self.public = config.item["lingsu"]["public"]
         self.occ = "lingsu"
         self.occCode = "212h"
         self.occPrint = "灵素"

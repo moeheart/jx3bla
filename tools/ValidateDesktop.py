@@ -216,7 +216,7 @@ def verify_library(log_dir, pattern, player, output):
     with tempfile.TemporaryDirectory() as temporary, checked_callbacks():
         ini = Path(temporary)/'config.ini'
         config = load_desktop_config(ini)
-        config.saveSettings({'general':{'basepath':str(log_dir.resolve()),'mask':1,'autoupload':0},
+        config.saveSettings({'general':{'basepath':str(log_dir.resolve()),'mask':1},
                              **{h:{'active':1} for h in ('lingsu','lijing','xiangzhi','yunchang','butian')}})
         for cached in (False, True):
             shell = DesktopWindow(load_desktop_config(ini), services=False, discover=True)

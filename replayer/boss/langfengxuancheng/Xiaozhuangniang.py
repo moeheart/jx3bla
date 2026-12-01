@@ -8,7 +8,6 @@ from replayer.boss.langfengxuancheng.WinEvidence import append_unique, filter_re
     format_evidence_report, find_shout_win_reason, allow_damage_win_fallback, template_id_match
 from replayer.boss.langfengxuancheng.TimelineDebug import recordTimelineScene, recordTimelineShout, \
     printDebugTimeline
-from replayer.boss.langfengxuancheng.Trivia import LangfengTriviaRecorder
 
 
 class XiaozhuangniangWindow(SpecificBossWindow):
@@ -62,10 +61,6 @@ class XiaozhuangniangReplayer(GeneralReplayer):
 
     def recordDeath(self, item, deathSource):
         pass
-
-    def recordTriviaDeath(self, event):
-        if self.triviaRecorder.enabled and event.id in self.bld.info.player:
-            self.triviaRecorder.record_event("Dead", self.bld.info.getName(event.id), event.time)
 
     def collectShoutCandidates(self, event):
         if event.content not in ['""', ""]:
@@ -178,7 +173,6 @@ class XiaozhuangniangReplayer(GeneralReplayer):
             self.collectShoutCandidates(event)
         elif event.dataType == "Death":
             self.collectDeathCandidates(event)
-            self.recordTriviaDeath(event)
         elif event.dataType == "Scene":
             recordTimelineScene(self, event)
             self.collectChestCandidates(event)
@@ -213,7 +207,6 @@ class XiaozhuangniangReplayer(GeneralReplayer):
         self.detail["winEvidenceReport"] = format_evidence_report(self.bossName, evidence, recommendation)
         self.detail["P1Time"] = int(self.phaseTime[1] / 1000)
         printDebugTimeline(self)
-        self.triviaRecorder.flush(self.finalTime, self.battleTime, self.win)
 
     def initBattle(self):
         self.initBattleBase()
@@ -247,6 +240,3 @@ class XiaozhuangniangReplayer(GeneralReplayer):
         self.chestCandidates = []
         self.sceneCandidates = []
         self.damageByNpc = {}
-        self.triviaRecorder = LangfengTriviaRecorder(self.config, self.bossName, self.bld.info.battleTime,
-                                                     self.startTime)
-        self.triviaRecorder.add_player_names(self.statDict)

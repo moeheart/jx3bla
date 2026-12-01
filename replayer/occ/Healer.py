@@ -3,6 +3,7 @@
 
 from replayer.ReplayerBase import ReplayerBase
 from replayer.occ.HealingChannel import HealingChannel, channel_efficiencies
+from tools.HealingRank import personal_healing, sword_healer_rows
 
 from replayer.BattleHistory import BattleHistory, SingleSkill
 from tools.Names import *
@@ -15,6 +16,10 @@ import time
 from bisect import bisect_left
 
 class HealerReplay(ReplayerBase):
+    config_groups = {
+        'xiangzhi': 'xiangzhi', 'lingsu': 'lingsu', 'lijingyidao': 'lijing',
+        'yunchangxinjing': 'yunchang', 'butianjue': 'butian',
+    }
 
     # (JCL Cast IDs, canonical pulse ID from skillInfo, pulses per channel)
     gcdChannel = None
@@ -86,7 +91,7 @@ class HealerReplay(ReplayerBase):
             self.result["skill"]["general"]["efficiency"] = self.bh.getNormalEfficiency()
         else:
             self.result["skill"]["general"].update(channel_efficiencies(self.bh, channelLog))
-        self.result["skill"]["general"]["rdps"] = self.myHealStat.get("rdps", 0)
+        self.result["skill"]["general"]["rdps"] = int(self.act.getRdps(self.mykey))
         self.result["skill"]["general"]["ndps"] = self.myHealStat.get("ndps", 0)
         self.result["skill"]["general"]["mrdps"] = self.myHealStat.get("mrdps", 0)
         self.result["skill"]["general"]["mndps"] = self.myHealStat.get("mndps", 0)
@@ -98,8 +103,8 @@ class HealerReplay(ReplayerBase):
         self.result["skill"]["healer"]["ohps"] = self.myHealStat.get("ohps", 0)
         self.result["skill"]["healer"]["hps"] = self.myHealStat.get("hps", 0)
         self.result["skill"]["healer"]["rhps"] = self.myHealStat.get("rhps", 0)
-        self.result["skill"]["healer"]["ahps"] = self.myHealStat.get("ahps", 0)
-        self.result["skill"]["healer"]["chps"] = self.myHealStat.get("chps", 0)
+        if "thps" in self.myHealStat:
+            self.result["skill"]["healer"]["thps"] = self.myHealStat["thps"]
 
         self.getRankFromStat(self.occ)
         self.result["rank"] = self.rank
@@ -178,41 +183,39 @@ class HealerReplay(ReplayerBase):
             bh.badPeriodHealerLog = self.bossBh.badPeriodHealerLog
 
         # 计算团队治疗区(Part 3)
-        self.result["healer"] = {"table": [], "numHealer": 0, "chpsDescription": self.bossBh.critPeriodDesc, "chpsDuration": self.bossBh.critPeriodSum}
+        self.result["healer"] = {"table": [], "numHealer": 0, **personal_healing(self.act, self.mykey)}
 
         self.myHealStat = {}
-        for player in self.act.rhps["player"]:
-            if player in self.healerDict:
+        thps = getattr(self.act, "thps", {})
+        axis_players = thps.get("player", {})
+        for player in dict.fromkeys((*self.act.rhps["player"], *axis_players, *self.act.hps["player"], *self.act.ohps["player"])):
+            if player in self.healerDict or getOccType(self.actorData["occDetailList"].get(player)) == "healer":
                 self.result["healer"]["numHealer"] += 1
                 res = {"rhps": int(self.act.getRhps(player)),
                        "rdps": int(self.act.getRdps(player)),
                        "ndps": int(self.act.getRdps(player, "ndps")),
                        "mrdps": int(self.act.getRdps(player, "mrdps")),
                        "mndps": int(self.act.getRdps(player, "mndps")),
-                       "name": self.act.rhps["player"][player]["name"],
-                       "occ": self.bld.info.player[player].occ}
+                       "name": self.bld.info.getName(player),
+                       "occ": self.actorData["occDetailList"].get(player, self.bld.info.player[player].occ)}
+                if player in axis_players:
+                    res["thps"] = int(axis_players[player]["hps"])
                 if player in self.act.hps["player"]:
                     res["hps"] = int(self.act.hps["player"][player]["hps"])
                 else:
                     res["hps"] = 0
-                if player in self.act.ahps["player"]:
-                    res["ahps"] = int(self.act.ahps["player"][player]["hps"])
-                else:
-                    res["ahps"] = 0
                 if player in self.act.ohps["player"]:
                     res["ohps"] = int(self.act.ohps["player"][player]["hps"])
                 else:
                     res["ohps"] = 0
-                if player in self.act.chps["player"]:
-                    res["chps"] = int(self.act.chps["player"][player]["hps"])
-                else:
-                    res["chps"] = 0
                 res["heal"] = res.get("ohps", 0)
                 res["healEff"] = res.get("hps", 0)
                 if player == self.mykey:
                     self.myHealStat = res
                 self.result["healer"]["table"].append(res)
-        self.result["healer"]["table"].sort(key=lambda x: -x["rhps"])
+        if self.act.rhps.get("displayPlayers") or thps.get("displayPlayers"):
+            self.result["healer"]["table"].extend(sword_healer_rows(self.act, self.bld.info))
+        self.result["healer"]["table"].sort(key=lambda x: -x.get("rhps", 0))
 
     def handleGcdSkill(self, event):
         '''
@@ -493,8 +496,6 @@ class HealerReplay(ReplayerBase):
         self.result["overall"]["sumTimeEffPrint"] = parseTime(self.result["overall"]["sumTimeEff"] / 1000)
         self.result["overall"]["sumTimeDpsEff"] = self.bossBh.sumTime("dps")
         self.result["overall"]["dataType"] = self.bld.dataType
-        self.result["overall"]["calTank"] = self.config.item["xiangzhi"]["caltank"]
-        self.result["overall"]["mask"] = self.config.item["general"]["mask"]
         self.result["overall"]["win"] = self.win
 
     def completeFirstState(self):
@@ -555,9 +556,9 @@ class HealerReplay(ReplayerBase):
             self.result["equip"]["crit"] = res["会心等级"]
             self.result["equip"]["critpowPercent"] = parseCent(res.get("会效", 0)) + "%"
             self.result["equip"]["critpow"] = res["会效等级"]
-            self.result["equip"]["hastePercent"] = parseCent(res.get("加速", 0)) + "%"
+            self.result["equip"]["hastePercent"] = f'{res.get("加速", 0):.2%}'
             self.result["equip"]["haste"] = res["加速等级"]
-            if not self.config.item["xiangzhi"]["speedforce"]:
+            if not self.config.item[self.config_groups[self.occ]]["speedforce"]:
                 self.haste = self.result["equip"]["haste"]
             self.result["equip"]["raw"] = strEquip
 

@@ -53,13 +53,9 @@ class ConfigPathLookupTests(unittest.TestCase):
             "jx3path": EntryFixture(r"D:\CurrentGame"),
             "basepath": EntryFixture(self.original_basepath),
         }
-        self.datatype = "jcl"
         self.window.frameInfo = {"Frame1": {
             name: {"entry": entry} for name, entry in self.entries.items()
         }}
-        self.window.frameInfo["Frame1"]["datatype"] = {
-            "var": SimpleNamespace(get=lambda: self.datatype),
-        }
         lookup_patch = patch("window.ConfigWindow.FileLookUp")
         warning_patch = patch("window.ConfigWindow.messagebox.showwarning")
         self.lookup = lookup_patch.start().return_value
@@ -132,7 +128,6 @@ class ConfigPathLookupTests(unittest.TestCase):
         self.window.get_path()
         self.entries["jx3path"].value = r"E:\CorrectedGame"
         self.entries["playername"].value = "重新选择的角色"
-        self.datatype = "jx3dat"
         self.lookup.initFromConfig.return_value = self.real_directory
 
         self.window.get_path()
@@ -140,7 +135,7 @@ class ConfigPathLookupTests(unittest.TestCase):
         general = self.lookup.initFromConfig.call_args.args[0].item["general"]
         self.assertEqual(general["jx3path"], r"E:\CorrectedGame")
         self.assertEqual(general["playername"], "重新选择的角色")
-        self.assertEqual(general["datatype"], "jx3dat")
+        self.assertEqual(general["datatype"], "jcl")
         self.assertEqual(general["basepath"], "")
         self.assertEqual(self.entries["basepath"].get(), self.real_directory)
         self.assertEqual(self.entries["playername"].get(), "重新选择的角色")

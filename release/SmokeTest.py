@@ -110,7 +110,7 @@ def check_upload_payloads(window, actor):
     assert battle["statistics"]["act"]["rdpsStatus"] == actor.combatTracker.rdpsStatus
     for name in ("ndps", "mndps", "hps", "rhps"):
         value = battle["statistics"]["act"][name]["sum"]
-        assert math.isfinite(value) and value >= 0, (name, value)
+        assert math.isfinite(value) and (name in ("hps", "rhps") or value >= 0), (name, value)
     for row in replays:
         data = row["data"]
         assert data["hash"] and data["battleID"] == battle["hash"]
@@ -118,7 +118,7 @@ def check_upload_payloads(window, actor):
         for group, names in (("general", ("ndps", "mndps")), ("healer", ("hps", "rhps"))):
             for name in names:
                 value = data["statistics"]["skill"][group][name]
-                assert math.isfinite(value) and value >= 0, (group, name, value)
+                assert math.isfinite(value) and (name in ("hps", "rhps") or value >= 0), (group, name, value)
     assert [row["id"] for row in rows] == list(range(len(rows)))
     payload = {"data": [{key: row[key] for key in ("type", "data", "id")} for row in rows]}
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
@@ -255,7 +255,9 @@ def check_replays(entries, report_path):
     from tools.ValidateLuoyang import ValidationWindow, replay
     from tools.ValidateDesktop import check_result_views
     from tools.Attribute import CURRENT_GAME_EDITION
+    from tools.Functions import getOccType
     from tools.RecordQuality import is_effect_warning_only
+    from replayer.HealingIntervals import interval_stats
 
     results = []
     window = capture_uploads(ValidationWindow())
@@ -271,13 +273,51 @@ def check_replays(entries, report_path):
             actor = replay(path, window, healers=True)
             queue_summary, raw_payload = check_upload_payloads(window, actor)
             assert actor.battleTime > 0 and actor.statDict
-            assert len(actor.occResult) == len(actor.statDict)
+            victory = {"win": actor.win, "winReason": actor.detail.get("winReason"),
+                       "winInferred": bool(actor.detail.get("winInferred"))}
+            for key, expected in entry.get("expectedVictory", {}).items():
+                assert key in victory and victory[key] == expected, (path.name, key, expected, victory)
             tracker = actor.combatTracker
+            roster = {row['name'] for row in actor.statDict}
+            assert len(roster) == len(actor.statDict) and set(actor.occResult) <= roster
+            missing = roster.difference(actor.occResult)
+            inactive = []
+            for player, occ in actor.occDetailList.items():
+                if actor.bld.info.getName(player) in missing:
+                    assert getOccType(occ) == 'dps' and tracker.ndpsCast[player].sum == 0
+                    assert tracker.getRdps(player) == 0
+                    inactive.append(occ)
+            assert len(inactive) == len(missing)
+            assert sorted(inactive) == sorted(entry.get('expectedInactiveDps', [])), (path.name, inactive)
             assert tracker.rdpsStatus['gameEdition'] == CURRENT_GAME_EDITION
             totals = {name: getattr(tracker, name)['sum']
-                      for name in ('ndps', 'mndps', 'rdps', 'mrdps', 'hps', 'ahps', 'rhps')}
-            assert all(math.isfinite(value) and value >= 0 for value in totals.values())
+                      for name in ('ndps', 'mndps', 'rdps', 'mrdps', 'hps', 'rhps')}
+            assert all(math.isfinite(value) and (name in ('hps', 'rhps') or value >= 0) for name, value in totals.items())
             damage = check_damage_conservation(tracker)
+            intervals = tracker.healingIntervals
+            interval_players = interval_stats(intervals, [(0, intervals['durationMs'])])['players']
+            assert not hasattr(tracker, 'ahps') and not hasattr(tracker, 'chps')
+            absorb_grants = tracker.rhps.get('audit', {}).get('absorbPressureByBuff', {})
+            if 'expectedAbsorbs' in entry:
+                assert set(absorb_grants) == set(entry['expectedAbsorbs']), (path.name, absorb_grants)
+            expected = entry.get('expectedHealing', {})
+            for metric_name, readings in expected.items():
+                metric = getattr(tracker, metric_name)
+                assert metric.get('modelRevision') == readings['revision']
+                player = next(row for row in metric['player'].values() if row['name'] == readings['name'])
+                assert math.isclose(player['hps'], readings['hps'], rel_tol=1e-9), (path.name, metric_name, player['hps'])
+            for metric_name in ('hps', 'rhps', 'thps'):
+                metric = getattr(tracker, metric_name, {})
+                if metric_name != 'hps' and metric.get('status') != 'available':
+                    continue
+                for player, summary in metric.get('player', {}).items():
+                    if player not in actor.bld.info.player:
+                        continue
+                    by_skill = sum(rec['sum'] for rec in summary['namedSkill'].values())
+                    assert math.isclose(by_skill, summary['sum'], rel_tol=1e-9, abs_tol=1e-6), metric_name
+                    account = interval_players[player]
+                    assert math.isclose(account['sum'][metric_name], summary['sum'], rel_tol=1e-9, abs_tol=1e-6), metric_name
+                    assert math.isclose(account['perSecond'][metric_name], summary['hps'], rel_tol=1e-9, abs_tol=1e-6), metric_name
             metric = ('ndps' if actor.attributeStatus.get('status') == 'incomplete'
                       and not actor.attributeStatus.get('estimatedPlayers')
                       and not is_effect_warning_only(actor.detail) else 'rdps')
@@ -285,7 +325,7 @@ def check_replays(entries, report_path):
             assert values == sorted(values, reverse=True), (actor.bossAnalyseName, metric)
             wujie = []
             for player, occ in actor.occDetailList.items():
-                if occ.endswith('w'):
+                if occ.endswith('w') and actor.bld.info.getName(player) not in missing:
                     assert actor.bld.info.getName(player) in actor.occResult
                     wujie.append({'occ': occ, 'damage': tracker.ndpsCast[player].sum,
                                   'healing': tracker.hpsCast[player].sum})
@@ -300,11 +340,16 @@ def check_replays(entries, report_path):
             queue_summary['localPayload'] = payload_path.name
         results.append({'file': path.name, 'boss': actor.bossAnalyseName,
                         'players': len(actor.statDict), 'specializationReplays': len(actor.occResult),
-                        'win': actor.win, 'uploadEnabled': bool(actor.upload),
+                        **victory, 'uploadEnabled': bool(actor.upload),
                         'seconds': actor.battleTime / 1000,
                         'attributeStatus': actor.detail.get('attributeStatus'),
                         'rdpsStatus': tracker.rdpsStatus, 'totals': totals,
                         'damage': damage, 'displayOrderMetric': metric,
+                        'healing': {'panelSource': tracker.hps.get('timingSource'), 'panelAudit': tracker.hps.get('audit'),
+                                    'rhpsRevision': tracker.rhps.get('modelRevision'),
+                                    'thpsRevision': getattr(tracker, 'thps', {}).get('modelRevision'),
+                                    'absorbPressureByBuff': absorb_grants,
+                                    'intervalPlayers': len(interval_players)},
                         'wujie': wujie, 'uploadQueue': queue_summary, 'ui': 'constructed'})
         report_path.write_text(json.dumps(results, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return str(report_path)

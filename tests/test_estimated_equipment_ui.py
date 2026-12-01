@@ -63,7 +63,7 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
         table.EndOfLine()
         window.constructCommonLine(table, {
             "name": "玩家", "occ": "5h" if healer else "4p", "rdps": 1234,
-            "ndps": 987, "hps": 321, "score": 88, "rdpsRank": 99, "scoreRank": 90,
+            "ndps": 987, "hps": 321, "thps": 456, "thpsRank": 72, "thpsRankNum": 8, "score": 88, "rdpsRank": 99, "scoreRank": 90,
             "rdpsStatus": window.detail["attributeStatus"]["status"],
             "equipmentEstimated": {"samples": 2} if estimated else None,
             "equip": {"score": "", "sketch": "", "forge": ""},
@@ -87,8 +87,7 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
         window = self.boss(status)
         row = self.boss_row(window, healer=True, estimated=False)
         self.assertEqual(row[0], "玩家")
-        self.assertEqual(row[1], "88")
-        self.assertEqual(row[2], "仅供参考")
+        self.assertEqual((row[1], row[2]), ("456", "72"))
         banner = "\n".join(label.cget("text") for label in labels(window.window))
         self.assertIn(EQUIPMENT_FALLBACK_WARNING, banner)
         self.assertIn(status["reason"], banner)
@@ -106,20 +105,19 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
         self.assertIn("部分装备特效尚未核验", banner)
         self.assertNotIn(EQUIPMENT_FALLBACK_WARNING, banner)
 
-    def test_effect_warning_keeps_healer_score_and_never_shows_stale_percentile(self):
+    def test_effect_warning_does_not_hide_standard_thps(self):
         status = {"status": "incomplete", "staticAttributes": "available",
                   "unmodeledEffects": ["附魔11272: atExecuteScript"]}
         window = self.boss(status)
         row = self.boss_row(window, healer=True, estimated=False)
-        self.assertEqual(row[1], "88")
-        self.assertEqual(row[2], "仅供参考")
+        self.assertEqual((row[1], row[2]), ("456", "72"))
 
-    def test_qualified_rows_use_rdps_and_score_percentiles_for_the_shown_metric(self):
+    def test_qualified_rows_use_rdps_and_thps_percentiles_for_the_shown_metric(self):
         window = self.boss({"status": "supported", "staticAttributes": "available"})
         dps = self.boss_row(window, estimated=False)
         healer = self.boss_row(window, healer=True, estimated=False)
         self.assertEqual((dps[1], dps[2]), ("1234", "99"))
-        self.assertEqual((healer[1], healer[2]), ("88", "90"))
+        self.assertEqual((healer[1], healer[2]), ("456", "72"))
 
     def test_unknown_target_still_blocks_effect_only_reference_path(self):
         status = {"status": "incomplete", "staticAttributes": "available",
@@ -145,7 +143,7 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
             return {"player": {"player": player}}
 
         act = SimpleNamespace(time=10000, rdpsStatus=status)
-        for stat in ("rhps", "hps", "ahps", "ohps", "chps", "rdps", "ndps", "mrdps", "mndps"):
+        for stat in ("rhps", "thps", "hps", "ohps", "rdps", "ndps", "mrdps", "mndps"):
             data = metric(stat.endswith("hps"))
             if stat in ("rdps", "mrdps"):
                 data.update(deepcopy(status))
@@ -169,6 +167,41 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
         self.assertEqual(window.window.state(), "withdrawn")
         self.root.update_idletasks()
         self.assertLessEqual(window.attributeWarningLabel.winfo_reqheight(), 60)
+
+    def test_tracker_links_the_guide_only_from_healing_metrics(self):
+        window = self.tracker({"status": "supported"})
+        url = "https://jx3healingcodex.moeheart.cn/chapters/rhps-and-thps"
+        with patch("window.CombatTrackerWindow.webbrowser.open") as launch:
+            for key in ("rhps", "hps", "thps", "rdps"):
+                window.setStat(key)
+                visible = key in ("rhps", "thps")
+                self.assertEqual(bool(window.healingGuideButton.winfo_manager()), visible)
+                if visible:
+                    window.healingGuideButton.invoke()
+                    launch.assert_called_once_with(url)
+                    launch.reset_mock()
+
+    def test_tracker_sword_filter_switches_time_and_skill_rows_for_both_healing_metrics(self):
+        window = self.tracker({"status": "supported"})
+        window.act.info = SimpleNamespace(boss="田承嗣")
+        for metric, score in ((window.act.rhps, 80), (window.act.thps, 90)):
+            metric["displayPlayers"] = {"*s1": dict(metric["player"]["player"], name="*玩家（剑1）",
+                swordNumber=1, sumTime=2000, adjustedTime=2000, effectiveTime=2000,
+                hps=score, sumPerSec=score, namedSkill={"剑上治疗": {"num": 1, "sum": 2*score, "percent": 1}})}
+        window.setStat("rhps")
+        self.assertEqual(window.bars[0][0].cget("text"), "玩家")
+        self.assertEqual(window.bars[0][2].cget("text"), "1234")
+        window.swordButtons[1].invoke()
+        for key, expected in (("rhps", "80"), ("thps", "90")):
+            window.setStat(key)
+            self.assertEqual(window.bars[0][0].cget("text"), "玩家")
+            self.assertEqual(window.bars[0][2].cget("text"), expected)
+            self.assertEqual(window.bars[1][0].cget("text"), "")
+            self.assertEqual(window.table[0][0].cget("text"), "剑上治疗")
+            self.assertEqual(window.table[0][3].cget("text"), expected)
+        self.assertFalse(window.swordButtons[2].winfo_manager())
+        window.setStat("hps")
+        self.assertFalse(window.swordButtons[1].winfo_manager())
 
     def test_effect_warning_tracker_keeps_rdps_details_and_labels_reference(self):
         status = {"status": "incomplete", "staticAttributes": "available",

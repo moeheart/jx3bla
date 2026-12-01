@@ -3,6 +3,7 @@ from replayer.boss.General import GeneralReplayer
 from window.SpecificBossWindow import SpecificBossWindow
 from replayer.boss.luoyangzhizhan.LuoyangEvidence import (
     npc_matches, record_target_damage, record_reflected_target_damage, record_call_buff, set_confirmed_win,
+    is_ten_player, boss_chest,
     record_environment, record_hit, record_phase, record_shout, finalize_evidence, render_boss_window,
 )
 
@@ -65,6 +66,11 @@ class YimanTwinsReplayer(GeneralReplayer):
     def initBattle(self):
         super().initBattle()
         self.activeBoss = "伊曼双子"
+        self.tenPlayer = is_ten_player(self)
+        if self.tenPlayer:
+            self.NIGHT, self.FIRE = ("138932",), ("138933",)
+            self.MAIN = self.NIGHT + self.FIRE
+            self.SOURCES = self.MAIN + self.SOURCES
         self.detail["heroic"] = any(npc_matches(self, npc_id, ("139373", "139376")) for npc_id in self.bld.info.npc)
         self.initPhase(4, 1)
         self.lastMainDamage = None
@@ -96,7 +102,7 @@ class YimanTwinsReplayer(GeneralReplayer):
                 elif label == "双子战败" and self.lastMainDamage is not None and 0 <= event.time - self.lastMainDamage <= 5000:
                     set_confirmed_win(self, event.time, "逐焰本体战败喊话及近期本体伤害")
         elif event.dataType in ("Scene", "Death"):
-            if npc_matches(self, event.id, ("140056", "140097")) and (event.dataType == "Death" or event.enter):
+            if boss_chest(self, event, "140032", ("140056", "140097")):
                 set_confirmed_win(self, event.time, "伊曼专属宝箱")
             elif event.dataType == "Death" and npc_matches(self, event.id, self.MAIN):
                 self.deadBosses.add(str(self.bld.info.npc[event.id].templateID))

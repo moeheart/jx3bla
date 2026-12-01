@@ -5,6 +5,7 @@ from window.ReplayTimeline import ReplayTimeline
 from replayer.ReplayerBase import ReplayerBase
 from replayer.occ.Healer import HealerReplay
 from replayer.occ.HealingChannel import HealingChannel
+from replayer.JclTimingHps import update_gu_huo_host
 from replayer.BattleHistory import BattleHistory, SingleSkill
 from replayer.TableConstructor import TableConstructor, ToolTip
 from tools.Names import *
@@ -113,7 +114,7 @@ class BuTianJueWindow(HealerDisplayWindow):
         info2Displayer = SingleSkillDisplayer(self.result["skill"], self.rank)
         info2Displayer.setSingle("int", "rDPS", "general", "rdps")
         info2Displayer.setSingle("percent", "沐风覆盖率", "mufeng", "cover")
-        info2Displayer.setSingle("int", "蛊惑HPS", "ghzs", "hps")
+        info2Displayer.setSingle("int", "蛊惑估算HPS", "ghzs", "hps")
         info2Displayer.setSingle("percent", "仅GCD效率", "general", "efficiency")
         info2Displayer.setSingle("percent", "战斗效率", "general", "efficiencyNonGcd")
         info2Displayer.export_text(frame5, 7)
@@ -374,6 +375,7 @@ class BuTianJueReplayer(HealerReplay):
         mxymDict = BuffCounter("?", self.startTime, self.finalTime)  # 迷仙引梦记录
         xwgdDict = BuffCounter("?", self.startTime, self.finalTime)  # 锅记录
         ghzsDict = BuffCounter("?", self.startTime, self.finalTime)  # 蛊惑记录
+        ghzsHosts = {}
         xwgdBuffDict = {}
         xwgdAllDict = {}
 
@@ -443,9 +445,23 @@ class BuTianJueReplayer(HealerReplay):
                                ]
 
         for event in self.bld.log:
-            if event.time < self.startTime:
-                continue
             if event.time > self.finalTime:
+                continue
+            if ((event.dataType == "Buff" and event.id == "2316" and event.caster == self.mykey)
+                    or (event.dataType == "Skill" and event.id == "3579" and event.target == self.mykey)):
+                previous = ghzsHosts.get(self.mykey)
+                update_gu_huo_host(ghzsHosts, event)
+                host = ghzsHosts.get(self.mykey)
+                if host and host != previous:
+                    ghzsDict.setStateSafe(event.time, 1)
+                    if host[2] > event.frame:
+                        ghzsDict.setStateSafe(event.time + (host[2] - event.frame) * 62.5, 0)
+                elif previous and not host:
+                    ghzsDict.setStateSafe(event.time, 0)
+            elif event.dataType == "Death" and self.mykey in ghzsHosts and event.id in (self.mykey, ghzsHosts[self.mykey][0]):
+                ghzsHosts.clear()
+                ghzsDict.setStateSafe(event.time, 0)
+            if event.time < self.startTime:
                 continue
 
             if event.dataType == "Cast" and event.caster == self.mykey and event.id in ("2233", "6675"):
@@ -535,13 +551,6 @@ class BuTianJueReplayer(HealerReplay):
                     if event.caster in self.bld.info.player:
                         battleStat[event.caster][0] += event.damageEff
 
-                # 统计蛊惑
-                if event.id in ["2231"]:  # 蛊惑众生
-                    if ghzsDict.log != [] and ghzsDict.log[-1][0] > event.time:
-                        del ghzsDict.log[-1]
-                    ghzsDict.setState(event.time, 1)
-                    ghzsDict.setState(event.time + 30000, 0)
-
             elif event.dataType == "Buff":
                 if event.id in ["12769"] and event.stack == 1 and event.target == self.mykey:  # cw特效:
                     self.bh.setSpecialSkill(event.id, "cw特效", "14407",
@@ -549,10 +558,6 @@ class BuTianJueReplayer(HealerReplay):
                     cwDict.setState(event.time, event.stack)
                 if event.id in ["2315"] and event.target == self.mykey:  # 女娲
                     nvwaDict.setState(event.time, event.stack)
-                if event.id in ["2316"] and event.caster == self.mykey:  # 蛊惑
-                    if ghzsDict.log != [] and ghzsDict.log[-1][0] > event.time:
-                        del ghzsDict.log[-1]
-                    ghzsDict.setState(event.time, event.stack)
                 if event.id in ["2844"] and event.target == self.mykey:  # 蚕引
                     prevStack = self.cyDict.checkState(event.time)
                     self.cyDict.setState(event.time, event.stack)
@@ -708,10 +713,8 @@ class BuTianJueReplayer(HealerReplay):
         self.result["skill"]["ghzs"] = {}
         sum = ghzsDict.buffTimeIntegral(exclude=self.bh.badPeriodHealerLog)
         self.result["skill"]["ghzs"]["cover"] = roundCent(safe_divide(sum, num))
-        ghzsHps = 0
-        if self.mykey in self.act.hps["player"] and "蛊惑众生" in self.act.hps["player"][self.mykey]["namedSkill"]:
-            ghzsHps = int(self.act.hps["player"][self.mykey]["namedSkill"]["蛊惑众生"]["sum"] / self.result["overall"]["sumTimeEff"] * 1000)
-        self.result["skill"]["ghzs"]["hps"] = ghzsHps
+        estimated = self.act.timing.gu_huo_effective.get(self.mykey, 0)
+        self.result["skill"]["ghzs"]["hps"] = int(safe_divide(estimated * 1000, self.result["overall"]["sumTimeEff"]))
         self.result["skill"]["qilong"] = {}
         self.result["skill"]["qilong"]["cover"] = roundCent(overallRate)
         # 整体
@@ -744,7 +747,6 @@ class BuTianJueReplayer(HealerReplay):
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, myname, actorData)
         self.haste = config.item["butian"]["speed"]
-        self.public = config.item["butian"]["public"]
         self.occ = "butianjue"
         self.occCode = "6h"
         self.occPrint = "奶毒"

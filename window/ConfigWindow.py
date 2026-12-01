@@ -14,13 +14,6 @@ import webbrowser
 
 from FileLookUp import FileLookUp
 from Constants import *
-from replayer.occ.BuTianJue import BuTianJueWindow
-from replayer.occ.LiJingYiDao import LiJingYiDaoWindow
-from replayer.occ.LingSu import LingSuWindow
-from replayer.occ.XiangZhi import XiangZhiProWindow
-from replayer.occ.YunChangXinJing import YunChangXinJingWindow
-from tools.ChannelRank import display_channel_groups, display_channel_result
-from tools.RecordQuality import parse_statistics
 from window.Window import Window
 from window.ToolTip import ToolTip
 
@@ -33,36 +26,6 @@ class ConfigWindow(Window):
 
     def show_xiangzhiTianti(self):
         webbrowser.open(get_api_url('/XiangZhiTable.html'))
-
-    def show_replay(self):
-        '''
-        尝试远程读取数据并显示.
-        '''
-        replay_id = self.entry2_8.get().strip()
-        url = get_api_url('/getReplayPro', {'id': replay_id})
-        try:
-            with urllib.request.urlopen(url, timeout=10) as response:
-                reply = json.load(response)
-            if not reply.get("available", True):
-                messagebox.showinfo(title="查看复盘", message=reply["text"])
-                return
-            raw = reply.get("raw", reply.get("text"))
-            report = raw if isinstance(raw, dict) else parse_statistics(raw)
-            result = display_channel_result(report.get("result", report))
-            ranks = reply.get("rank", report.get("rank", result.get("rank", {})))
-            if isinstance(ranks, str):
-                ranks = parse_statistics(ranks)
-            rank = display_channel_groups(ranks)
-        except (OSError, ValueError, SyntaxError, TypeError):
-            messagebox.showerror(title="查看复盘", message="未能读取复盘数据。")
-            return
-        windows = {"hxpy": YunChangXinJingWindow, "zwjt": BuTianJueWindow,
-                   "zhi": XiangZhiProWindow, "longwu": LiJingYiDaoWindow, "dgsn": LingSuWindow}
-        for key, window in windows.items():
-            if key in result.get("skill", {}):
-                window(self.config, {"result": result, "rank": rank}).start()
-                return
-        messagebox.showinfo(title="查看复盘", message="此窗口支持五种治疗心法的复盘。")
 
     def final(self):
 
@@ -115,7 +78,7 @@ class ConfigWindow(Window):
             playername=self.frameInfo["Frame1"]["playername"]["entry"].get(),
             jx3path=self.frameInfo["Frame1"]["jx3path"]["entry"].get(),
             basepath="",
-            datatype=self.frameInfo["Frame1"]["datatype"]["var"].get(),
+            datatype="jcl",
         )
         fileLookUp = FileLookUp()
         res = fileLookUp.initFromConfig(SimpleNamespace(item={"general": general}))
@@ -309,32 +272,17 @@ class ConfigWindow(Window):
                             "JCL日志目录通常为Game\\JX3\\bin\\zhcn_hd\\interface\\MY#DATA\\一串数字@zhcn\\userdata\\combat_logs。\njx3dat格式使用同级fight_stat目录。\n可以点击右侧的自动获取，按角色名和数据格式推导；失败时保留原填写内容。\n留空时在运行时自动推导，未指定角色时使用当前目录。",
                             "general", "basepath")
         self.constructCheck("Frame1", frame1, "名称打码",
-                            "是否在生成的图片中将ID打码。\n这一选项同样会影响上传的数据，如果开启，则上传的数据也会打码。",
+                            "在本机显示复盘时隐藏玩家姓名。复盘和上传使用原始姓名。",
                             "general", "mask")
-        self.constructCheck("Frame1", frame1, "门派染色",
-                            "是否在生成的图片开启门派染色。",
-                            "general", "color")
-        self.constructCheck("Frame1", frame1, "生成txt格式",
-                            "是否将生成的图片中的信息以txt格式保存，方便再次传播。",
-                            "general", "text")
-        self.constructCheck("Frame1", frame1, "生成摘要信息",
-                            "是否对复盘的数据生成内部摘要/统计信息。目前用于生成阿萨辛与阆风悬城的trivia。",
-                            "general", "trivia")
-        self.constructRadio("Frame1", frame1, "数据格式",
-                            "复盘数据的格式，由剑三茗伊插件集的对应功能生成。\n对于指定的格式，必须正确设置，才能进行复盘。",
-                            "general", "datatype",
-                            ["jcl", "jx3dat（已停止支持，非特殊情况勿使用）"],
-                            [
-                                "jcl格式，是茗伊团队工具的结果记录。这种记录结构轻巧，且拥有更全面的数据，但没有技能名等固定的信息。\n开启步骤：\n1. 在茗伊插件集-团队-团队工具中，勾选[xxx]\n2. 点击旁边的小齿轮，勾选[xxx]",
-                                "jx3dat格式，是茗伊战斗统计的结果记录。这种记录无需依赖全局信息，但没有部分数据种类。\n开启步骤：\n1. 在茗伊战斗统计的小齿轮中，勾选[记录所有复盘数据]。\n2. 按Shift点开历史页面，勾选[退出游戏时保存复盘][脱离战斗时保存复盘]，并取消[不保存历史复盘数据]。\n3. 再次按Shift点开历史页面，点击[仅在秘境中启用复盘]2-3次，使其取消。"])
+        self.constructCheck("Frame1", frame1, "公开个人复盘",
+                            "统一设置各心法上传的个人复盘是否公开。",
+                            "general", "public")
         self.constructEntry("Frame1", frame1, "团队名",
                             "指定团队名。团队名会用于标识数据，使其显示在名人堂中。",
                             "general", "team")
 
         self.frameInfo["Frame1"]["playername"]["entry"].bind('<Button-1>', self.clear_basepath)
         self.frameInfo["Frame1"]["jx3path"]["entry"].bind('<Button-1>', self.clear_basepath)
-        self.frameInfo["Frame1"]["datatype"]["rb"][0].bind('<Button-1>', self.clear_basepath)
-        self.frameInfo["Frame1"]["datatype"]["rb"][1].bind('<Button-1>', self.clear_basepath)
 
         ToolTip(self.frameInfo["Frame1"]["playername"]["entry"], "自动显示最近登录过的角色。修改剑三路径后，点击自动获取可刷新角色列表。")
         tk.Button(frame1, text='自动获取', command=self.get_path).grid(row=2, column=2)
@@ -342,12 +290,6 @@ class ConfigWindow(Window):
         # 演员复盘页面
         frame3 = tk.Frame(notebook)
         self.frameInfo["Frame2"] = {"num": 0}
-        self.constructCheck("Frame2", frame3, "启用演员复盘",
-                            "演员复盘的总开关。如果关闭，则将跳过整个演员复盘。",
-                            "actor", "active")
-        self.constructCheck("Frame2", frame3, "处理拉脱的数据",
-                            "如果开启，在复盘模式下会尝试复盘所有的数据；\n反之，则复盘每个BOSS的最后一次战斗。",
-                            "actor", "checkall")
         self.constructEntry("Frame2", frame3, "拉脱末尾的无效时间(s)",
                             "设置拉脱保护时间，在拉脱的数据中，最后若干秒的犯错记录将不再统计。",
                             "actor", "failthreshold")
@@ -452,21 +394,11 @@ class ConfigWindow(Window):
             self.constructEntry(frameID, frameTK, "加速",
                                 "对应治疗心法的加速等级。用于在复盘中的装备信息获取失败的情况下手动指定加速。",
                                 configClass, "speed")
-            self.constructCheck(frameID, frameTK, "分享结果",
-                                "是否将复盘数据设置为公开。\n在之后的版本中，可以通过网站浏览所有公开的数据。",
-                                configClass, "public")
             self.constructCheck(frameID, frameTK, "强制指定",
                                 "是否强制指定加速为设置的值。\n这是用来处理配装信息不准的情况，例如小药、家园酒的增益。",
                                 configClass, "speedforce", forcePos=[1, 2])
-            if configClass == "xiangzhi":
-                self.constructCheck(frameID, frameTK, "统计T的覆盖率",
-                                    "是否统计T心法的覆盖率。\n多数情况下，统计T心法的覆盖率会使数据略微变差。",
-                                    configClass, "caltank")
 
         # tk.Button(frame2, text='查看天梯', height=1, command=self.show_xiangzhiTianti).grid(row=5, column=0)  # TODO 移除此功能
-        tk.Button(frame2, text='根据ID查看复盘', height=1, command=self.show_replay).grid(row=6, column=0)
-        self.entry2_8 = tk.Entry(frame2, show=None)
-        self.entry2_8.grid(row=6, column=1)
 
         notebook.add(frame1, text='全局')
         notebook.add(frame3, text='演员')

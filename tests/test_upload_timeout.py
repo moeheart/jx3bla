@@ -1,8 +1,10 @@
-"""Exercise delayed responses without sleeping or permitting network I/O."""
+"""Exercise the compressed client upload and delayed responses without network I/O."""
+import gzip
 import io
 import json
 import unittest
 from unittest.mock import Mock, patch
+from urllib.parse import urlencode
 
 
 class VirtualDelayedResponse(io.StringIO):
@@ -40,8 +42,10 @@ class UploadTimeoutTests(unittest.TestCase):
                     'data': {'statistics': {'timeline': 'x' * size}}, 'anchor': anchor}]
                 observed = []
 
-                def delayed_upload(url, *, data, timeout):
+                def delayed_upload(request, *, timeout):
+                    data = gzip.decompress(request.data)
                     observed.append((len(data), timeout))
+                    self.assertLess(len(request.data), len(data))
                     return VirtualDelayedResponse(timeout, delay=35)
 
                 with patch('MainWindow.get_api_url', return_value='offline://upload'), \
@@ -62,7 +66,7 @@ class UploadTimeoutTests(unittest.TestCase):
         app.uploadData = queue
         with patch('MainWindow.get_api_url', return_value='offline://upload'), \
                 patch('MainWindow.urllib.request.urlopen',
-                      side_effect=lambda url, *, data, timeout: VirtualDelayedResponse(timeout, delay=601)):
+                      side_effect=lambda request, *, timeout: VirtualDelayedResponse(timeout, delay=601)):
             app.executeUploadData()
         self.assertIs(app.uploadData, queue)
         self.assertEqual(anchor, {'overall': {}})
@@ -73,6 +77,43 @@ class UploadTimeoutTests(unittest.TestCase):
         from MainWindow import get_upload_timeout
         self.assertEqual(get_upload_timeout(0), 120)
         self.assertEqual(get_upload_timeout(200 * 1024 * 1024), 600)
+
+    def test_retry_posts_the_exact_previous_form_using_gzip(self):
+        from MainWindow import MainWindow
+        notices = []
+        app = MainWindow(notices.append)
+        battle = {'boss': '田承嗣', 'comment': '& + %25 = / ?'}
+        replay = {'public': 0, 'statistics': {'name': '队员', 'title': '试炼'}}
+        anchor = {'overall': {}}
+        app.addUploadData({'type': 'battle', 'data': battle})
+        app.addUploadData({'type': 'replay', 'data': replay, 'anchor': anchor})
+        queue = app.uploadData
+        expected = urlencode({'jdata': json.dumps({'data': [
+            {'type': 'battle', 'data': battle, 'id': 0}, {'type': 'replay', 'data': replay, 'id': 1}
+        ]})}).encode('utf-8')
+        response = io.StringIO(json.dumps({'status': 'success', 'data': [
+            {'scoreStatus': 'success', 'scoreAdd': 0},
+            {'result': 'success', 'shortID': 123, 'num': 1, 'scoreRank': -1}
+        ]}))
+        with patch('MainWindow.EDITION', '8.16.8'), \
+                patch('MainWindow.get_api_url', return_value='offline://test/uploadCombinedData'), \
+                patch('MainWindow.urllib.request.urlopen', side_effect=[OSError('offline'), response]) as send:
+            app.executeUploadData()
+            self.assertIs(app.uploadData, queue)
+            self.assertEqual(anchor, {'overall': {}})
+            app.executeUploadData()
+        self.assertEqual(send.call_count, 2)
+        for call in send.call_args_list:
+            request = call.args[0]
+            self.assertEqual(request.full_url, 'offline://test/uploadCombinedData')
+            self.assertEqual(request.get_method(), 'POST')
+            self.assertEqual(request.get_header('Content-encoding'), 'gzip')
+            self.assertEqual(request.get_header('Content-type'), 'application/x-www-form-urlencoded')
+            self.assertEqual(gzip.decompress(request.data), expected)
+        sizes = f"{len(expected) / 1024:,.1f} KiB → {len(request.data) / 1024:,.1f} KiB"
+        self.assertTrue(any(sizes in notice.get('t1', '') for notice in notices))
+        self.assertEqual(anchor['overall'], {'shortID': 123, 'numReplays': 1, 'scoreRank': -1})
+        self.assertEqual(app.uploadData, [])
 
 
 if __name__ == '__main__':

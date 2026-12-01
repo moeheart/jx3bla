@@ -76,7 +76,7 @@ class BaiZhanWindow(SpecificBossWindow):
 
             name = self.getMaskName(line["name"])
             color = getColor(line["occ"])
-            tb.AppendContext(name, color=color, width=13)
+            tb.AppendHeader(name, line["name"].strip('"') if self.mask else "", width=13, color=color)
 
             tb.AppendContext(str(line.get("ndps", 0)), color="#000000")
 

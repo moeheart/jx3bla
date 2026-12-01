@@ -88,7 +88,7 @@ class ReplayProfileTests(unittest.TestCase):
             info.player = {name: SimpleNamespace(name=name, occ="4p") for name in ("target", "a", "b", "shield")}
         return CombatTracker(info, history, {name: "4p" for name in info.player}, {}, {},
                              {name: {"id": "0", "stack": 0} for name in ("zxyz", "qs", "zzm")},
-                             {name: None for name in info.player})
+                             {name: None for name in info.player}, boss="阿史那承庆")
 
     def event(self, source="a", slot="1", stack=1, time=1000, level=15, id="33086", valid=None):
         item = ["0", "0", "0", str(time), "13", {"1": "target", "2": "false", "3": slot,
@@ -156,11 +156,20 @@ class ReplayProfileTests(unittest.TestCase):
         self.assertEqual(len(records), 2)
         tracker.recordSkill(SimpleNamespace(id="999", level=1, scheme=1, full_id="1,999,1", caster="a",
                             target="target", time=1300, damage=100, damageEff=100, heal=0, healEff=0,
-                            effect=0, fullResult={"0": "100"}))
-        self.assertIn("2,2,33086,15", tracker.ahpsCast["a"].skill)
-        self.assertIn("2,2,33086,15", tracker.ahpsCast["b"].skill)
-        self.assertEqual(tracker.ahpsCast["shield"].skill, {})
-        self.assertIsInstance(tracker.ahpsCast["a"].getSkillName("2,2,33086,15", tracker.info), str)
+                            effect=0, fullResult={"0": "100", "13": "100"}))
+        first = tracker.timing.scorer.export(10000, tracker.info, {})["player"]
+        # b 最近一次重新生效，同强时优先。移除 b 后第二击才归 a。
+        self.assertEqual(tracker.timing.audit["mitigationUnattributed"], 0)
+        self.assertIn("mitigation,2,33086,15", first["b"]["skill"])
+        self.assertNotIn("a", first)
+        tracker.recordBuff(self.event(source="b", slot="12", stack=0, time=1350, valid=False))
+        tracker.recordSkill(SimpleNamespace(id="999", level=1, scheme=1, full_id="1,999,1", caster="a",
+                            target="target", time=1500, frame=2, damage=100, damageEff=100, heal=0, healEff=0,
+                            effect=0, fullResult={"0":"100","13":"100"}))
+        result = tracker.timing.scorer.export(10000, tracker.info, {})["player"]
+        self.assertIn("mitigation,2,33086,15", result["a"]["skill"])
+        self.assertEqual(first["b"]["sum"], result["b"]["sum"])
+        self.assertNotIn("shield", result)
 
     def test_new_unknown_level_does_not_use_zero_level_numeric_effect(self):
         new = self.tracker("25人普通洛阳之战", players=True)
@@ -237,8 +246,50 @@ class ReplayProfileTests(unittest.TestCase):
         tracker.recordSkill(SimpleNamespace(id="999", level=1, scheme=1, full_id="1,999,1", caster="a",
                             target="target", time=1200, damage=0, damageEff=0, heal=0, healEff=0,
                             effect=0, fullResult={"9": "100"}))
-        self.assertIn("1,2,9334,1", tracker.ahpsCast["b"].skill)
-        self.assertEqual(tracker.ahpsCast["a"].skill, {})
+        result = tracker.timing.scorer.export(10000, tracker.info, {})["player"]
+        self.assertIn("shield,2,9334,1", result["b"]["skill"])
+        self.assertNotIn("a", result)
+
+    def test_panel_includes_response_heals_and_confines_sidecar_corrections_to_hps(self):
+        tracker = self.tracker("25人普通洛阳之战", players=True)
+        def heal(skill, effective):
+            return SimpleNamespace(time=2000, target="target", caster="a", effect=0,
+                                   full_id=skill, heal=1000, healEff=effective)
+        tracker.recordPanelHeal(heal('"1,29748,1"', 125))
+        tracker.recordPanelHeal(heal('"1,23951,70"', 50))
+        tracker.recordPanelHeal(heal('"2,631,29"', 100))
+        native, totals, mismatch = tracker.getPanelHps(2999, {"a": 1.999})
+        self.assertEqual(native["player"]["a"]["hps"],275)
+        self.assertEqual(native["player"]["a"]["adjustedTime"],1000)
+        self.assertIsNone(totals)
+        self.assertFalse(mismatch)
+        tracker.info.panelHealingLedger = {"a": {"1,29748,1": 137, "1,23951,70": 50, "2,631,29": 100}}
+        matched, totals, mismatch = tracker.getPanelHps(2999, {})
+        row = matched["player"]["a"]
+        self.assertEqual((row["hps"], row["sum"], row["adjustedTime"]), (95,287,2999))
+        self.assertEqual(sum(entry["sum"] for entry in row["namedSkill"].values()),287)
+        self.assertFalse(row["targetsAvailable"])
+        self.assertEqual(row["namedTarget"],{})
+        self.assertEqual((totals,mismatch),({"a":287},{"a"}))
+        self.assertNotIn("num", row["skill"]['"1,29748,1"'])
+
+    def test_panel_preserves_signed_effective_and_healing_before_npc_entry(self):
+        tracker = self.tracker("25人普通洛阳之战", players=True)
+        def event(frame, target, effective):
+            return SimpleNamespace(time=frame*63, frame=frame, target=target, caster="a", effect=0,
+                                   full_id='"1,23951,122"', heal=3995, healEff=effective)
+        tracker.recordPanelHeal(event(1, "a", -17099))
+        signed_raw = event(2, "a", -6570)
+        signed_raw.heal = -6570
+        tracker.recordPanelHeal(signed_raw)
+        tracker.recordPanelHeal(event(17, "pet", 2001))
+        tracker.recordPanelHeal(event(20, "pet", 2001))
+        hps, _, _ = tracker.getPanelHps(1000, {})
+        self.assertEqual(hps["player"]["a"]["sum"],-13097)
+        tracker.info.panelHealingLedger = {"a": {"1,23951,122": -15098}}
+        hps, _, mismatch = tracker.getPanelHps(1000, {})
+        self.assertEqual(hps["player"]["a"]["sum"],-15098)
+        self.assertEqual(mismatch, {"a"})
 
     def test_new_equipment_does_not_make_up_a_panel(self):
         display = AttributeDisplay()

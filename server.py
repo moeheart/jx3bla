@@ -28,10 +28,14 @@ from equip.AttributeDisplay import AttributeDisplay
 from tools.painter import XiangZhiPainter
 from replayer.ReplayerBase import RankCalculator
 from serverFunc.UpdateReplayRank import MIN_RANK_CLIENT_BY_GAME_EDITION, isReplayRankEligible
+from serverFunc.CombinedUpload import read_combined_upload
 from tools.RecordQuality import (get_record_quality, is_metric_rank_eligible, quality_level,
                                 load_record_quality, invalidate_quality_cache, is_valid_rank, parse_statistics)
+from tools.OfficialRdps import missing_healer_rdps, official_rdps_map, ranking_quality, recover_healer_rdps
 from tools.ReplayRevision import revision_change
 from tools.Rank import percentile_rank
+from tools.HealingRank import (PANEL_HPS_REVISION, RHPS_MODEL_REVISION, axis_group, healing_group,
+                               healing_revision_change, panel_group, stored_web_metrics, window_group)
 
 version = EDITION
 ip = "127.0.0.1" # IP
@@ -253,6 +257,12 @@ def _percentile_snapshot(force=False):
         db.close()
 
 
+def _published_percentiles():
+    """Web workers may miss the publisher's notification. Pin a published generation per request."""
+    current = app.percent_data
+    return _percentile_snapshot() if isinstance(current, _Percentiles) else current
+
+
 @app.route('/getPercentInfo', methods=['GET'])
 def getPercentInfo():
     snapshot = _percentile_snapshot()
@@ -459,9 +469,11 @@ def receiveBattle(jdata, cursor):
         quality_repair = previous_quality["status"] == "unavailable" and incoming_quality["precise"] and editionFull >= parseEdition(result[0][4])
         analysis_change = revision_change(previous_quality, incoming_quality, mapName, boss,
                                           parseEdition(result[0][4]), editionFull)
-        if incoming_level < previous_level or analysis_change == 'downgrade':
+        healing_change = healing_revision_change("database/ActorStat/%s" % hash, jdata["statistics"], mapName, boss)
+        if incoming_level < previous_level or analysis_change == 'downgrade' or healing_change == 'downgrade':
             dupID = 1
-        elif quality_upgrade or quality_repair or analysis_change == 'upgrade':
+        elif quality_upgrade or quality_repair or analysis_change == 'upgrade' or (
+                healing_change == 'upgrade' and editionFull >= parseEdition(result[0][4])):
             pass
         elif result[0][13] == "" and team != "":
             print("Update team")
@@ -619,7 +631,12 @@ def receiveReplay(jdata, cursor, percentiles=None):
         quality_repair = previous_quality["status"] == "unavailable" and incoming_quality["precise"] and editionFull >= result[0][2]
         analysis_change = revision_change(previous_quality, incoming_quality, mapDetail, boss,
                                           result[0][2], editionFull)
-        if incoming_level < previous_level or analysis_change == 'downgrade' or (result[0][2] >= editionFull and (result[0][1] == 1 or public == 0) and not quality_upgrade and not quality_repair and analysis_change != 'upgrade'):
+        healing_change = healing_revision_change("database/ReplayProStat/%d" % existing_short_id,
+                                                 statistics, mapDetail, boss)
+        downgrade = 'downgrade' in (healing_change, analysis_change)
+        upgrade = (quality_upgrade or quality_repair or analysis_change == 'upgrade'
+                   or (healing_change == 'upgrade' and editionFull >= result[0][2]))
+        if incoming_level < previous_level or downgrade or (result[0][2] >= editionFull and (result[0][1] == 1 or public == 0) and not upgrade):
             print("Find Duplicated")
             shortID = result[0][0]
             scoreRank = result[0][3] if is_metric_rank_eligible(previous_quality, "score") else -1
@@ -644,15 +661,24 @@ def receiveReplay(jdata, cursor, percentiles=None):
 
     statistics["overall"]["shortID"] = shortID
 
+    if official_rdps_map(mapDetail, gameEdition) and missing_healer_rdps(statistics):
+        cursor.execute("SELECT mapdetail,boss,battletime,edition FROM ActorStat WHERE hash=%s LOCK IN SHARE MODE",
+                       (battleID,))
+        recovered = recover_healer_rdps(statistics, battleID, team_identity=cursor.fetchone())
+        if recovered is not None:
+            statistics["skill"]["general"]["rdps"] = recovered
+
     _write_statistics("database/ReplayProStat/%d" % shortID, json.dumps(statistics, ensure_ascii=False))
 
     if percentiles is None:
-        percentiles = app.percent_data
+        percentiles = _published_percentiles()
 
+    rank_quality = ranking_quality(statistics, mapDetail, gameEdition, quality=incoming_quality, battle_id=battleID)
     def metric_rank(metric, value):
-        if not is_metric_rank_eligible(incoming_quality, metric):
+        if not rank_quality["rankEligible"][metric]:
             return -1
-        return getRankFromKeys(value, occ, map, boss, "stat", metric, gameEdition, percentiles)
+        group = healing_group("stat", metric, statistics)
+        return getRankFromKeys(value, occ, map, boss, group, metric, gameEdition, percentiles)
 
     scoreRank = -1 if score == -1 else metric_rank("score", score)
     rhps = statistics["skill"]["healer"].get("rhps", 0)
@@ -707,28 +733,44 @@ def uploadReplayPro():
     print("UploadReplay complete!")
     return jsonify(res)
 
+def _upload_processing_order(items):
+    # Some older clients send the personal replay before the team statistics
+    # needed to recover a healer's buff-only contribution. Keep response order.
+    battles = {line["data"].get("hash") for line in items if line["type"] == "battle"}
+    def after_battle(item):
+        _, line = item
+        if line["type"] != "replay":
+            return False
+        data = line["data"]
+        return data.get("battleID") in battles and missing_healer_rdps(data.get("statistics"))
+    return sorted(enumerate(items), key=after_battle)
+
+
 @app.route('/uploadCombinedData', methods=['POST'])
 def uploadCombinedData():
-    jdata = json.loads(request.form.get('jdata'))
+    jdata = read_combined_upload()
     groupRes = {"data": [], "status": "success"}
+    response_order = []
 
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
     # battleID = "0"
     journal_token = _statistics_undo.set({})
     try:
-        percentiles = app.percent_data
-        for line in jdata["data"]:
+        percentiles = _published_percentiles()
+        for index, line in _upload_processing_order(jdata["data"]):
             if line["type"] == "replay":
                 # 单个复盘
                 res = receiveReplay(line["data"], cursor, percentiles)
                 res["id"] = line["id"]
                 groupRes["data"].append(res)
+                response_order.append(index)
             elif line["type"] == "battle":
                 # 整场战斗的数据
                 res = receiveBattle(line["data"], cursor)
                 res["id"] = line["id"]
                 groupRes["data"].append(res)
+                response_order.append(index)
         db.commit()
     except Exception as e:
         try:
@@ -740,6 +782,7 @@ def uploadCombinedData():
     finally:
         _statistics_undo.reset(journal_token)
         db.close()
+    groupRes["data"] = [response for _, response in sorted(zip(response_order, groupRes["data"]))]
     return jsonify(groupRes)
 
 
@@ -769,17 +812,22 @@ def showReplayPro():
         return jsonify({"text": "不支持的心法，请等待之后的版本更新."})
     with open("database/ReplayProStat/%d" % short_id, encoding="utf-8-sig") as stream:
         statistics = parse_statistics(stream.read())
-    rank = RankCalculator(statistics, app.percent_data, game_edition).getRankFromStat(occ)
-    return render_template("HealerReplay.html", raw=statistics, rank=rank, occ=occ, edition=EDITION)
+    rank = RankCalculator(statistics, _published_percentiles(), game_edition).getRankFromStat(occ)
+    return render_template("HealerReplay.html", raw=statistics, rank=rank, occ=occ, edition=EDITION,
+                           healingGuideUrl=HEALING_GUIDE_URL)
 
 
 @app.route('/getReplayPro', methods=['GET'])
 def getReplayPro():
-    id = request.args.get('id')
+    identifier = request.args.get('id', '')
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
-    sql = """SELECT shortID, public, replayedition, occ, battleID, gameEdition FROM ReplayProStat WHERE shortID = %s OR hash = "%s";"""%(id, id)
-    cursor.execute(sql)
+    select = "SELECT shortID, public, replayedition, occ, battleID, gameEdition FROM ReplayProStat WHERE "
+    if identifier.isascii() and identifier.isdigit() and len(identifier) <= 10:
+        cursor.execute(select + "shortID=%s OR hash=%s ORDER BY (shortID=%s) DESC LIMIT 1",
+                       (int(identifier), identifier, int(identifier)))
+    else:
+        cursor.execute(select + "hash=%s", (identifier,))
     result = cursor.fetchall()
     flag = 0
     if len(result) == 0:
@@ -794,7 +842,7 @@ def getReplayPro():
         with open("database/ReplayProStat/%d" % result[0][0], "r", encoding="utf-8") as f:
             jResult = parse_statistics(f.read())
         text1 = json.dumps(jResult, ensure_ascii=False)
-        rc = RankCalculator(jResult, app.percent_data, result[0][5])
+        rc = RankCalculator(jResult, _published_percentiles(), result[0][5], battle_id=result[0][4])
         rank = rc.getRankFromStat(occ)
         rankStr = json.dumps(rank)
         battleID = result[0][4]
@@ -802,8 +850,7 @@ def getReplayPro():
         teammateInfo = {}
         if battleID != "" and battleID != "NULL":
             # 找出同场战斗的编号
-            sql = """SELECT id, shortID FROM ReplayProStat WHERE battleID = "%s";""" % battleID
-            cursor.execute(sql)
+            cursor.execute("SELECT id, shortID FROM ReplayProStat WHERE battleID=%s AND public=1", (battleID,))
             result2 = cursor.fetchall()
             for line in result2:
                 teammateInfo[line[0]] = line[1]
@@ -813,7 +860,8 @@ def getReplayPro():
         text = "不支持的心法，请等待之后的版本更新."
     db.close()
     if flag:
-        return jsonify({'available': 1, 'text': "请求成功", 'raw': text1, 'rank': rankStr, 'teammate': str(teammateInfo), 'battleID': battleID, 'gameEdition': gameEdition, 'quality': get_record_quality(jResult)})
+        quality = ranking_quality(jResult, jResult["overall"].get("map"), gameEdition, battle_id=battleID)
+        return jsonify({'available': 1, 'text': "请求成功", 'raw': text1, 'rank': rankStr, 'teammate': str(teammateInfo), 'battleID': battleID, 'gameEdition': gameEdition, 'quality': quality})
     else:
         return jsonify({'available': 0, 'text': text})
 
@@ -822,8 +870,8 @@ def getBattle():
     hash = request.args.get('hash')
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
-    sql = """SELECT server, boss, battleDate, mapDetail, edition, battleTime, submitTime, gameEdition FROM ActorStat WHERE hash = "%s";"""%(hash)
-    cursor.execute(sql)
+    cursor.execute("SELECT server, boss, battleDate, mapDetail, edition, battleTime, submitTime, gameEdition "
+                   "FROM ActorStat WHERE hash=%s", (hash,))
     result = cursor.fetchall()
     flag = 0
     if len(result) == 0:
@@ -833,11 +881,7 @@ def getBattle():
         flag = 1
         with open("database/ActorStat/%s" % hash, "r", encoding="utf-8") as f:
             jResult = parse_statistics(f.read())
-        text1 = json.dumps(jResult, ensure_ascii=False)
-        act = {"available": 0}
-        if "act" in jResult:
-            act["available"] = 1
-            act = jResult["act"]
+        act = jResult.get("act", {"available": 0})
     db.close()
     if flag:
         return jsonify({'available': 1, 'text': "请求成功", "act": act, "server": result[0][0], "boss": result[0][1],
@@ -854,8 +898,38 @@ def _finite_metric(value):
         return False
 
 
-def _replay_row(record, quality=None):
-    quality = quality if quality is not None else load_record_quality("database/ReplayProStat/%d" % record[8])
+def _replay_rank_quality(record):
+    return load_record_quality("database/ReplayProStat/%d" % record[8],
+                               (record[5], record[31], record[STAT_ID["rdps"]], record[16]))
+
+
+def _map_id(name):
+    return str(name) if str(name) in MAP_DICT else getIDFromMap(MAP_TRADITIONAL.get(name, name))
+
+
+def _map_aliases(name):
+    map_id = _map_id(name)
+    if map_id == "未知":
+        return (name,)
+    aliases = {key for key, value in MAP_DICT_REVERSE.items() if value == map_id}
+    aliases.update(key for key, canonical in MAP_TRADITIONAL.items() if getIDFromMap(canonical) == map_id)
+    return tuple(sorted(aliases | {map_id}))
+
+
+def _timing_rank(record, timing, percentiles):
+    if timing is None or not isReplayRankEligible(record):
+        return -1
+    map_id = _map_id(record[5])
+    return getRankFromKeys(timing, record[2], map_id, record[6], axis_group(map_id, record[6]),
+                           "thps", record[31], percentiles)
+
+
+def _web_metrics(record):
+    return stored_web_metrics("database/ReplayProStat/%d" % record[8], record[5], record[6], include_coverage=True)
+
+
+def _replay_row(record, quality=None, percentiles=None, metrics=None):
+    quality = quality if quality is not None else _replay_rank_quality(record)
     row = {"server": record[0], "id": record[1], "occ": record[2],
            "score": record[3], "edition": record[10], "battleTime": record[14],
            "submitTime": record[15], "battleID": record[16], "shortID": record[8],
@@ -863,18 +937,25 @@ def _replay_row(record, quality=None):
     for metric in STAT_ID:
         row[metric] = record[STAT_ID[metric]]
         rank = record[RANK_ID[metric]]
-        row[metric + "Rank"] = rank if is_metric_rank_eligible(quality, metric) and is_valid_rank(rank) else -1
+        row[metric + "Rank"] = rank if quality["rankEligible"][metric] and is_valid_rank(rank) else -1
+    timing, window, panel, inner, outer, complete = metrics if metrics is not None else _web_metrics(record)
+    if complete is False:
+        row["rhpsHealthCoverage"], row["rhpsRank"] = "absorbOnly", -1
+    row["thps"], row["thpsRank"] = timing, _timing_rank(record, timing, percentiles)
+    row["rhpsRevision"] = window or 1
+    row["hpsRevision"] = panel or 1
+    row["innerDps"], row["outerDps"] = inner, outer
     return row
 
 
-def _summarize_replay_records(records):
+def _summarize_replay_records(records, percentiles=None):
     """Keep every log, but aggregate only eligible finite values/ranks."""
     tables = {}
     for record in records:
-        tables.setdefault(record[6], []).append(_replay_row(record))
+        tables.setdefault(record[6], []).append(_replay_row(record, percentiles=percentiles))
     statistics = {}
     rank_statistics = {metric: {"overallSum": 0, "overallAverage": None,
-                                "overallMaxSum": 0, "overallMaxAverage": None} for metric in RANK_ID}
+                                "overallMaxSum": 0, "overallMaxAverage": None} for metric in (*RANK_ID, "thps")}
     maximum_scores = []
     average_scores = []
     for boss, rows in tables.items():
@@ -885,7 +966,7 @@ def _summarize_replay_records(records):
         if scores:
             maximum_scores.append(max(scores))
             average_scores.append(sum(scores) / len(scores))
-        for metric in RANK_ID:
+        for metric in rank_statistics:
             values = [row[metric + "Rank"] for row in rows if is_valid_rank(row[metric + "Rank"])]
             rank_statistics[metric][boss] = {"num": len(values), "sum": sum(values),
                                              "highest": max(values) if values else None,
@@ -903,19 +984,30 @@ def _summarize_replay_records(records):
     return {"stat": statistics, "rank": rank_statistics, "table": tables}
 
 
+def _player_history(cursor, server, player, aliases, edition, percentiles):
+    sql = "SELECT * FROM ReplayProStat WHERE server=%s AND id=%s AND mapdetail IN %s AND public = 1"
+    params = [server, player, aliases]
+    if edition != "all":
+        sql += " AND gameEdition=%s"
+        params.append(edition)
+    cursor.execute(sql, params)
+    return _summarize_replay_records(cursor.fetchall(), percentiles)
+
+
 @app.route('/getMultiPlayer', methods=['GET'])
 def getMultiPlayer():
     server = request.args.get('server')
     ids = request.args.get('ids', '')
     map_name = request.args.get('map')
+    game_edition = request.args.get('gameEdition', 'all')
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
     result = {"server": server}
     try:
+        percentiles = _published_percentiles()
+        aliases = _map_aliases(map_name)
         for player_id in ids.split():
-            sql = '''SELECT * FROM ReplayProStat WHERE server = "%s" AND id = "%s" AND mapdetail = "%s" AND public = 1''' % (server, player_id, map_name)
-            cursor.execute(sql)
-            result[player_id] = _summarize_replay_records(cursor.fetchall())
+            result[player_id] = _player_history(cursor, server, player_id, aliases, game_edition, percentiles)
     finally:
         db.close()
     return jsonify({'available': 1, 'text': "请求成功", 'result': result})
@@ -930,11 +1022,7 @@ def getSinglePlayer():
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
     try:
-        sql = '''SELECT * FROM ReplayProStat WHERE server = "%s" AND id = "%s" AND mapdetail = "%s" AND public = 1''' % (server, player_id, map_name)
-        if game_edition != 'all':
-            sql += ''' AND gameEdition = "%s"''' % game_edition
-        cursor.execute(sql)
-        result = _summarize_replay_records(cursor.fetchall())
+        result = _player_history(cursor, server, player_id, _map_aliases(map_name), game_edition, _published_percentiles())
     finally:
         db.close()
     return jsonify({'available': 1, 'text': "请求成功", 'result': result})
@@ -1042,21 +1130,24 @@ def getXinfaRankfunc():
     map = request.args.get('map')
     boss = request.args.get("boss")
     orderby = request.args.get("orderby")
-    if orderby not in ["score", "rhps", "hps", "rdps", "ndps", "mrdps", "mndps"]:
+    if orderby not in ["score", "rhps", "thps", "hps", "rdps", "ndps", "mrdps", "mndps"]:
         return jsonify({'available': 0, 'text': "排序方式不合法"})
-    mapid = getIDFromMap(map)
+    mapid = _map_id(map)
     gameEdition = request.args.get("gameEdition")
-    result = {}
+    if gameEdition is None:
+        return jsonify({'available': 0, 'text': "未指定数据版本", 'result': []})
+    percentiles = _published_percentiles()
     case = "general"
     if orderby in ["rhps", "hps"]:
         case = "healer"
-    if gameEdition is None:
-        jsonify({'available': 0, 'text': "未指定数据版本", 'result': []})
+    if orderby == "thps":
+        case = axis_group(mapid, boss)
+    if orderby == "rhps":
+        case = window_group(revision=_window_board(mapid, boss, percentiles))
+    elif orderby == "hps":
+        case = panel_group("healer", _panel_board(mapid, boss, gameEdition, percentiles))
 
     occ_collect = []
-    percentiles = app.percent_data
-
-    print("[Test]", OCC_PINYIN_DICT)
     for key in OCC_PINYIN_DICT:
         occ_pinyin = OCC_PINYIN_DICT[key]
         if occ_pinyin == "unknown":
@@ -1078,27 +1169,45 @@ def getXinfaRankfunc():
     return jsonify({'available': 1, 'text': "请求成功", 'result': occ_collect})
 
 
+def _window_board(map_id, boss, percentiles):
+    revision = request.args.get("rhpsRevision", type=int)
+    if revision is not None and 1 <= revision <= RHPS_MODEL_REVISION:
+        return revision
+    current = axis_group(map_id, boss) or any(
+        f"-{map_id}-{boss}-{window_group()}-rhps-" in key for key in percentiles)
+    return RHPS_MODEL_REVISION if current else 1
+
+
+def _panel_board(map_id, boss, edition, percentiles):
+    revision = request.args.get("hpsRevision", type=int)
+    if revision in (1, PANEL_HPS_REVISION):
+        return revision
+    group = panel_group("healer", PANEL_HPS_REVISION)
+    prefix = f"-{map_id}-{boss}-{group}-hps-"
+    if axis_group(map_id, boss) or any(prefix in key and (edition == "all" or key.endswith(f"-{edition}")) for key in percentiles):
+        return PANEL_HPS_REVISION
+    return 1
+
+
 @app.route('/getRank', methods=['GET'])
 def getRankfunc():
     map = request.args.get('map')
     boss = request.args.get("boss")
     occ = request.args.get("occ")
-    page = request.args.get("page")
+    page = max(1, request.args.get("page", 1, type=int))
     orderby = request.args.get("orderby")
     alltime = request.args.get("alltime", "1").lower() not in ("0", "false")
     gameEdition = request.args.get("gameEdition")
-    if page is None:
-        page = 1
-    else:
-        page = int(page)
     if orderby is None:
         orderby = "score"
-    if orderby not in ["score", "rhps", "hps", "rdps", "ndps", "mrdps", "mndps", "battletime"]:
+    if orderby not in ["score", "rhps", "thps", "hps", "rdps", "ndps", "mrdps", "mndps", "battletime"]:
         return jsonify({'available': 0, 'text': "排序方式不合法"})
     if gameEdition is None:
         gameEdition = "all"
 
-    if orderby == "battletime":
+    if orderby == "thps":
+        order_id = None
+    elif orderby == "battletime":
         order_id = 14
     else:
         if alltime:
@@ -1111,29 +1220,47 @@ def getRankfunc():
 
     numPerPage = 50
 
-#     sql = '''SELECT server, id, score, edition, battletime, submittime, shortID, scoreRank, rhps, rhpsRank,
-# hps, hpsRank, rdps, rdpsRank, ndps, ndpsRank, mrdps, mrdpsRank, mndps, mndpsRank
-# FROM ReplayProStat WHERE mapdetail = "%s" AND boss = "%s" AND occ = "%s" AND public = 1''' % (map, boss, occ)
-
-    sql = '''SELECT * FROM ReplayProStat WHERE mapdetail = "%s" AND boss = "%s" AND occ = "%s" AND public = 1 AND gameEdition = "%s"''' % (map, boss, occ, gameEdition)
-    if gameEdition == "all":
-        sql = '''SELECT * FROM ReplayProStat WHERE mapdetail = "%s" AND boss = "%s" AND occ = "%s" AND public = 1''' % (map, boss, occ)
-    cursor.execute(sql)
-    result = cursor.fetchall()
+    map_id = _map_id(map)
+    sql = "SELECT * FROM ReplayProStat WHERE mapdetail IN %s AND boss=%s AND occ=%s AND public=1"
+    args = [_map_aliases(map), boss, occ]
+    if gameEdition != "all":
+        sql += " AND gameEdition=%s"
+        args.append(gameEdition)
+    try:
+        cursor.execute(sql, args)
+        result = cursor.fetchall()
+    finally:
+        db.close()
+    percentiles = _published_percentiles()
     resJson = {"table": []}
 
     result = list(result)
     result_var = []
     qualities = {}
+    healing_metrics = {}
+    window_board = orderby == "rhps" and _window_board(map_id, boss, percentiles)
+    panel_board = orderby == "hps" and _panel_board(map_id, boss, gameEdition, percentiles)
     for line in result:
         if str(line[31]) in MIN_RANK_CLIENT_BY_GAME_EDITION and not isReplayRankEligible(line):
             continue
         line_var = list(line)
+        if orderby in ("thps", "rhps", "hps"):
+            metrics = _web_metrics(line)
+            timing, window, panel = metrics[:3]
+            if ((panel_board and (panel or 1) != panel_board) or
+                    (window_board and ((window or 1) != window_board or metrics[5] is False)) or
+                    (orderby == "thps" and timing is None)):
+                continue
+            healing_metrics[line[8]] = metrics
         if parseEdition(line[10]) < parseEdition("8.1.0") and occ in ["lingsu", "butianjue", "yunchangxinjing"]:
             line_var[3] -= 10000
-        if not _finite_metric(line_var[order_id]) or (not alltime and orderby != "battletime" and not is_valid_rank(line_var[order_id])):
+        if orderby == "thps":
+            order_value = timing if alltime else _timing_rank(line, timing, percentiles)
+        else:
+            order_value = line_var[order_id]
+        if not _finite_metric(order_value) or (not alltime and orderby != "battletime" and not is_valid_rank(order_value)):
             continue
-        line_var.append(line_var[order_id])
+        line_var.append(order_value)
         skip = 0
         if parseEdition(line[10]) < parseEdition("8.4.0") and getIDFromMap(line[5]) == "588" and line[6] == "李重茂":
             skip = 1
@@ -1144,9 +1271,9 @@ def getRankfunc():
             skip = 1
         if not skip:
             if orderby in ("score", "rdps", "mrdps"):
-                quality = load_record_quality("database/ReplayProStat/%d" % line[8])
+                quality = _replay_rank_quality(line)
                 qualities[line[8]] = quality
-                if not is_metric_rank_eligible(quality, orderby):
+                if not quality["rankEligible"][orderby]:
                     continue
             result_var.append(line_var)
     result_var.sort(key=lambda x:-x[-1])
@@ -1164,19 +1291,9 @@ def getRankfunc():
             record = result_nodup[i]
             if parseEdition(record[10]) < parseEdition("8.1.0") and occ in ["lingsu", "butianjue", "yunchangxinjing"]:
                 record[3] += 10000
-            server = record[0]
-            id = record[1]
-            score = record[3]
-            edition = record[10]
-            battleTime = record[14]
-            submitTime = record[15]
-            shortID = record[8]
-            res = _replay_row(record, qualities.get(record[8]))
-            resJson["table"].append(res)
+            resJson["table"].append(_replay_row(record, qualities.get(record[8]), percentiles, healing_metrics.get(record[8])))
 
     resJson["num"] = len(result_nodup)
-    db.close()
-
     return jsonify({'available': 1, 'text': "请求成功", 'result': resJson})
     
 # @app.route('/uploadXiangZhiData', methods=['POST'])

@@ -3,12 +3,22 @@
 
 from tools.Functions import *
 from replayer import Name
-from tools.Names import getGameEditionFromTime, getIDFromMap
+from tools.Names import GAMEEDITION_RAW, getGameEditionFromTime, getIDFromMap
 from tools.Attribute import ATTRIB_TYPE, CURRENT_GAME_EDITION
-from equip.CangshengAttributeData import CangshengAttributeData, get_target_profiles
+from equip.CangshengAttributeData import CangshengAttributeData, calculate_attributes, get_target_profiles
 from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
 from equip.EquipmentInfo import is_unmodeled_effect_warning
 from data.DataContent import get_reflected_damage
+from replayer.MarginalStats import MarginalStats
+from replayer.JclTimingHps import JclTimingHps
+from replayer.HealingIntervals import HealingIntervalRecorder, effective_healing_duration
+from replayer.HealingSkills import skill_details
+from replayer.RaidHealing import RHPS_MODEL_REVISION
+from replayer.RecountCredits import RecountCredits
+from replayer.TimingHps import TimingHps
+from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
+from functools import lru_cache
+import math
 import time
 import weakref
 
@@ -24,6 +34,24 @@ SUM5 = 0
 # See docs/160/evidence/equipment_effects/fixed-damage-evidence.json.
 FIXED_EQUIPMENT_DAMAGE = frozenset(("1,37561,1", "1,37562,1"))
 FIXED_EQUIPMENT_WUJIE = frozenset(('4pw', '5dw', '7pw', '23w'))
+PROC_SOURCES = {'1,29532,1': 'zyhr', '1,21827,1': 'mhsn'}
+# This limits only the detailed split for one provider on one hit. A very
+# large set of concurrent effects still receives its exact joint damage.
+MAX_SHAPLEY_EFFECTS = 10
+
+
+def canonicalSkillId(skill):
+    """JCL quotes a full ID. A partial or malformed ID must never match."""
+    if isinstance(skill, str) and len(skill) >= 2 and skill[0] == skill[-1] == '"':
+        return skill[1:-1]
+    return skill
+
+
+def damagePortions(event):
+    schools = ("Physics", "Solar", "Neutral", "Lunar", "Poison")
+    portions = [(school, int(event.fullResult.get(str(index), 0)))
+                for index, school in enumerate(schools)]
+    return [(school, value) for school, value in portions if value > 0] or [(None, 1)]
 
 
 def getResistedAmounts(fullResult, buffs, damage, absorb=0):
@@ -164,219 +192,162 @@ class BoostCounter():
     '''
 
     def calculateCoeff(self, target, skill):
-        '''
-        重新计算所有的增益系数. 一般在buff变动的时候进行计算.
-        params:
-        - target: 需要计算的目标.
-        - skill: 需要计算的技能.
-        '''
+        """Rebuild the conserved rDPS and whole-player loss for one buff state."""
+        category, school = skill
+        self.attributeData.school = school
+        outgoing = self.boost
+        incoming = self.targetBoost[target]
+        # Defense and target debuffs affect coefficients, not the attacker's panel.
+        # Keep effect order and multiplicity, including independent copies of a buff.
+        base = self.attributeData.baseAttrib
+        if not base or '_raw' not in base:
+            raise ValueError('50级属性计算缺少真实装备和心法输入：' + self.occ)
+        baseItems = tuple(base['_raw'].items())
+        if self._panelBase != baseItems:
+            self._panelForEffects.cache_clear()
+            self._panelBase = baseItems
+        effectsByKey = {key: tuple(record['effect'].items()) for key, record in outgoing.items()}
 
-        cacheKey = skill
-        if isinstance(skill, tuple):
-            skill, damageSchool = skill
-            self.attributeData.school = damageSchool
-            self.attributeData2.school = damageSchool
+        def coefficient(panel, effects):
+            return getDamageCoeff(self.occ, panel, effects, lvl=self.lvl, isPoZhao=category == "破招",
+                isSangRou=category == "桑柔", gameEdition=self.gameEdition,
+                targetProfile=self.targetProfiles[target],
+                isFixedEquipmentDamage=category in FIXED_EQUIPMENT_DAMAGE or category == "1,29532,1")
 
-        isPoZhao = 0
-        isSangRou = 0
-        isPiaoHuang = 0
-        isFixedEquipmentDamage = skill in FIXED_EQUIPMENT_DAMAGE
-        if skill == "破招":
-            isPoZhao = 1
-        if skill == "桑柔":
-            isSangRou = 1
-        if skill == "逐云寒蕊":
-            isPiaoHuang = 1
+        def attributes(keys):
+            return self._panelForEffects(school, tuple(effectsByKey[key] for key in keys))
 
-        if target not in self.rdpsRate:
-            self.rdpsRate[target] = {}
-        self.rdpsRate[target][cacheKey] = {}
-        rdpsSeparateRate = {}
-
-        # 计算仅自身增益的伤害
-        boosts = []
-        for boost in self.boost:
-            if self.boost[boost]["source"] == self.playerid:
-                boosts.append(self.boost[boost]["effect"])
-        self.attributeData.setBoosts(boosts)
-        finalAttrib = self.attributeData.getFinalAttrib()
-        targetBoosts = []
-        for boost in self.targetBoost[target]:
-            if self.targetBoost[target][boost]["source"] == self.playerid:
-                targetBoosts.append(self.targetBoost[target][boost]["effect"])
-        coeffSelf = getDamageCoeff(self.occ, finalAttrib, targetBoosts, lvl=self.lvl, isPoZhao=isPoZhao, isSangRou=isSangRou, isPiaoHuang=isPiaoHuang, gameEdition=self.gameEdition, targetProfile=self.targetProfiles.get(target), isFixedEquipmentDamage=isFixedEquipmentDamage)
-
-
-        # 计算全增益的伤害
-        boosts = []
-        for boost in self.boost:
-            boosts.append(self.boost[boost]["effect"])
-        self.attributeData.setBoosts(boosts)
-        # print("[Boosts]", boosts)
-        finalAttrib1 = self.attributeData.getFinalAttrib()
-        targetBoosts = []
-        for boost in self.targetBoost[target]:
-            targetBoosts.append(self.targetBoost[target][boost]["effect"])
-        coeffAll = getDamageCoeff(self.occ, finalAttrib1, targetBoosts, lvl=self.lvl, isPoZhao=isPoZhao, isSangRou=isSangRou, isPiaoHuang=isPiaoHuang, gameEdition=self.gameEdition, targetProfile=self.targetProfiles.get(target), isFixedEquipmentDamage=isFixedEquipmentDamage)
-
-        self.attributeData2.setBoosts(boosts)
-        self.attributeData2.getFinalAttrib()
-
-        # 计算特殊情况，转移全部来源.
-        if skill == "相知玉简" and self.mhsn != "0":
+        ownPanel = attributes(key for key, record in outgoing.items() if record['source'] == self.playerid)
+        coeffSelf = coefficient(ownPanel, (record['effect'] for record in incoming.values()
+                                           if record['source'] == self.playerid))
+        finalPanel = attributes(outgoing)
+        targetEffects = [record['effect'] for record in incoming.values()]
+        coeffAll = coefficient(finalPanel, targetEffects)
+        separate = {}
+        # Leave-one-instance coefficients are shared by both metrics. In the
+        # marginal ledger, multiple instances of one effect ID form one switch.
+        removed = {}
+        trigger = getattr(self, PROC_SOURCES[category]) if category in PROC_SOURCES else None
+        if trigger is not None and trigger != "0":
             coeffSelf = 0
-            baseBoost = "1,21827,1"
-            rdpsSeparateRate[baseBoost] = {"source": self.mhsn,
-                                           "amount": coeffAll}
-        if skill == "逐云寒蕊" and self.zyhr != "0":
-            coeffSelf = 0
-            baseBoost = "1,29532,1"
-            rdpsSeparateRate[baseBoost] = {"source": self.zyhr,
-                                           "amount": coeffAll}
+            separate[category] = {'source': trigger, 'id': category, 'amount': coeffAll}
 
-        # 计算排除某个增益的伤害，并记录
-        targetBoosts = []
-        for boost in self.targetBoost[target]:
-            targetBoosts.append(self.targetBoost[target][boost]["effect"])
-        for baseBoost in self.boost:
+        def recordRemoval(key, record, coeffWithout):
+            source = record['source']
+            effect = record.get('id', key)
+            separate[key] = {'source': source, 'id': effect, 'amount': coeffAll - coeffWithout}
+            if source in self.marginalPlayers and source != trigger:
+                removed.setdefault(source, {}).setdefault(effect, []).append(coeffWithout)
 
-            # if baseBoost == "2,566,1":
-            #     print("[pfStart]", coeffAll, finalAttrib1)
-            #     print("[boostValue]", self.boost[baseBoost])
+        for key, record in outgoing.items():
+            if record['source'] != self.playerid:
+                reduced = attributes(otherKey for otherKey in outgoing if otherKey != key)
+                recordRemoval(key, record, coefficient(reduced, targetEffects))
+        for key, record in incoming.items():
+            if record['source'] != self.playerid:
+                otherEffects = (other['effect'] for otherKey, other in incoming.items() if otherKey != key)
+                recordRemoval(key, record, coefficient(finalPanel, otherEffects))
 
-            if self.boost[baseBoost]["source"] == self.playerid:
-                continue
-
-            # boosts = []
-            # for boost in self.boost:
-            #     if boost != baseBoost:
-            #         boosts.append(self.boost[boost]["effect"])
-            # self.attributeData.setBoosts(boosts)
-            # finalAttrib = self.attributeData.getFinalAttrib()
-            # coeffSpecific = getDamageCoeff(self.occ, finalAttrib, targetBoosts, isPoZhao=isPoZhao)
-
-            finalAttrib2 = self.attributeData2.removeBoostAndGetAttrib(self.boost[baseBoost]["effect"])
-            self.attributeData2.addBoostAndGetAttrib(self.boost[baseBoost]["effect"])
-            coeffSpecific2 = getDamageCoeff(self.occ, finalAttrib2, targetBoosts, lvl=self.lvl, isPoZhao=isPoZhao, isSangRou=isSangRou, isPiaoHuang=isPiaoHuang, gameEdition=self.gameEdition, targetProfile=self.targetProfiles.get(target), isFixedEquipmentDamage=isFixedEquipmentDamage)
-
-            # if baseBoost == "2,29294,1":
-            #     print("[pfAfter]", coeffSpecific2, finalAttrib2)
-
-            # if baseBoost == "2,566,1" and coeffAll != coeffSpecific2:
-            #     print("[pfStart]", coeffAll, finalAttrib1, targetBoosts)
-            #     print("[boostValue]", self.boost[baseBoost])
-            #     print("[pfAfter]", coeffSpecific2, finalAttrib2, targetBoosts)
-            #     getDamageCoeff(self.occ, finalAttrib1, targetBoosts, isPoZhao=isPoZhao, debug=1)
-            #     getDamageCoeff(self.occ, finalAttrib2, targetBoosts, isPoZhao=isPoZhao, debug=1)
-
-            # diff = coeffSpecific - coeffSpecific2
-            # if abs(diff) > 1e-5:
-            #     print("[DifferentA]", coeffSpecific, coeffSpecific2)
-
-            rdpsSeparateRate[baseBoost] = {"source": self.boost[baseBoost]["source"],
-                                           "id": self.boost[baseBoost].get("id", baseBoost),
-                                           "amount": coeffAll - coeffSpecific2}
-
-        # 计算排除某个目标增益的伤害，并记录
-        boosts = []
-        for boost in self.boost:
-            boosts.append(self.boost[boost]["effect"])
-        self.attributeData.setBoosts(boosts)
-        finalAttrib = self.attributeData.getFinalAttrib()
-        for baseBoost in self.targetBoost[target]:
-            if self.targetBoost[target][baseBoost]["source"] == self.playerid:
-                continue
-            targetBoosts2 = []
-            for boost in self.targetBoost[target]:
-                if boost != baseBoost:
-                    targetBoosts2.append(self.targetBoost[target][boost]["effect"])
-            coeffSpecific = getDamageCoeff(self.occ, finalAttrib, targetBoosts2, lvl=self.lvl, isPoZhao=isPoZhao, isSangRou=isSangRou, isPiaoHuang=isPiaoHuang, gameEdition=self.gameEdition, targetProfile=self.targetProfiles.get(target), isFixedEquipmentDamage=isFixedEquipmentDamage)
-
-            # if baseBoost == "2,566,1" and coeffAll != coeffSpecific:
-            #     print("[pfStart]", coeffAll, finalAttrib, targetBoosts)
-            #     print("[boostValue]", self.targetBoost[target][baseBoost])
-            #     print("[pfAfter]", coeffSpecific, finalAttrib, targetBoosts2)
-            #     getDamageCoeff(self.occ, finalAttrib, targetBoosts, isPoZhao=isPoZhao, debug=1, lvl=self.lvl)
-            #     getDamageCoeff(self.occ, finalAttrib, targetBoosts2, isPoZhao=isPoZhao, debug=1, lvl=self.lvl)
-
-            rdpsSeparateRate[baseBoost] = {"source": self.targetBoost[target][baseBoost]["source"],
-                                           "id": self.targetBoost[target][baseBoost].get("id", baseBoost),
-                                           "amount": coeffAll - coeffSpecific}
-
-        # 计算结果
-        # Harmful external effects do not earn positive credit. Attribute
-        # only the observed positive uplift and keep the split conserved.
+        # Ranking attributes only positive uplift and conserves observed damage.
         ownRate = min(1.0, max(0.0, safe_divide(coeffSelf, coeffAll)))
-        positiveTotal = sum(max(0.0, value['amount']) for value in rdpsSeparateRate.values())
-        if positiveTotal <= 0:
+        positiveTotal = sum(max(0.0, item['amount']) for item in separate.values())
+        rates = {}
+        if positiveTotal > 0:
+            for key, value in separate.items():
+                if value['amount'] > 0:
+                    rates[key] = {'source': value['source'], 'id': value['id'],
+                                  'rate': value['amount'] / positiveTotal * (1 - ownRate)}
+        else:
             ownRate = 1.0
-        for boost, value in rdpsSeparateRate.items():
-            if value['amount'] > 0 and positiveTotal > 0:
-                self.rdpsRate[target][cacheKey][boost] = {'source': value['source'],
-                    'id': value.get('id', boost),
-                    'rate': value['amount'] / positiveTotal * (1 - ownRate)}
-        self.rdpsRate[target][cacheKey]['self'] = {'source': self.playerid, 'rate': ownRate}
+        rates['self'] = {'source': self.playerid, 'rate': ownRate}
+        self.rdpsRate.setdefault(target, {})[skill] = rates
 
+        # Each player's counterfactual keeps every other player's effects.
+        # Excluding several channels at once also handles caps and cross-pool
+        # interactions where all the single-effect removals may be zero.
+        def without(provider, disabled):
+            def keep(key, record):
+                return record['source'] != provider or record.get('id', key) not in disabled
+
+            panel = finalPanel
+            if any(not keep(key, record) for key, record in outgoing.items()):
+                panel = attributes(key for key, record in outgoing.items() if keep(key, record))
+            effects = (record['effect'] for key, record in incoming.items() if keep(key, record))
+            return coefficient(panel, effects)
+
+        shares = None
+        if math.isfinite(coeffAll) and coeffAll > 0:
+            shares = {}
+            for provider, channels in removed.items():
+                for effect, value in self.localEffectShares(provider, channels, coeffAll, without).items():
+                    if value:
+                        shares[provider, effect] = value
+        self.marginalRate.setdefault(target, {})[skill] = shares
+
+    @staticmethod
+    def localEffectShares(provider, channels, full, without):
+        """Split a provider's exact removal loss across its active effects."""
+        effects = list(channels)
+        if len(effects) > MAX_SHAPLEY_EFFECTS:
+            return {'同源团辅合计': (full - without(provider, set(effects))) / full}
+        if len(effects) == 1:
+            effect = effects[0]
+            removed = channels[effect]
+            missing = removed[0] if len(removed) == 1 else without(provider, {effect})
+            return {effect: (full - missing) / full}
+
+        n = len(effects)
+        fullMask = (1 << n) - 1
+        values = [None] * (fullMask + 1)
+        values[fullMask] = full
+        for index, effect in enumerate(effects):
+            if len(channels[effect]) == 1:
+                values[fullMask ^ (1 << index)] = channels[effect][0]
+        for mask, value in enumerate(values):
+            if value is None:
+                disabled = {effect for j, effect in enumerate(effects) if not mask & (1 << j)}
+                values[mask] = without(provider, disabled)
+
+        weights = [1 / (n * math.comb(n - 1, size)) for size in range(n)]
+        shares = {}
+        for index, effect in enumerate(effects):
+            bit = 1 << index
+            shares[effect] = math.fsum((values[mask | bit] - value) * weights[mask.bit_count()]
+                                       for mask, value in enumerate(values) if not mask & bit) / full
+        return shares
+
+    def skillCategory(self, skill, skillName):
+        skill = canonicalSkillId(skill)
+        if skill in PROC_SOURCES:
+            return skill
+        if skill in FIXED_EQUIPMENT_DAMAGE and (not self.occ.endswith('w') or self.occ in FIXED_EQUIPMENT_WUJIE):
+            return skill
+        if skillName in ("破", "破·虚空"):
+            return "破招"
+        if skillName in ("商阳指", "阳明指", "桑柔"):
+            return "桑柔"
+        return "all"
+
+    def refreshRates(self, target, key):
+        flags = self.needUpdate.setdefault(target, {})
+        if flags.get(key, True):
+            self.targetBoost.setdefault(target, {})
+            self.calculateCoeff(target, key)
+            flags[key] = False
 
     def getRate(self, target, skill, skillName, damageSchool=None):
-        '''
-        获取rDPS比例.
-        params:
-        - target: 目标ID.
-        - skill: 技能ID.
-        - skillName: 技能名.
-        '''
-
         if target not in self.targetProfiles or self.attributeData.baseAttrib is None:
             if target not in self.targetProfiles:
                 self.unresolvedTargets.add(target)
             return {'self': {'source': self.playerid, 'rate': 1.0}}
-        # NPCs with different defenses must keep separate coefficient caches.
-        self.targetBoost.setdefault(target, {})
-        # JCL stores a quoted full_id while some importers pass the bare ID.
-        # Remove one complete pair only; malformed/partial IDs must not match.
-        if isinstance(skill, str) and len(skill) >= 2 and skill[0] == skill[-1] == '"':
-            skill = skill[1:-1]
-        if skill in FIXED_EQUIPMENT_DAMAGE and (not self.occ.endswith('w') or self.occ in FIXED_EQUIPMENT_WUJIE):
-            # Preserve the complete identity in the cache. Similar names,
-            # nearby IDs, buff scheme and other levels use the normal model.
-            # Formal-client helper bytecode and exact logged children were
-            # audited for these Wujie profiles in the November 13/14 parties.
-            # Other profiles remain outside that evidence scope.
-            pass
-        elif skillName in ["逐云寒蕊"]:
-            skill = "逐云寒蕊"
-        elif skillName in ["相知·玉简"]:
-            skill = "相知玉简"
-        elif skillName in ["破", "破·虚空"]:
-            skill = "破招"
-        elif skillName in ["商阳指", "阳明指", "桑柔"]:
-            skill = "桑柔"
-        else:
-            skill = "all"
-
-        skill = (skill, damageSchool)
-
-        reCalFlag = False
-        if target not in self.rdpsRate or skill not in self.rdpsRate[target]:
-            reCalFlag = True
-        if target not in self.needUpdate or skill not in self.needUpdate[target] or self.needUpdate[target][skill]:
-            reCalFlag = True
-        if reCalFlag:
-            self.calculateCoeff(target, skill)
-            if target not in self.needUpdate:
-                self.needUpdate[target] = {}
-            self.needUpdate[target][skill] = False
-
-        return self.rdpsRate[target][skill]
+        key = self.skillCategory(skill, skillName), damageSchool
+        self.refreshRates(target, key)
+        return self.rdpsRate[target][key]
 
     def getRateForEvent(self, event, skillName):
         """Weight mixed damage by the schools actually recorded in JCL."""
-        schools = ("Physics", "Solar", "Neutral", "Lunar", "Poison")
-        portions = [(school, int(event.fullResult.get(str(index), 0)))
-                    for index, school in enumerate(schools)
-                    if int(event.fullResult.get(str(index), 0)) > 0]
-        if not portions:
+        portions = damagePortions(event)
+        if portions[0][0] is None:
             return self.getRate(event.target, event.full_id, skillName)
         total = sum(value for _, value in portions)
         combined = {}
@@ -386,6 +357,41 @@ class BoostCounter():
                 combined.setdefault(key, {"source": value["source"], "id": value.get("id", key), "rate": 0.0})
                 combined[key]["rate"] += value["rate"] * damage / total
         return combined
+
+    def recordMarginalHit(self, stats, event, skillName):
+        skill = canonicalSkillId(event.full_id)
+        category = self.skillCategory(event.full_id, skillName)
+        trigger = getattr(self, PROC_SOURCES[skill]) if skill in PROC_SOURCES else None
+        amount = event.damageEff
+        shares = {}
+        if trigger in self.marginalPlayers and trigger != self.playerid:
+            shares[trigger, 'trigger:' + skill] = amount
+
+        unmodeled = 0
+        if event.target not in self.targetProfiles or self.attributeData.baseAttrib is None:
+            unmodeled = amount
+        else:
+            portions = damagePortions(event)
+            total = sum(value for _, value in portions)
+            for school, damage in portions:
+                key = category, school
+                self.refreshRates(event.target, key)
+                rates = self.marginalRate[event.target][key]
+                schoolAmount = amount * damage / total
+                if rates is None:
+                    unmodeled += schoolAmount
+                    continue
+                for channel, rate in rates.items():
+                    shares[channel] = shares.get(channel, 0.0) + schoolAmount * rate
+
+        # An unowned proc remains direct observed damage. Its dependence on a
+        # trigger is unknown and it cannot be copied to a generic extra DPS.
+        if trigger is not None and trigger not in self.marginalPlayers:
+            unmodeled = amount
+        stats.record_hit(event.time, self.playerid, skill, amount, shares,
+                         template=trigger is None)
+        if unmodeled:
+            stats.record_unmodeled(unmodeled, owner=self.playerid, template=trigger is None)
 
     def SetUpdateFlag(self, target="all"):
         '''
@@ -529,14 +535,11 @@ class BoostCounter():
         - name: 技能名.
         - source: 来源ID.
         '''
-        if name == "mhsn":
-            self.mhsn = source
-        if name == "zyhr":
-            if self.zyhr != source:
-                self.SetUpdateFlag()
-            self.zyhr = source
+        if name in ("mhsn", "zyhr") and getattr(self, name) != source:
+            setattr(self, name, source)
+            self.SetUpdateFlag()
 
-    def __init__(self, playerid, occ, startTime, finalTime, baseAttribute=None, lvl=53, gameEdition=CURRENT_GAME_EDITION, targetProfiles=None):
+    def __init__(self, playerid, occ, startTime, finalTime, baseAttribute=None, lvl=53, gameEdition=CURRENT_GAME_EDITION, targetProfiles=None, marginalPlayers=()):
         '''
         构造方法.
         params:
@@ -557,12 +560,23 @@ class BoostCounter():
         # rdps伤害系数. 第一级是目标（all表示全目标），第二级是技能ID（all表示通用技能）
         # 其中source表示来源玩家ID，rate表示倍率，boost表示增益ID
         self.rdpsRate = {}
+        self.marginalPlayers = marginalPlayers
+        self.marginalRate = {}
         self.basicAttribute = {}
         self.attributeData = CangshengAttributeData(occ)
-        self.attributeData2 = CangshengAttributeData(occ)
         if baseAttribute is not None:
             self.attributeData.baseAttrib = baseAttribute
-            self.attributeData2.baseAttrib = baseAttribute
+        # Scope the bounded cache to this combatant's replay. The closure references
+        # only the attribute calculator, so it cannot keep the BoostCounter alive.
+        attributeData = self.attributeData
+        @lru_cache(maxsize=128)
+        def panelForEffects(school, effects):
+            attributeData.school = school
+            attributeData.setBoosts(dict(items) for items in effects)
+            return attributeData.getFinalAttrib()
+
+        self._panelForEffects = panelForEffects
+        self._panelBase = None
         self.mhsn = "0"  # 梅花三弄
         self.zyhr = "0"  # 逐云寒蕊
         self.needUpdate = {}
@@ -658,19 +672,26 @@ class HealCastRecorder(StatRecorder):
     记录为"A用B技能治疗C，值为D效果为E"，按A-(此类)-B-D的顺序逐层封装.
     '''
 
-    def export(self, time, info):
+    def export(self, time, info, panel_names=False):
         '''
         统计结束时的后处理.
         params:
         - time: 战斗时间.
         - info: bld的info类
         '''
+        self.namedSkill.clear()
+        self.namedTarget.clear()
         self.sum = 0
         for skill in self.skill:
             self.sum += self.skill[skill]["sum"]
         for skill in self.skill:
-            self.skill[skill]["percent"] = safe_divide(self.skill[skill]["sum"], self.sum)
-            self.skill[skill]["name"] = self.getSkillName(skill, info)
+            self.skill[skill]["percent"] = self.skill[skill]["sum"] / self.sum if self.sum else 0.
+            if panel_names:
+                key = canonicalSkillId(skill)
+                name = info.getSkillName(key)
+                self.skill[skill]["name"] = name if name and name != key else "#" + key.split(",", 1)[-1]
+            else:
+                self.skill[skill]["name"] = self.getSkillName(skill, info)
         self.hps = self.sum * 1000 / time if time > 0 else 0
         for skill in self.skill:
             if self.skill[skill]["name"] not in self.namedSkill:
@@ -682,7 +703,7 @@ class HealCastRecorder(StatRecorder):
                     self.namedSkill[self.skill[skill]["name"]][key] += self.skill[skill][key]
 
         for target in self.target:
-            self.target[target]["percent"] = safe_divide(self.target[target]["sum"], self.sum)
+            self.target[target]["percent"] = self.target[target]["sum"] / self.sum if self.sum else 0.
             name = info.getName(target)
             if name not in self.namedTarget:
                 self.namedTarget[info.getName(target)] = {}
@@ -746,7 +767,11 @@ class RHpsRecorder():
             rate = safe_divide(self.effHps[target], self.sumHps[target])
             for line in self.records[target]:
                 if line["caster"] in recorder:
-                    recorder[line["caster"]].record(target, line["full_id"], line["heal"] * rate)
+                    amount = line["heal"] * rate
+                    recorder[line["caster"]].record(target, line["full_id"], amount)
+                    if self.credits is not None:
+                        self.credits.record_healing("legacy", line["time"], line["caster"], target,
+                                                   "ordinary", line["full_id"], amount)
 
         self.records[target] = []
         self.effHps[target] = 0
@@ -764,11 +789,15 @@ class RHpsRecorder():
         - status: 目标的血量状态
         '''
         if target in self.records and status != 0:
-            self.records[target].append({"caster": caster, "heal": heal, "healEff": healEff, "full_id": full_id})
+            line = {"caster": caster, "heal": heal, "healEff": healEff, "full_id": full_id}
+            if self.credits is not None:
+                line["time"] = self.credits.time
+            self.records[target].append(line)
             self.effHps[target] += healEff
             self.sumHps[target] += heal
 
-    def __init__(self, info):
+    def __init__(self, info, credits=None):
+        self.credits = credits
         self.records = {}
         self.effHps = {}
         self.sumHps = {}
@@ -920,10 +949,12 @@ class CombatTracker():
         获取对应角色的rhps. 用于解决rhps为0时的判定问题.
         params:
         - player: 角色数字ID.
-        - type: 种类. 可以是"rhps", "hps", "ahps", "ohps", "chps".
+        - type: 种类，可以是 "rhps"、"thps"、"hps" 或 "ohps"。
         returns:
         - res: rhps. 找不到角色时返回0
         '''
+        if type == "thps":
+            return getattr(self, "thps", {}).get("player", {}).get(player, {}).get("hps", 0)
         if type == "rhps":
             if player in self.rhps["player"]:
                 return self.rhps["player"][player]["hps"]
@@ -934,21 +965,12 @@ class CombatTracker():
                 return self.hps["player"][player]["hps"]
             else:
                 return 0
-        elif type == "ahps":
-            if player in self.ahps["player"]:
-                return self.ahps["player"][player]["hps"]
-            else:
-                return 0
         elif type == "ohps":
             if player in self.ohps["player"]:
                 return self.ohps["player"][player]["hps"]
             else:
                 return 0
-        elif type == "chps":
-            if player in self.ohps["player"]:
-                return self.chps["player"][player]["hps"]
-            else:
-                return 0
+        return 0
 
     def getRdps(self, player, type="rdps"):
         '''
@@ -988,36 +1010,48 @@ class CombatTracker():
         '''
         res = {}
         res["hps"] = self.hps
-        res["ahps"] = self.ahps
         res["ohps"] = self.ohps
         res["rhps"] = self.rhps
-        res["chps"] = self.chps
+        if hasattr(self, "thps"):
+            res["thps"] = self.thps
+        if hasattr(self, "thpsCustom"):
+            res["thpsCustom"] = self.thpsCustom
         res["ndps"] = self.ndps
         res["rdps"] = self.rdps
         res["mndps"] = self.mndps
         res["mrdps"] = self.mrdps
 
-        # 精简技能表，不再记录ID。
-        for t in res:
-            for p in res[t]["player"]:
-                del res[t]["player"][p]["skill"]
+        # 上传使用汇总表；本地明细仍供复盘、缓存和重复导出使用。
+        for key, metric in res.items():
+            packed = metric.copy()
+            for table in ("player", "displayPlayers"):
+                if table in metric:
+                    packed[table] = {pid: {k: v for k, v in row.items() if k != "skill"}
+                                     for pid, row in metric[table].items()}
+            res[key] = packed
         res["rdpsStatus"] = self.rdpsStatus.copy()
+        if hasattr(self, "marginal"):
+            res["marginal"] = {k: v for k, v in self.marginal.items() if k != "timeline"}
         return res
         
-    def getStatInHps(self, objSource, objTarget, totalTime=-1):
+    def getStatInHps(self, objSource, objTarget, totalTime=-1, panel_away=None):
         '''
         以dict的形式整理统计治疗结果.
         '''
         for player in objSource:
-            if totalTime != -1:
+            if panel_away is not None:
+                adjustedTime = max(1000, round(totalTime) - round(panel_away.get(player, 0) * 1000))
+            elif totalTime != -1:
                 adjustedTime = totalTime
             elif player in self.stunTime:
                 adjustedTime = max(0, self.timeHealer - self.stunTime[player].buffTimeIntegral(
                     exclude=self.badPeriodHealerLog))
             else:
                 adjustedTime = self.timeHealer
-            objSource[player].export(adjustedTime, self.info)
-            if objSource[player].hps > 0:
+            objSource[player].export(adjustedTime, self.info, panel_names=panel_away is not None)
+            if panel_away is not None:
+                objSource[player].hps = int(objSource[player].sum * 1000 // adjustedTime)
+            if adjustedTime > 0 and (objSource[player].sum > 0 or panel_away is not None and objSource[player].skill):
                 occ = self.info.getOcc(player)
                 if player in self.occDetailList:
                     occ = self.occDetailList[player]
@@ -1029,8 +1063,8 @@ class CombatTracker():
                                          "namedTarget": objSource[player].namedTarget,
                                          "name": self.info.getName(player),
                                          "occ": occ,
-                                         "sumTime": self.time,
-                                         "effectiveTime": self.timeHealer,
+                                         "sumTime": self.time if panel_away is None else totalTime,
+                                         "effectiveTime": self.timeHealer if totalTime == -1 else totalTime,
                                          "adjustedTime": adjustedTime}
                 objTarget["sum"] += objTarget["player"][player]["sumPerSec"]
                 
@@ -1077,7 +1111,133 @@ class CombatTracker():
                     objTarget["player"][player]["namedSource"] = objSource[player].namedSource
                 objTarget["sum"] += objTarget["player"][player]["sumPerSec"]
 
-    def export(self, time, timeDps, timeHealer, stunTime):
+    def getRaidHealing(self, timing):
+        def record(event):
+            self.healingIntervalRecorder.add("rhps", event["time"], event["caster"], event["points"])
+            if self.recountCredits is not None:
+                self.recountCredits.record_healing("rhps", event["time"], event["caster"], event["target"],
+                                                  event["channel"], event["skill"], event["points"])
+
+        totals, audit = timing.raid.score(on_credit=record)
+        for key, value in timing.audit.items():
+            if key.startswith("raidAbsorbPressure"):
+                audit["absorbPressure" + key[len("raidAbsorbPressure"):]] = value
+            elif key.startswith(("raid", "maxHp")):
+                audit[key] = value
+        result = {"sum": 0., "player": {}, "audit": audit, "modelRevision": RHPS_MODEL_REVISION,
+                  "effectiveTime": self.timeHealer, "status": "available"}
+        for caster, credits in totals.items():
+            row = self.raidHealingRow(timing, caster, credits, self.time, self.timeHealer)
+            result["player"][caster] = row
+            result["sum"] += row["hps"]
+        return result
+
+    def raidHealingRow(self, timing, caster, credits, elapsed, effective):
+        channels = dict.fromkeys(("ordinary", "shield", "mitigation", "debt", "ziku", "zikuExpiry", "maxHpLoss",
+                                  "healBoost"), 0.)
+        for (_, _, channel), (points, _) in credits.items():
+            channels[channel] += points
+        total = sum(channels.values())
+        formatter = StatRecorder()
+        details = skill_details(credits, self.info, total, lambda skill: formatter.getSkillName(skill, self.info))
+        estimates = getattr(timing, "raid_shield_estimates", ())
+        for key, item in details["skill"].items():
+            if key.startswith("shield,") and (caster, key[7:]) in estimates:
+                item["includesEstimate"] = True
+                details["namedSkill"][item["name"]]["includesEstimate"] = True
+        hps = total * 1000 / effective if effective else 0.
+        return {"sum": total, "hps": hps, "sumPerSec": hps, **details, "channels": channels,
+                "name": self.info.getName(caster), "occ": self.occDetailList.get(caster) or self.info.getOcc(caster),
+                "sumTime": elapsed, "effectiveTime": effective, "adjustedTime": effective}
+
+    def recordSwordHealing(self, window, events):
+        effective = effective_healing_duration(self.timing.bad_periods, window.start, window.end)
+        if not effective:
+            return
+        timing = self.timing.start_raid_window(window.target)
+        # A heal aimed at someone else can still transfer to the sword bearer via 蛊惑.
+        for order in range(window.start_index, window.end_index):
+            event = events[order]
+            timing.source_order = order
+            if event.dataType == "Skill":
+                timing.skill(event, event.id in self.penetrationID)
+            elif event.dataType == "Buff":
+                timing.buff(event)
+            elif event.dataType == "Death":
+                timing.death(event.id)
+            elif event.dataType == "Battle" and getattr(event, "isPlayerState", False):
+                timing.player_state(event)
+        healers = [pid for pid in self.info.player
+                   if getOccType(self.occDetailList.get(pid) or self.info.getOcc(pid)) == "healer"]
+        elapsed = window.end - window.start
+        totals, _ = timing.raid.score(only_target=window.target)
+        metrics = {}
+        if window.target in timing.health_snapshots or totals:
+            metrics["rhps"] = {pid: self.raidHealingRow(timing, pid, totals.get(pid, {}), elapsed, effective)
+                               for pid in healers}
+        if timing.scorer is not None:
+            formatter = StatRecorder()
+            for key, params in (("thps", self.standard_thps), ("thpsCustom", self.custom_thps)):
+                if not params or (key == "thpsCustom" and params == self.standard_thps):
+                    continue
+                result = timing.scorer.export(effective, self.info, self.occDetailList, params,
+                    skill_name=lambda skill: formatter.getSkillName(skill, self.info),
+                    only_target=window.target, include_players=healers)
+                metrics[key] = result["player"]
+        for key, players in metrics.items():
+            display = self.swordHealingRows.setdefault(key, {})
+            for caster in healers:
+                row = players[caster]
+                row.update(name=f"*{row['name']}（剑{window.number}）", sourcePlayer=caster, swordNumber=window.number,
+                           swordTarget=window.target, startTime=window.start, endTime=window.end,
+                           sumTime=elapsed, effectiveTime=effective, adjustedTime=effective)
+                display[f"*sword{window.number}:{caster}"] = row
+
+    def getPanelHps(self, duration, away):
+        """同一战斗的面板存档有逐技能合计，可补回 JCL 缺行；仅用 JCL 时按事件算。"""
+        ledger = getattr(self.info, "panelHealingLedger", None)
+        table = {"sum": 0, "player": {}, "modelRevision": 2, "effectiveTime": duration,
+                 "timingSource": getattr(self.info, "panelTimingSource", "jcl"),
+                 "source": "panel" if ledger is not None else "jcl"}
+        casters = self.hpsCast.copy()
+        corrected = set()
+        difference = 0
+        panel_targets = getattr(self.info, "panelHealingTargets", None) or {}
+        if ledger is not None:
+            for player in self.info.player:
+                recorded = {canonicalSkillId(key): values["sum"]
+                            for key, values in self.hpsCast[player].skill.items() if values["sum"]}
+                observed = {skill: value for skill, value in ledger.get(player, {}).items() if value}
+                targets = panel_targets.get(player)
+                if targets is not None and sum(targets.values()) != sum(observed.values()):
+                    targets = None
+                recorded_targets = {key: value["sum"] for key, value in self.hpsCast[player].target.items()
+                                    if value["sum"]}
+                if recorded == observed and (targets is None
+                        or recorded_targets == {key: value for key, value in targets.items() if value}):
+                    continue
+                corrected.add(player)
+                difference += sum(observed.values()) - sum(recorded.values())
+                recorder = HealCastRecorder(1)
+                for skill, points in observed.items():
+                    recorder.skill['"' + skill + '"'] = {"sum": points, "num": 0}
+                if targets is not None:
+                    recorder.target = {target: {"sum": points, "num": 0} for target, points in targets.items()}
+                casters[player] = recorder
+        self.getStatInHps(casters, table, totalTime=duration, panel_away=away or {})
+        for player in corrected:
+            row = table["player"].get(player)
+            if row:
+                row["targetsAvailable"] = bool(casters[player].target)
+                # 面板合计校正后，JCL 的正有效命中次数无法解释差额。
+                for entries in (row["skill"], row["namedSkill"], row["namedTarget"]):
+                    for entry in entries.values():
+                        entry.pop("num", None)
+        table["audit"] = {"correctedPlayers": len(corrected), "effectiveDifference": difference}
+        totals = {player: sum(skills.values()) for player, skills in ledger.items()} if ledger is not None else None
+        return table, totals, corrected
+
+    def export(self, time, timeDps, timeHealer, stunTime, panel_time=None, panel_away=None):
         '''
         统计结束时的后处理.
         params:
@@ -1088,9 +1248,30 @@ class CombatTracker():
         '''
 
         self.time = time
+        panel_time = (time // 1000) * 1000 if panel_time is None else panel_time
         self.timeDps = timeDps
         self.timeHealer = timeHealer
         self.stunTime = stunTime
+        self.healingIntervalRecorder.begin_scoring()
+        if self.recountCredits is not None:
+            for metric in ("rhps", "thps"):
+                self.recountCredits.healing[metric].clear()
+        formatter = StatRecorder()
+        def skill_name(skill):
+            return formatter.getSkillName(skill, self.info)
+        if self.standard_thps:
+            self.thps = self.timing.scorer.export(timeHealer, self.info, self.occDetailList,
+                skill_name=skill_name, on_credit=lambda t, c, p: self.healingIntervalRecorder.add("thps", t, c, p),
+                on_detail=self.recountCredits.record_thps if self.recountCredits is not None else None)
+            self.thps["modelRevision"] = THPS_MODEL_REVISION
+            self.thps["audit"] = self.timing.audit.copy()
+            self.thps["visibility"] = {"outsideRosterTransfer": "buffOnly", "extraHealth": "temporaryHp"}
+        if self.custom_thps:
+            if self.custom_thps == self.standard_thps:
+                self.thpsCustom = self.thps
+            else:
+                self.thpsCustom = self.timing.scorer.export(timeHealer, self.info, self.occDetailList, self.custom_thps, skill_name=skill_name)
+                self.thpsCustom["modelRevision"] = THPS_MODEL_REVISION
         self.checkRemoveBuff(self.finalTime)
 
         # 脱战时对缓冲区的结算.
@@ -1098,30 +1279,40 @@ class CombatTracker():
             self.rhpsRecorder.popTarget(player, self.rhpsCast)
 
         # hps
-        hps = {"sum": 0, "player": {}}
-        self.getStatInHps(self.hpsCast, hps)
-        self.hps = hps
+        self.hps, panel_totals, panel_mismatch = self.getPanelHps(panel_time, panel_away)
 
         # ohps
         ohps = {"sum": 0, "player": {}}
         self.getStatInHps(self.ohpsCast, ohps)
         self.ohps = ohps
 
-        # ahps
-        ahps = {"sum": 0, "player": {}}
-        self.getStatInHps(self.ahpsCast, ahps)
-        self.ahps = ahps
-
         # rhps
         rhps = {"sum": 0, "player": {}}
         self.getStatInHps(self.rhpsCast, rhps)
-        self.rhps = rhps
+        self.rhpsLegacy = rhps
+        timing = getattr(self, "timing", None)
+        has_windows = timing and timing.health_snapshots and (timing.raid.segments or not timing.raid.missing_hits)
+        has_absorb = timing and (timing.audit.get("raidAbsorbPressureGrants") or timing.audit.get("raidZikuGrants"))
+        if timing is not None and (has_windows or has_absorb):
+            if self.recountCredits is not None:
+                self.recountCredits.healing["legacy"].clear()
+            self.rhps = self.getRaidHealing(timing)
+            if not has_windows and timing.raid.missing_hits:
+                self.rhps["healthCoverage"] = "absorbOnly"
+        else:
+            self.rhps = dict(rhps, modelRevision=1, status="legacyNoHealth")
+        self.rhps["calculatorRevision"] = RHPS_MODEL_REVISION
+        if self.swordHealingRows is not None:
+            for key in ("rhps", "thps", "thpsCustom"):
+                metric = getattr(self, key, None)
+                if metric is not None and (key != "thpsCustom" or metric is not self.thps):
+                    metric.update(swordAnalysisRevision=1, displayPlayers=self.swordHealingRows.get(key, {}))
 
-        # chps
-        chps = {"sum": 0, "player": {}}
-        self.getStatInHps(self.chpsCast, chps, totalTime=self.critPeriodSum)
-        self.chps = chps
-        
+        self.healingIntervals = self.healingIntervalRecorder.export(
+            self.thps.get("status") == "available", self.rhps.get("status") == "available",
+            panel_time=panel_time, effective_time=self.timeHealer, panel_away=panel_away,
+            panel_totals=panel_totals, panel_mismatch=panel_mismatch)
+
         # ndps
         ndps = {"sum": 0, "player": {}}
         self.getStatInDps(self.ndpsCast, ndps, "target")
@@ -1148,9 +1339,10 @@ class CombatTracker():
                                    unresolvedTargets=unresolved)
         self.rdps.update(self.rdpsStatus)
         self.mrdps.update(self.rdpsStatus)
+        self.marginal = self.marginalStats.export(self.info, self.occDetailList, timeDps, self.rdpsStatus, self.startTime)
+        self.marginal['durationMs'] = self.finalTime - self.startTime
 
         # print("[ohps]", self.ohps)
-        # print("[chps]", self.chps)
 
     def recordBuff(self, event):
         '''
@@ -1160,6 +1352,8 @@ class CombatTracker():
         # if event.id == "23543":
         #     print("[NameBuff]", event.time, event.id, event.caster, event.target, event.full_id, event.stack)
 
+        if self.timing is not None:
+            self.timing.buff(event)
         self.checkRemoveBuff(event.time)
         full_id = event.full_id.strip('"')
         active = event.stack != 0
@@ -1260,13 +1454,6 @@ class CombatTracker():
                 self.updateRemoveTime()
             # if event.id == "9336":
             #     print("[Buff9336]", event.time, event.id, event.stack)
-
-        # 记录蛊惑
-        if event.id in ["2316"]:  # 蛊惑众生
-            if event.stack == 1 and active:
-                self.guHuoTarget[event.caster] = event.target
-            else:
-                self.guHuoTarget[event.caster] = "0"
 
         # 记录增益buff
         if full_id in self.boostDict and event.target in self.boostCounter:
@@ -1410,11 +1597,27 @@ class CombatTracker():
             "boost": effect_id, "instance": instance}
         self.updateRemoveTime()
 
+    def recordPanelHeal(self, event):
+        """面板独立使用整份 JCL 内的实际治疗，不受首领裁剪或治疗排除时间影响。"""
+        if event.effect == 7 or event.caster not in self.hpsCast or event.heal <= 0 or event.healEff == 0:
+            return
+        self.hpsCast[event.caster].record(event.target, event.full_id, event.healEff)
+        self.healingIntervalRecorder.add("hps", event.time, event.caster, event.healEff)
+
     def recordSkill(self, event):
         '''
         记录技能事件.
         '''
 
+        if self.recountCredits is not None:
+            self.recountCredits.observe(event)
+        self.recordPanelHeal(event)
+        if self.timing is not None:
+            transfer = self.timing.skill(event, event.id in self.penetrationID)
+            if transfer:
+                host, skill, amount, paid = transfer
+                self.ohpsCast[event.caster].record(host, skill, amount)
+                self.rhpsRecorder.record(event.caster, host, amount, paid, skill, self.hpStatus[host]["status"])
         self.checkRemoveBuff(event.time)
         # 一些全局事件
         if event.id == "27674":  # 是否是逐云寒蕊
@@ -1453,10 +1656,6 @@ class CombatTracker():
         while self.excludePosHealer < len(self.badPeriodHealerLog) and event.time > self.badPeriodHealerLog[self.excludePosHealer][0]:
             self.excludeStatusHealer = self.badPeriodHealerLog[self.excludePosHealer][1]
             self.excludePosHealer += 1
-        while self.critPosHealer < len(self.critPeriodHealerLog) and event.time > self.critPeriodHealerLog[self.critPosHealer][0]:
-            self.critStatusHealer = self.critPeriodHealerLog[self.critPosHealer][1]
-            self.critPosHealer += 1
-
         if event.target not in self.hpStatus:
             self.hpStatus[event.target] = {"damage": 0, "healNotFull": 0, "healFull": 0, "estimateHP": 0, "status": 0,
                                            "fullTime": 0}
@@ -1464,51 +1663,11 @@ class CombatTracker():
         # 先检验是否有需要移除的buff
         self.checkRemoveBuff(event.time)
 
-        # 治疗事件
-        if event.heal > 0 and event.effect != 7 and event.caster in self.hpsCast and not self.excludeStatusHealer:
-            hanQingFlag = 0
-            if event.full_id == '"2,631,29"':  # 特殊处理寒清
-                if event.target in self.hanQingTime and event.time - self.hanQingTime[event.target] < 500:
-                    hanQingFlag = 1
-                    self.hanQingTime[event.target] = 0
-            # if event.full_id == '"1,23951,40"':  # 特殊处理寂灭
-            #     if self.cbyCaster in self.hpsCast:
-            #         self.hpsCast[self.cbyCaster].record(event.target, event.full_id, event.healEff)
-            #         self.ohpsCast[self.cbyCaster].record(event.target, event.full_id, event.heal)
-            #         self.rhpsRecorder.record(self.cbyCaster, event.target, event.heal, event.healEff, event.full_id, self.hpStatus[event.target]["status"])
-            if event.full_id in ['"1,23951,70"']:  # 特殊处理大针
-                pass
-            elif hanQingFlag:  # 寒清的响应式统计
-                self.ahpsCast[event.caster].record(event.target, "5," + event.full_id, event.healEff)
-                if self.critStatusHealer:
-                    self.chpsCast[event.caster].record(event.target, "5," + event.full_id, event.healEff)
-                self.rhpsRecorder.record(event.caster, event.target, event.heal, event.healEff, "5," + event.full_id, self.hpStatus[event.target]["status"])
-            elif event.full_id in ['"1,29748,1"', '"1,23951,2"', '"1,40345,1"']:  # 其它响应式处理
-                self.ahpsCast[event.caster].record(event.target, "5," + event.full_id, event.healEff)
-                if self.critStatusHealer:
-                    self.chpsCast[event.caster].record(event.target, "5," + event.full_id, event.healEff)
-                self.rhpsRecorder.record(event.caster, event.target, event.heal, event.healEff, "5," + event.full_id, self.hpStatus[event.target]["status"])
-            else:
-                self.hpsCast[event.caster].record(event.target, event.full_id, event.healEff)
-                self.ohpsCast[event.caster].record(event.target, event.full_id, event.heal)
-                if self.critStatusHealer:
-                    self.chpsCast[event.caster].record(event.target, event.full_id, event.heal)
-                self.rhpsRecorder.record(event.caster, event.target, event.heal, event.healEff, event.full_id, self.hpStatus[event.target]["status"])
-                # 推算蛊惑产生的治疗量
-                if event.caster in self.guHuoTarget and self.guHuoTarget[event.caster] != "0" and event.healEff > 0:
-                    target = self.guHuoTarget[event.caster]
-                    self.ohpsCast[event.caster].record(target, "4," + event.full_id, event.healEff * 0.5)
-                    # if self.hpStatus[event.caster]["damage"] > self.hpStatus[event.caster]["healFull"] or \
-                    #         self.hpStatus[event.caster]["healNotFull"] > self.hpStatus[event.caster]["healFull"]:
-                    if self.hpStatus[target]["status"] in [1, 2]:
-                        self.hpsCast[event.caster].record(target, "4," + event.full_id, event.healEff * 0.5)
-                    self.rhpsRecorder.record(event.caster, target, event.healEff * 0.5, event.healEff * 0.5, "4," + event.full_id,
-                                             self.hpStatus[target]["status"])
-
-        # elif event.heal > 0 and event.effect == 7:
-        #     # 插件统计的APS
-        #     print("[面板APS]", self.info.getSkillName(event.full_id), event.time, event.target, event.heal, event.id)
-
+        if (event.heal > 0 and event.effect != 7 and event.caster in self.ohpsCast
+                and not self.excludeStatusHealer and canonicalSkillId(event.full_id) != "1,23951,70"):
+            self.ohpsCast[event.caster].record(event.target, event.full_id, event.heal)
+            self.rhpsRecorder.record(event.caster, event.target, event.heal, event.healEff,
+                                     event.full_id, self.hpStatus[event.target]["status"])
         # 根据治疗事件更新血量状态
         if event.heal > 0 and event.target in self.hpStatus:
             if event.heal == event.healEff:
@@ -1539,11 +1698,6 @@ class CombatTracker():
             self.hpStatus[event.target]["estimateHP"] -= event.damage
             self.hpStatus[event.target]["status"] = 1  # 已受伤
 
-        # 记录一些公有技能的状态
-        if event.id == "3982":
-            self.cbyCaster = event.caster
-        if event.id == "18274" and event.target in self.hanQingTime:
-            self.hanQingTime[event.target] = event.time
 
         # 来源于化解的aps
         absorb = int(event.fullResult.get("9", 0))
@@ -1562,19 +1716,16 @@ class CombatTracker():
                 for key in self.absorbBuff[event.target]:
                     res = self.absorbBuff[event.target][key]
                     effectID = res[2]
-                    if res[0] not in self.ahpsCast:
+                    if res[0] not in self.rhpsCast:
                         continue
                     if calcBuff[1] == "0" or "9334" in calcBuff[0] or ("9334" not in effectID and res[1] > calcBuff[2]):
                         calcBuff = [effectID, res[0], res[1]]
                 # TODO 2,2542,1 这种npc来源的buff也可以统计一下，但是现在占比不高先无限期延期吧
                 if calcBuff[1] != "0":
                     # 记录化解
-                    self.ahpsCast[calcBuff[1]].record(event.target, "1," + calcBuff[0], absorb)
                     # print("[复盘aHPS]", self.info.getSkillName(calcBuff[0]), event.time, event.target, absorb, calcBuff[0])
                     self.rhpsRecorder.record(calcBuff[1], event.target, absorb, absorb, "1," + calcBuff[0],
                                              self.hpStatus[event.target]["status"])
-                    if self.critStatusHealer:
-                        self.chpsCast[calcBuff[1]].record(event.target, "1," + calcBuff[0], absorb)
 
         # 来自于减伤的aps
         sumDamage = event.damage + absorb
@@ -1586,12 +1737,9 @@ class CombatTracker():
                 res = self.resistBuff[event.target][key]
                 effectID = res[3]
                 source = "*团队增益" if effectID == "2,2573,1" else res[0]
-                if source in self.ahpsCast and damageResist < 1000000:
-                    self.ahpsCast[source].record(event.target, "2," + effectID, damageResist)
+                if source in self.rhpsCast and damageResist < 1000000:
                     self.rhpsRecorder.record(source, event.target, damageResist, damageResist, "2," + effectID,
                                              self.hpStatus[event.target]["status"])
-                    if self.critStatusHealer:
-                        self.chpsCast[source].record(event.target, "2," + effectID, damageResist)
 
         # 从吸血推测HPS
         xixue = int(event.fullResult.get("7", 0))
@@ -1601,20 +1749,13 @@ class CombatTracker():
             # if self.hpStatus[event.caster]["damage"] > self.hpStatus[event.caster]["healFull"] or \
             #   self.hpStatus[event.caster]["healNotFull"] > self.hpStatus[event.caster]["healFull"]:
             if self.hpStatus[event.caster]["status"] in [1, 2]:
-                self.hpsCast[event.caster].record(event.caster, "3," + event.full_id, xixue)
                 self.rhpsRecorder.record(event.caster, event.caster, xixue, xixue, "3," + event.full_id,
                                          self.hpStatus[event.caster]["status"])
-                if self.critStatusHealer:
-                    self.chpsCast[event.caster].record(event.caster, "3," + event.full_id, xixue)
 
             self.hpStatus[event.caster]["estimateHP"] += xixue
             if self.hpStatus[event.caster]["estimateHP"] > 0:
                 self.hpStatus[event.caster]["estimateHP"] = 0
                 self.hpStatus[event.caster]["healFull"] = event.time
-
-        # 记录蛊惑
-        if event.id in ["2231"]:  # 蛊惑众生
-            self.guHuoTarget[event.caster] = event.target
 
         # if self.info.getSkillName(event.full_id) == "盾飞":
         #     print("[Dunfei]", event.full_id, event.caster, self.info.getName(event.caster), event.time, event.damageEff)
@@ -1711,7 +1852,10 @@ class CombatTracker():
             # print("[DpsRecord]", event.time, event.damageEff)
             # rDPS
             if event.caster in self.boostCounter:
-                rdpsRate = self.boostCounter[event.caster].getRateForEvent(event, self.info.getSkillName(event.full_id))
+                counter = self.boostCounter[event.caster]
+                skillName = self.info.getSkillName(event.full_id)
+                rdpsRate = counter.getRateForEvent(event, skillName)
+                counter.recordMarginalHit(self.marginalStats, event, skillName)
 
                 # if self.info.getSkillName(event.full_id) == "破" and '2,20938,1' in rdpsRate:
                 #     print("[PoZyhr]", rdpsRate, event.caster, self.info.getName(event.caster), event.damageEff)
@@ -1724,12 +1868,17 @@ class CombatTracker():
                     #     print("[Haozhen]", rdpsRate, key)
 
                     if key == "self":
-                        self.rdpsCast[event.caster].recordSimple(event.full_id, event.damageEff * rdpsRate[key]["rate"])
-                        self.rdpsCast[event.caster].recordSource("自身伤害", event.damageEff * rdpsRate[key]["rate"])
+                        owner, skill, source = event.caster, event.full_id, "自身伤害"
                     elif rdpsRate[key]["source"] in self.rdpsCast:
-                        keyName = "6,%s" % rdpsRate[key].get("id", key)
-                        self.rdpsCast[rdpsRate[key]["source"]].recordSimple(keyName, event.damageEff * rdpsRate[key]["rate"])
-                        self.rdpsCast[event.caster].recordSource(keyName, event.damageEff * rdpsRate[key]["rate"])
+                        owner = rdpsRate[key]["source"]
+                        skill = source = "6,%s" % rdpsRate[key].get("id", key)
+                    else:
+                        continue
+                    amount = event.damageEff * rdpsRate[key]["rate"]
+                    self.rdpsCast[owner].recordSimple(skill, amount)
+                    self.rdpsCast[event.caster].recordSource(source, amount)
+                    if self.recountCredits is not None:
+                        self.recountCredits.record_damage(owner, skill, event.target, amount)
 
                 if event.target in self.mainTargets and event.caster in self.mndpsCast:
                     self.mndpsCast[event.caster].record(event.target, event.full_id, event.damageEff)
@@ -1765,7 +1914,10 @@ class CombatTracker():
         owner, target, amount = reflected
         skill = '7,%s' % event.full_id.strip('"')
         self.ndpsCast[owner].record(target, skill, amount)
+        self.marginalStats.record_hit(event.time, owner, skill, amount, {}, template=False)
         self.rdpsCast[owner].recordSimple(skill, amount)
+        if self.recountCredits is not None:
+            self.recountCredits.record_damage(owner, skill, target, amount)
         self.rdpsCast[owner].recordSource('自身伤害', amount)
         if target in self.mainTargets and owner in self.mndpsCast:
             self.mndpsCast[owner].record(target, skill, amount)
@@ -1813,7 +1965,8 @@ class CombatTracker():
                     self.boostCounter[player].addTargetBoost(bossid, effect_id, boostValue, "*环境增益", 1, event.time)
                 self.boostRemove[effect_id + bossid] = {"time": event.time + 40000, "target": bossid, "boost": effect_id}
 
-    def __init__(self, info, bh, occDetailList, zhenyanInfer, stunCounter, boostPredict, baseAttribDict):
+    def __init__(self, info, bh, occDetailList, zhenyanInfer, stunCounter, boostPredict, baseAttribDict, boss=None,
+                 custom_thps=None, healing_bounds=None, panel_bounds=None, shield_panels=None, collect_recount=False):
         '''
         构造方法，需要读取角色或玩家信息。
         params:
@@ -1827,7 +1980,28 @@ class CombatTracker():
         - TODO 还要扩充装备表，之后应该会整理成一个全的
         '''
         self.info = info
+        self.recountCredits = RecountCredits() if collect_recount else None
+        self.healingIntervalRecorder = HealingIntervalRecorder(info, bh, occDetailList, healing_bounds, panel_bounds)
+        self.standard_thps = get_thps_config(info.map, boss or getattr(info, "boss", ""))
+        self.swordHealingRows = {} if (boss or getattr(info, "boss", "")) == "田承嗣" and self.standard_thps else None
+        self.custom_thps = custom_thps
+        timing_config = self.standard_thps or custom_thps
+        scorer = None
+        self.thps = {"status": "unconfigured", "player": {}}
+        if timing_config:
+            scorer = TimingHps(timing_config["halfLifeSeconds"], timing_config["share"])
         self.gameEdition = int(getGameEditionFromTime(getIDFromMap(info.map), info.battleTime) or 0)
+        # The season ID above belongs to the raid. Older raids entered after the
+        # level-50 patch use the new client coefficients, too.
+        healing_edition = 161 if info.battleTime >= GAMEEDITION_RAW['161'][2][0][0] else self.gameEdition
+        self.timing = JclTimingHps(scorer, info.player, bh.badPeriodHealerLog, getattr(info, "summonOwners", {}),
+                                   healing_edition, healing_bounds[0] if healing_bounds else None)
+        self.timing.shield_panels = (shield_panels if shield_panels is not None else {
+            player: calculate_attributes(base["_raw"], occDetailList[player])
+            for player, base in baseAttribDict.items()
+            if base and base.get("_raw") and not base.get("_estimated") and player in occDetailList
+        })
+        self.marginalStats = MarginalStats()
         self.isCangsheng = True  # Current runtime profile; retained for result consumers.
         self.boostDict = Name.BOOST_DICT
         self.absorbDict = Name.ABSORB_DICT
@@ -1863,13 +2037,11 @@ class CombatTracker():
 
         self.hpsCast = {}
         self.ohpsCast = {}
-        self.ahpsCast = {}
         self.rhpsCast = {}
-        self.chpsCast = {}
         self.absorbBuff = {}
         self.resistBuff = {}
         self.buffRemove = {}  # buff延迟删除
-        self.rhpsRecorder = RHpsRecorder(info)
+        self.rhpsRecorder = RHpsRecorder(info, self.recountCredits)
         self.hpStatus = {}
         self.boostRemove = {}
         self.playerBoostRemove = {}
@@ -1891,21 +2063,13 @@ class CombatTracker():
         # 无效时间相关
         self.badPeriodDpsLog = bh.badPeriodDpsLog
         self.badPeriodHealerLog = bh.badPeriodHealerLog
-        self.critPeriodHealerLog = bh.critPeriodHealerLog
-        self.critPeriodSum = bh.critPeriodSum
         self.excludePosDps = 0
         self.excludeStatusDps = 0
         self._recordedReflectionEvents = weakref.WeakSet()
         self.excludePosHealer = 0
         self.excludeStatusHealer = 0
-        self.critStatusHealer = 0
-        self.critPosHealer = 0
-        # print("[self.critPeriodHealerLog]", self.critPeriodHealerLog)
 
         # 等效治疗相关
-        self.cbyCaster = "0"  # 记录慈悲愿
-        self.guHuoTarget = {}  # 记录蛊惑
-        self.hanQingTime = {}  # 记录寒清时间
 
         # dps相关
         self.mainTargets = bh.mainTargets
@@ -1941,9 +2105,7 @@ class CombatTracker():
         self.rdpsCast["*团队增益"] = DpsCastRecorder(1)
         self.mrdpsCast["*团队增益"] = DpsCastRecorder(1)
 
-        self.ahpsCast["*团队增益"] = HealCastRecorder(1)
         self.rhpsCast["*团队增益"] = HealCastRecorder(1)
-        self.chpsCast["*团队增益"] = HealCastRecorder(1)
 
         numTiance = 0
         numTielao = 0
@@ -1970,22 +2132,19 @@ class CombatTracker():
             # 治疗
             self.hpsCast[player] = HealCastRecorder(1)
             self.ohpsCast[player] = HealCastRecorder(1)
-            self.ahpsCast[player] = HealCastRecorder(1)
-            self.chpsCast[player] = HealCastRecorder(1)
             self.rhpsCast[player] = HealCastRecorder(1)
             self.absorbBuff[player] = {}
             self.resistBuff[player] = {}
             self.buffRemove[player] = {}
             self.hpStatus[player] = {"damage": 0, "healNotFull": 0, "healFull": 0, "estimateHP": 0, "status": 0, "fullTime": 0}
-            self.guHuoTarget[player] = "0"
-            self.hanQingTime[player] = 0
             # 输出
             self.ndpsCast[player] = DpsCastRecorder(1)
             self.mndpsCast[player] = DpsCastRecorder(1)
             self.rdpsCast[player] = DpsCastRecorder(1)
             self.mrdpsCast[player] = DpsCastRecorder(1)
             # 增益统计
-            self.boostCounter[player] = BoostCounter(player, self.occDetailList[player], bh.startTime, bh.finalTime, baseAttribDict[player], lvl=self.bosslvl, targetProfiles=self.targetProfiles)
+            self.boostCounter[player] = BoostCounter(player, self.occDetailList[player], bh.startTime, bh.finalTime,
+                baseAttribDict[player], lvl=self.bosslvl, targetProfiles=self.targetProfiles, marginalPlayers=info.player)
             self.shieldDict[player] = "0"
             self.zyhrDict[player] = "0"
             if boostPredict["zxyz"]["id"] != "0":  # 计算第一次左旋右转
@@ -2025,8 +2184,6 @@ class CombatTracker():
         for player in info.npc:
             self.hpsCast[player] = HealCastRecorder(0)
             self.ohpsCast[player] = HealCastRecorder(0)
-            self.ahpsCast[player] = HealCastRecorder(0)
-            self.chpsCast[player] = HealCastRecorder(0)
             self.hpStatus[player] = {"damage": 0, "healNotFull": 0, "healFull": 0, "estimateHP": 0, "status": 0,
                                      "fullTime": 0}
             # 输出

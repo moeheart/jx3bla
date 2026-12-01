@@ -3,20 +3,21 @@ import json
 import threading
 import time
 import urllib.request
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFileSystemWatcher, QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QFileSystemWatcher, QItemSelection, QItemSelectionModel, QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QColor, QFont, QIcon, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout,
-    QGridLayout, QHeaderView, QLabel, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout,
+    QGridLayout, QHeaderView, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QStackedWidget,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from Constants import ANNOUNCEMENT, EDITION, get_api_url, get_logs_url
-from data.ReplayLibrary import ReplayLibrary, discover_recorders, fingerprint, list_logs, log_labels, same_raid, signature
-from data.ReplaySession import AnalysisCancelled, ReplaySession, display_result
+from data.ReplayLibrary import ReplayLibrary, discover_recorder_profiles, fingerprint, list_logs, log_labels, same_raid, signature
+from data.ReplaySession import AnalysisCancelled, REPLAY_STAGES, ReplaySession, display_result
+from data.RecountWriteback import RecountWriteback, encounter_identity, scope_allowed
 from tools.ResourcePath import get_resource_path, get_writable_path
 
 
@@ -32,6 +33,9 @@ QPushButton:hover { border-color: #48948a; background: #edf7f3; }
 QPushButton:disabled { color: #657573; background: #ecf0ef; border-color: #d7dfdc; }
 QPushButton#primary { background: #14695f; color: white; border-color: #14695f; font-weight: 600; }
 QPushButton#primary:hover { background: #12594f; }
+QPushButton#liveWatch { border-color: #438475; color: #12594f; font-weight: 600; }
+QPushButton#liveWatch:checked { background: #14695f; color: white; border-color: #14695f; }
+QLabel#watchIndicator { background: #16845b; border-radius: 5px; }
 QPushButton#nav { text-align: left; padding: 7px 12px; background: transparent; color: #d4e2df; border: 0; }
 QPushButton#nav:hover, QPushButton#nav:checked { background: #30544f; color: white; }
 QLabel#heading { font-size: 25px; font-weight: 650; }
@@ -98,6 +102,24 @@ def set_row(widget, index, values):
         widget.setItem(index, col, QTableWidgetItem(str(value)))
 
 
+def _saved_recorder(profiles, general):
+    """Prefer a saved identity; older configurations contain only a folder and a display name."""
+    uid, name = general.get('recorderuid', ''), general.get('playername', '')
+    folder = Path(general['basepath']) if general.get('basepath') else None
+    local = [p for p in profiles if p.folder == folder]
+    if uid:
+        return next((p for p in [*local, *profiles] if p.uid == uid), None)
+    if name:
+        for candidates in (local, profiles):
+            exact = next((p for p in candidates if p.name == name), None)
+            if exact is not None:
+                return exact
+            alias = next((p for p in candidates if name in p.aliases), None)
+            if alias is not None:
+                return alias
+    return None
+
+
 class StableLogs:
     """Report every changed file once, after its size and timestamp settle."""
     def __init__(self, folder, suffix):
@@ -128,6 +150,7 @@ class StableLogs:
 
 class DesktopSignals(QObject):
     notice = Signal(dict)
+    fileProcessed = Signal()
     result = Signal(object, object, object)
     error = Signal(str, str)
     finished = Signal()
@@ -140,6 +163,7 @@ class DesktopSignals(QObject):
 
 class DesktopWindow(QMainWindow):
     batchFinished = Signal()
+    nameMaskChanged = Signal(bool)
 
     def __init__(self, config, parent=None, *, services=True, session=None, discover=None, cache_path=None):
         super().__init__(parent)
@@ -152,6 +176,9 @@ class DesktopWindow(QMainWindow):
         default_cache = Path(config_file).parent / 'cache' / 'replays.sqlite3' if config_file else None
         self.library = ReplayLibrary(cache_path or default_cache) if (cache_path or default_cache) else None
         self.library_version = signature(config)
+        self.recount_writer = RecountWriteback(self.library.path.with_name('recount-writeback.sqlite3')) if self.library else None
+        self.session.recount_requested = self._collect_recount
+        self.recount_thread = None
         self.folder = None
         self.files = {}
         self.saved = {}
@@ -165,6 +192,11 @@ class DesktopWindow(QMainWindow):
         self.dialogs = {}
         self.failures = []
         self.pending = []
+        self.active_paths = set()
+        self.progress_total = 0
+        self.progress_done = 0
+        self.file_progress = 0
+        self.progress_stage = ''
         self.busy = False
         self.cancel = threading.Event()
         self.session.cancel_requested = lambda: False
@@ -178,6 +210,7 @@ class DesktopWindow(QMainWindow):
         self.rate_edition = -1
         self._build()
         for signal, slot in ((self.signals.notice, self._notice),
+                             (self.signals.fileProcessed, self._file_processed),
                              (self.signals.result, self._result),
                              (self.signals.error, self._error),
                              (self.signals.finished, self._finished),
@@ -193,6 +226,10 @@ class DesktopWindow(QMainWindow):
         self.rescan.setInterval(600)
         self.rescan.timeout.connect(self.refresh_folder)
         self.folder_watch.directoryChanged.connect(lambda _: self.rescan.start())
+        self.recount_timer = QTimer(self)
+        self.recount_timer.setInterval(5000)
+        self.recount_timer.timeout.connect(self._retry_recount)
+        self.recount_timer.start()
         if discover is None:
             discover = services
         if discover:
@@ -235,6 +272,7 @@ class DesktopWindow(QMainWindow):
             sidebar.addWidget(btn)
             self.nav.append(btn)
         sidebar.addStretch()
+        sidebar.addWidget(self._button('按 ID 查看复盘', self.open_online_replay, 'nav'))
         self.settings_btn = self._button('设置', self.settings, 'nav')
         sidebar.addWidget(self.settings_btn)
         sidebar.addWidget(self._button('公告与更新', self.announce, 'nav'))
@@ -274,7 +312,24 @@ class DesktopWindow(QMainWindow):
         self.detail_btn = self._button('解析选中战斗', self.open_selected, 'primary')
         self.detail_btn.setEnabled(False)
         self.refresh_btn = self._button('刷新目录', self.discover_library)
-        self.watch_btn = self._button('自动解析新战斗', self.toggle_watch)
+        self.watch_controls = QWidget()
+        watch_layout = QHBoxLayout(self.watch_controls)
+        watch_layout.setContentsMargins(0, 0, 0, 0)
+        watch_layout.setSpacing(5)
+        self.watch_btn = self._button('开启实时模式', self.toggle_watch, 'liveWatch')
+        self.watch_btn.setCheckable(True)
+        self.watch_btn.setToolTip('自动解析当前目录中的新战斗记录')
+        watch_layout.addWidget(self.watch_btn, 1)
+        self.watch_indicator = QLabel()
+        self.watch_indicator.setObjectName('watchIndicator')
+        self.watch_indicator.setFixedSize(10, 10)
+        self.watch_indicator.setAccessibleName('实时模式已开启')
+        self.watch_indicator.setToolTip('正在监听新战斗记录')
+        indicator_policy = self.watch_indicator.sizePolicy()
+        indicator_policy.setRetainSizeWhenHidden(True)
+        self.watch_indicator.setSizePolicy(indicator_policy)
+        watch_layout.addWidget(self.watch_indicator)
+        self.watch_indicator.hide()
         self.cancel_btn = self._button('停止分析', self.cancel_batch)
         self.cancel_btn.setEnabled(False)
         self.compact = None
@@ -294,6 +349,10 @@ class DesktopWindow(QMainWindow):
         self.record_stack.addWidget(self.history)
         hist.addWidget(self.record_stack, 1)
         actions = QHBoxLayout()
+        self.multi_select = QCheckBox('多选战斗')
+        self.multi_select.setToolTip('勾选后，单击战斗可选中或取消。平时也可以用 Ctrl 或 Shift 多选。')
+        self.multi_select.toggled.connect(self._toggle_multi_select)
+        actions.addWidget(self.multi_select)
         self.reanalyse_btn = self._button('重新解析', self.reanalyse_selected)
         self.reanalyse_btn.setEnabled(False)
         actions.addWidget(self.reanalyse_btn)
@@ -313,6 +372,12 @@ class DesktopWindow(QMainWindow):
         self.status_label.setWordWrap(True)
         self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         content.addWidget(self.status_label)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setAccessibleName('战斗解析进度')
+        self.progress_bar.setToolTip('按所选日志的解析阶段显示总进度。读取阶段按已读取的内容更新。')
+        self.progress_bar.setValue(0)
+        self.progress_bar.setFormat('等待解析')
+        content.addWidget(self.progress_bar)
         bottom = QHBoxLayout()
         self.online_label = QLabel()
         self.online_label.setObjectName('muted')
@@ -339,7 +404,7 @@ class DesktopWindow(QMainWindow):
         if self.compact == compact:
             return
         self.compact = compact
-        buttons = (self.detail_btn, self.refresh_btn, self.watch_btn, self.cancel_btn)
+        buttons = (self.detail_btn, self.refresh_btn, self.watch_controls, self.cancel_btn)
         for button in buttons:
             self.toolbar.removeWidget(button)
         columns = 2 if compact else 4
@@ -358,22 +423,22 @@ class DesktopWindow(QMainWindow):
     def choose_files(self):
         folder = str(self.folder or '')
         files, _ = QFileDialog.getOpenFileNames(self, '导入战斗记录', folder,
-                    '战斗记录 (*.jcl *.fstt.jx3dat);;所有文件 (*)')
+                    'JCL 战斗记录 (*.jcl)')
         if files:
             self.enqueue_files(files)
 
     def choose_folder(self):
         folder = QFileDialog.getExistingDirectory(self, '选择战斗日志目录', str(self.folder or ''))
         if folder:
-            self.config.saveSettings({'general': {'basepath':folder, 'playername':''}})
+            self.config.saveSettings({'general': {'basepath':folder, 'playername':'', 'recorderuid':''}})
             self.discover_library()
 
     def select_recorder(self, index):
         choice = self.recorder.itemData(index)
         if choice is None:
             return
-        name, folder = choice
-        self.config.saveSettings({'general': {'playername':name, 'basepath':str(folder)}})
+        self.config.saveSettings({'general': {'playername':choice.name, 'basepath':str(choice.folder),
+                                               'recorderuid':choice.uid}})
         self.discover_library()
 
     def discover_library(self):
@@ -393,13 +458,15 @@ class DesktopWindow(QMainWindow):
                 roles = None
                 folder = current
                 if discover or folder is None:
-                    roles = discover_recorders(general.get('jx3path',''), general.get('datatype','jcl'))
+                    roles = discover_recorder_profiles(general.get('jx3path',''))
                     explicit = general.get('basepath', '')
-                    if explicit and Path(explicit).is_dir():
+                    selected = _saved_recorder(roles, general)
+                    if explicit and Path(explicit).is_dir() and not (general.get('recorderuid') and selected):
                         folder = Path(explicit)
+                    elif selected is not None:
+                        folder = selected.folder
                     else:
-                        candidates = [p for n,p in roles if n == general.get('playername')]
-                        folder = candidates[0] if candidates else (roles[0][1] if roles else Path.cwd())
+                        folder = roles[0].folder if roles else Path.cwd()
                 folder = folder.resolve()
                 files = list_logs(folder)
                 warning = None
@@ -422,6 +489,8 @@ class DesktopWindow(QMainWindow):
             if folder is None:
                 return
         previous = self.row_path(self.history.currentRow())
+        selected_paths = self.selected_paths()
+        initial_selection = folder != self.folder or not self.catalog_rows
         if folder != self.folder:
             self._stop_watch()
             if self.folder_watch.directories():
@@ -429,21 +498,33 @@ class DesktopWindow(QMainWindow):
             self.folder_watch.addPath(str(folder))
         self.folder = folder
         if roles is not None:
-            selected = self.config.item['general'].get('playername','')
+            general = self.config.item['general']
+            local = [p for p in roles if p.folder == folder]
+            selected = _saved_recorder(local, general)
+            visible = selected or (local[0] if local else None)
             self.recorder.clear()
-            seen = set()
-            for name, location in roles:
-                label = name if name not in seen else f'{name}（{sum(self.recorder.itemData(i)[0] == name for i in range(self.recorder.count())) + 1}）'
-                seen.add(name)
-                self.recorder.addItem(label, (name,location))
-            match = next((i for i in range(self.recorder.count())
-                          if self.recorder.itemData(i)[1] == folder and self.recorder.itemData(i)[0] == selected), -1)
-            if match < 0:
-                match = next((i for i in range(self.recorder.count()) if self.recorder.itemData(i)[1] == folder), -1)
-            if match < 0:
-                self.recorder.addItem('当前目录', ('',folder))
-                match = self.recorder.count()-1
-            self.recorder.setCurrentIndex(match)
+            names = Counter(p.name for p in roles)
+            servers = Counter((p.name, p.server) for p in roles)
+            for i, profile in enumerate(roles):
+                label = profile.name
+                if names[label] > 1:
+                    detail = profile.server if profile.server and servers[label, profile.server] == 1 else (
+                        profile.uid or profile.folder.parent.parent.name)
+                    label += f'（{detail}）'
+                self.recorder.addItem(label, profile)
+                recent = (time.strftime('%Y-%m-%d %H:%M', time.localtime(profile.last_battle))
+                          if profile.last_battle is not None else '暂无记录')
+                self.recorder.setItemData(i, '最近战斗 · ' + recent, Qt.ItemDataRole.ToolTipRole)
+            if visible is None:
+                self.recorder.addItem('当前目录')
+            self.recorder.setCurrentIndex(roles.index(visible) if visible is not None else self.recorder.count() - 1)
+            if selected is not None and (selected.name != general.get('playername') or
+                    selected.uid != general.get('recorderuid', '') or str(selected.folder) != general.get('basepath')):
+                try:
+                    self.config.saveSettings({'general': {'playername': selected.name, 'recorderuid': selected.uid,
+                                                          'basepath': str(selected.folder)}})
+                except (OSError, ValueError) as exc:
+                    self._error('保存记录角色', str(exc))
         self.files, self.saved = files, saved
         self.folder_label.setText(f'{folder}   ·   {len(files)} 份日志')
         self.history.setUpdatesEnabled(False)
@@ -452,10 +533,19 @@ class DesktopWindow(QMainWindow):
             self.catalog_rows.clear()
             for path in files:
                 self._record_row(path, saved.get(path))
-            if previous in self.catalog_rows:
-                self.history.selectRow(self.catalog_rows[previous])
-            elif files:
-                self.history.selectRow(0)
+            selection = QItemSelection()
+            model = self.history.model()
+            remaining = [path for path in selected_paths if path in self.catalog_rows]
+            if not remaining and files and initial_selection and not self.multi_select.isChecked():
+                remaining = [next(iter(files))]
+            for path in remaining:
+                index = model.index(self.catalog_rows[path], 0)
+                selection.select(index, index)
+            flags = QItemSelectionModel.SelectionFlag
+            self.history.selectionModel().select(selection, flags.ClearAndSelect | flags.Rows)
+            focus = previous if previous in self.catalog_rows else next(iter(remaining), None)
+            if focus is not None:
+                self.history.selectionModel().setCurrentIndex(model.index(self.catalog_rows[focus], 0), flags.NoUpdate)
         finally:
             self.history.setUpdatesEnabled(True)
         self.record_stack.setCurrentWidget(self.history if files else self.empty)
@@ -470,8 +560,10 @@ class DesktopWindow(QMainWindow):
             values = (*labels, '未解析', '—', '—', '—')
         else:
             seconds = int(round(result.battleTime)) // 1000
+            inferred = getattr(result, 'winInferred', False) or getattr(result, 'detail', {}).get('winInferred')
+            verdict = ('推定通关' if inferred else '通关') if result.win else '未通关'
             values = (time.strftime('%Y-%m-%d %H:%M',time.localtime(result.timestamp)), result.bossAnalyseName,
-                      result.mapDetail, '已解析', '通关' if result.win else '未通关',
+                      result.mapDetail, '已解析', verdict,
                       f'{seconds//60}:{seconds%60:02}', len(result.statDict))
         set_row(self.history, row, values)
         first = self.history.item(row, 0)
@@ -487,18 +579,31 @@ class DesktopWindow(QMainWindow):
         return [p for index in self.history.selectionModel().selectedRows()
                 if (p := self.row_path(index.row())) is not None]
 
+    def _toggle_multi_select(self, enabled):
+        if enabled:
+            self.history.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+            if len(self.selected_paths()) == 1:
+                self.history.clearSelection()
+        else:
+            self.history.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+            rows = sorted(index.row() for index in self.history.selectionModel().selectedRows())
+            if rows:
+                current = self.history.currentRow()
+                self.history.selectRow(current if current in rows else rows[0])
+
     def _selection_changed(self):
         selected = self.selected_paths()
         ready = len(selected) == 1 and selected[0] in self.saved
         self.detail_btn.setEnabled(bool(selected))
-        self.detail_btn.setText('打开复盘' if ready else ('解析所选日志' if len(selected) > 1 else '解析选中战斗'))
+        self.detail_btn.setText(f'解析所选 {len(selected)} 场' if len(selected) > 1 else
+                                '打开复盘' if ready else '解析选中战斗')
         if hasattr(self, 'reanalyse_btn'):
             self.reanalyse_btn.setEnabled(not self.busy and any(p in self.saved for p in selected))
 
     def reanalyse_selected(self):
         paths = sorted(self.selected_paths())
         if paths and not self.busy:
-            self._start(lambda: self._analyse(paths, force=True))
+            self._start_analysis(paths, force=True)
 
     def open_path(self, path):
         if path is None:
@@ -511,26 +616,62 @@ class DesktopWindow(QMainWindow):
                 self.refresh_folder()
                 return
         if path in self.paths and self.current_stamps.get(path) == (self.files.get(path), self.library_version):
+            if self._recount_enabled():
+                self._queue_cached_recount(path, self.files.get(path), self.results[self.paths.index(path)])
+                self._retry_recount()
             return self.open_result(self.paths.index(path))
         self.open_when_ready.add(path)
         self.enqueue_files([path])
 
-    def enqueue_files(self, files):
+    def enqueue_files(self, files, *, changed=False):
         paths = sorted(dict.fromkeys(Path(p).resolve() for p in files), key=lambda p: (p.name, str(p)))
         if not paths:
             return
         if self.busy:
             if not self.cancel.is_set():
-                self.pending.extend(p for p in paths if p not in self.pending)
+                added = [p for p in paths if p not in self.pending and (changed or p not in self.active_paths)]
+                self.pending.extend(added)
+                if added and self.progress_total:
+                    self.progress_total += len(added)
+                    self._update_progress()
             return
-        self._start(lambda: self._analyse(paths))
+        self._start_analysis(paths)
 
-    def _start(self, work):
+    def _start_analysis(self, paths, force=False):
+        if self.busy or self.closing or not paths:
+            return
+        continuing = bool(self.progress_total)
+        if not continuing:
+            self.progress_total = len(paths)
+            self.progress_done = self.file_progress = 0
+            self.progress_stage = ''
+            self._update_progress()
+        self.active_paths = set(paths)
+        self._start(lambda: self._analyse(paths, force=force), continuing=continuing)
+
+    def _update_progress(self):
+        units = len(REPLAY_STAGES) * 100
+        self.progress_bar.setRange(0, self.progress_total * units)
+        self.progress_bar.setValue(self.progress_done * units + self.file_progress)
+        if self.progress_stage:
+            label = f'第 {self.progress_done + 1} / {self.progress_total} 场 · {self.progress_stage}'
+        else:
+            label = f'已处理 {self.progress_done} / {self.progress_total} 场'
+        self.progress_bar.setFormat(label)
+
+    def _file_processed(self):
+        self.progress_done += 1
+        self.file_progress = 0
+        self.progress_stage = ''
+        self._update_progress()
+
+    def _start(self, work, *, continuing=False):
         if self.busy or self.closing:
             return
         self.cancel.clear()
         self.busy = True
-        self.failures_at_start = len(self.failures)
+        if not continuing:
+            self.failures_at_start = len(self.failures)
         rates, rate_edition = self.rates, self.rate_edition
         self.recorder.setEnabled(False)
         self.folder_btn.setEnabled(False)
@@ -554,11 +695,50 @@ class DesktopWindow(QMainWindow):
                 self.signals.finished.emit()
         threading.Thread(target=run_work, name='replay-analysis', daemon=True).start()
 
+    def _recount_enabled(self):
+        return self.recount_writer is not None and bool(self.config.item['general'].get('recountwriteback', 0))
+
+    def _collect_recount(self, info):
+        if not self._recount_enabled():
+            return False
+        identity = encounter_identity(info)
+        if not identity or not scope_allowed(getattr(info, 'map', None), self.config, identity[1]):
+            return False
+        try:
+            return not self.recount_writer.done(identity[0])
+        except Exception as exc:
+            self.signals.error.emit('读取茗伊回写记录', str(exc))
+            return False
+
+    def _queue_cached_recount(self, path, stamp, snapshot):
+        if self._recount_enabled() and stamp:
+            try:
+                self.recount_writer.remember_cached(path, stamp, snapshot, self.config)
+            except Exception as exc:
+                self.signals.error.emit('茗伊回写 · ' + path.name, str(exc))
+
+    def _retry_recount(self):
+        if (self.busy or self.closing or not self._recount_enabled() or not self.recount_writer.pending_hint
+                or (self.recount_thread and self.recount_thread.is_alive())):
+            return
+        def permitted():
+            return not self.closing and self._recount_enabled()
+        def recover():
+            try:
+                self.recount_writer.retry(self.config, self.library, self.library_version, permitted,
+                    lambda name, error: self.signals.error.emit('茗伊回写 · ' + name, error))
+            except Exception as exc:
+                if permitted():
+                    self.signals.error.emit('恢复茗伊回写', str(exc))
+        self.recount_thread = threading.Thread(target=recover, name='recount-writeback', daemon=True)
+        self.recount_thread.start()
+
     def _analyse(self, paths, force=False):
-        for number, path in enumerate(paths, 1):
+        for path in paths:
             if self.cancel.is_set():
                 break
-            self.signals.step.emit(f'正在分析 {number} / {len(paths)} · {path.name}')
+            self.signals.notice.emit({'t1': f'正在分析 · {path.name}', 'replayStage': REPLAY_STAGES[0]})
+            interrupted = False
             try:
                 try:
                     stamp = fingerprint(path)
@@ -584,6 +764,7 @@ class DesktopWindow(QMainWindow):
                     snapshot, equipment = cached
                     self.session.playerEquipment, self.session.playerEquipmentAnalysed, self.session.playerEquipmentOwners = equipment
                     self.last_input = path
+                    self._queue_cached_recount(path, stamp, snapshot)
                     self.signals.result.emit(path, snapshot, (stamp, version))
                     continue
                 if self.library and stamp is not None:
@@ -602,11 +783,17 @@ class DesktopWindow(QMainWindow):
                 if actor is None:
                     self.signals.step.emit('已保留分段，等待后续战斗记录。')
                     continue
+                self.signals.notice.emit({'replayStage': REPLAY_STAGES[-1]})
                 snapshot = display_result(actor)
-                del actor
                 if stamp is not None and fingerprint(path) != stamp:
                     raise ValueError("日志在解析期间被修改，请稍后重试。")
-                if self.services and self.config.item['general'].get('autoupload', 1):
+                if stamp and self._recount_enabled() and getattr(actor, 'collectRecountCredits', False):
+                    try:
+                        self.recount_writer.complete(path, stamp, actor, self.config)
+                    except Exception as exc:
+                        self.signals.error.emit('茗伊回写 · ' + path.name, str(exc))
+                del actor
+                if self.services:
                     try:
                         self._upload()
                     except Exception as exc:
@@ -621,9 +808,13 @@ class DesktopWindow(QMainWindow):
                         self.signals.error.emit('保存已解析记录', str(exc))
                 self.signals.result.emit(path, snapshot, (stamp, version))
             except AnalysisCancelled:
+                interrupted = True
                 break
             except Exception as exc:
                 self.signals.error.emit(path.name, str(exc))
+            finally:
+                if not interrupted:
+                    self.signals.fileProcessed.emit()
 
     def _upload(self):
         if not self.session.uploadData:
@@ -633,6 +824,8 @@ class DesktopWindow(QMainWindow):
         for item in self.session.uploadData:
             if not item['data'].get('userid'):
                 item['data']['userid'] = uuid
+            if item['type'] == 'replay' and not self.config.item['general']['public']:
+                item['data']['public'] = 0
         self.session.executeUploadData()
         if self.session.uploadData:
             raise RuntimeError("待上传记录已保留，可在网络恢复后重试。")
@@ -648,12 +841,22 @@ class DesktopWindow(QMainWindow):
             self._start(submit)
 
     def _upload_state(self):
-        enabled = self.services and bool(self.config.item['general'].get('autoupload', 1))
         count = len(self.session.uploadData)
-        self.online_label.setText(f'自动上传{"已开启" if enabled else "已关闭"}   ·   {count} 份待传记录')
+        mode = '分析后自动上传' if self.services else '离线分析'
+        self.online_label.setText(f'{mode}   ·   {count} 份待传记录')
         self.upload_btn.setEnabled(self.services and not self.busy and count > 0)
 
     def _notice(self, update):
+        stage = update.get('replayStage')
+        if self.progress_total and stage in REPLAY_STAGES:
+            self.file_progress = REPLAY_STAGES.index(stage) * 100
+            self.progress_stage = stage
+            self._update_progress()
+        if self.progress_total and 'readPercent' in update:
+            self.file_progress = min(100, max(0, update['readPercent']))
+            self.progress_stage = f'读取日志 {self.file_progress}%'
+            self._update_progress()
+            return
         parts = [str(update[k]) for k in ('t1', 't2') if update.get(k)]
         if parts:
             self.status_label.setText('  '.join(parts))
@@ -698,7 +901,7 @@ class DesktopWindow(QMainWindow):
         self.saved[path] = result
         self._record_row(path, result)
         self.record_stack.setCurrentWidget(self.history)
-        if self.history.currentRow() < 0:
+        if self.history.currentRow() < 0 and not self.multi_select.isChecked():
             self.history.selectRow(self.catalog_rows[path])
         self._selection_changed()
         if path in self.open_when_ready:
@@ -738,8 +941,12 @@ class DesktopWindow(QMainWindow):
             return
         if self.pending and not self.cancel.is_set():
             paths, self.pending = self.pending, []
-            self.enqueue_files(paths)
+            self._start_analysis(sorted(paths, key=lambda p: (p.name, str(p))))
             return
+        if self.progress_total and self.cancel.is_set():
+            self.progress_bar.setFormat(f'已停止 · 已处理 {self.progress_done} / {self.progress_total} 场')
+        self.progress_total = 0
+        self.active_paths.clear()
         errors = len(self.failures) - self.failures_at_start
         state = '已停止后续分析' if self.cancel.is_set() else '就绪'
         if errors:
@@ -748,6 +955,7 @@ class DesktopWindow(QMainWindow):
         self._selection_changed()
         self.open_when_ready.clear()
         self.batchFinished.emit()
+        self._retry_recount()
 
     def cancel_batch(self):
         self.cancel.set()
@@ -760,19 +968,20 @@ class DesktopWindow(QMainWindow):
             self.status_label.setText('已停止监听。')
             return
         if not self.folder:
+            self.watch_btn.setChecked(False)
             self.status_label.setText('请先选择有日志的角色或目录。')
             return
         folder = self.folder
         stop = self.watch_stop = threading.Event()
         self.watch_generation += 1
         generation = self.watch_generation
-        config = self.config
-        self.watch_btn.setText('停止监听')
+        self.watch_btn.setChecked(True)
+        self.watch_btn.setText('实时模式 · 停止监听')
+        self.watch_indicator.show()
         self.status_label.setText('正在监听新战斗记录…')
         def listen():
             try:
-                suffix = '.jcl' if config.item['general']['datatype'] == 'jcl' else '.fstt.jx3dat'
-                watcher = StableLogs(folder, suffix)
+                watcher = StableLogs(folder, '.jcl')
                 while not stop.wait(1.5):
                     files = watcher.ready()
                     if files:
@@ -784,7 +993,7 @@ class DesktopWindow(QMainWindow):
 
     def _watch_files(self, generation, paths):
         if generation == self.watch_generation and self.watch_stop and not self.closing:
-            self.enqueue_files(paths)
+            self.enqueue_files(paths, changed=True)
 
     def _watch_error(self, generation, message):
         if generation == self.watch_generation:
@@ -796,7 +1005,9 @@ class DesktopWindow(QMainWindow):
             self.watch_stop.set()
         self.watch_stop = None
         self.watch_generation += 1
-        self.watch_btn.setText('自动解析新战斗')
+        self.watch_btn.setChecked(False)
+        self.watch_btn.setText('开启实时模式')
+        self.watch_indicator.hide()
 
     def open_selected(self):
         paths = self.selected_paths()
@@ -822,7 +1033,8 @@ class DesktopWindow(QMainWindow):
         dialog.setWindowTitle(f'{result.bossAnalyseName} · {result.mapDetail}')
         dialog.resize(1080, 760)
         layout = QVBoxLayout(dialog)
-        view = BattleView(result, dialog)
+        view = BattleView(result, dialog, mask=bool(self.config.item['general'].get('mask')))
+        self.nameMaskChanged.connect(view.set_name_mask)
         view.notesChanged.connect(lambda: self._persist_notes(index))
         layout.addWidget(view)
         dialog.finished.connect(lambda _: self._close_result(index, dialog))
@@ -846,14 +1058,14 @@ class DesktopWindow(QMainWindow):
         self.refresh_summary()
 
     def refresh_summary(self):
+        masked = bool(self.config.item['general'].get('mask'))
         people = {}
         for path, result in self.saved.items():
             for row in result.statDict:
                 name = row['name'].strip('"')
                 key = (result.server, name)
-                person = people.setdefault(key, [[], 0, 0, [], False, row.get('occ','0')])
+                person = people.setdefault(key, [[], 0, 0, [], row.get('occ','0')])
                 person[0].append(path)
-                person[4] |= bool(result.mask)
             for pot in result.potList:
                 if len(pot) < 7:
                     continue
@@ -865,15 +1077,15 @@ class DesktopWindow(QMainWindow):
                     people[key][3].append(str(pot[4]))
         self.members = []
         self.summary.setRowCount(0)
-        for i, ((_, name), (paths, plus, minus, notes, masked, occ)) in enumerate(people.items()):
+        for i, ((_, name), (paths, plus, minus, notes, occ)) in enumerate(people.items()):
             label = f'队员{i + 1:02}' if masked and name else name
             self.members.append(paths)
             set_row(self.summary, i, (label, len(paths), plus, minus,
                     '、'.join(self.saved[p].bossAnalyseName for p in paths)))
             from window.QtOccupation import style_player_item
             style_player_item(self.summary.item(i, 0), occ)
-            if notes and not masked:
-                self.summary.item(i, 0).setToolTip('\n'.join(notes))
+            if masked or notes:
+                self.summary.item(i, 0).setToolTip(name if masked else '\n'.join(notes))
 
     def summary_detail(self, row, col):
         if row < 0 or row >= len(self.members):
@@ -897,11 +1109,29 @@ class DesktopWindow(QMainWindow):
 
     def settings(self):
         from window.QtSettings import SettingsDialog
-        if SettingsDialog(self.config, self).exec() == QDialog.DialogCode.Accepted:
-            self._stop_watch()
-            self.library_version = signature(self.config)
-            self.discover_library()
+        installation = self.config.item['general'].get('jx3path', '')
+        masked = bool(self.config.item['general'].get('mask'))
+        dialog = SettingsDialog(self.config, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            version = signature(self.config)
+            if version != self.library_version or installation != self.config.item['general'].get('jx3path', ''):
+                self._stop_watch()
+            self.library_version = version
+            new_mask = bool(self.config.item['general'].get('mask'))
+            if new_mask != masked:
+                self.nameMaskChanged.emit(new_mask)
+                self.refresh_summary()
+            if dialog.saved_changes != {'general': {'mask': int(new_mask)}}:
+                self.discover_library()
             self._upload_state()
+
+    def open_online_replay(self):
+        from window.QtOnlineReplay import OnlineReplayDialog
+        dialog = OnlineReplayDialog(self, mask=bool(self.config.item['general'].get('mask')))
+        self.nameMaskChanged.connect(dialog.set_name_mask)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.show()
+        return dialog
 
     def _start_services(self):
         signals = self.signals
@@ -971,12 +1201,14 @@ class DesktopWindow(QMainWindow):
             event.ignore()
             return
         self._stop_watch()
+        self.closing = True
+        self.recount_timer.stop()
         event.accept()
 
 
 def run():
     import sys
-    from window.QtSettings import LicenseDialog, load_desktop_config
+    from window.QtSettings import LicenseDialog, load_desktop_config, offer_recount_writeback
     app = QApplication.instance() or QApplication(sys.argv)
     configure_application(app)
     config_path = Path(get_writable_path('config.ini'))
@@ -988,6 +1220,7 @@ def run():
     except (OSError, ValueError) as exc:
         QMessageBox.critical(None, '无法读取配置', str(exc))
         return 1
+    offer_recount_writeback(config, None)
     window = DesktopWindow(config)
     window.show()
     return app.exec()

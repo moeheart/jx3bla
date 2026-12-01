@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from equip.AttributeDisplay import AttributeDisplay
 from equip.CangshengAttributeData import (
@@ -263,6 +263,7 @@ class WujieCombatWindowTests(unittest.TestCase):
                 window.act = SimpleNamespace(ndps={'player': {'p': dict(name='测试', occ=occ,
                                                                        sumPerSec=100, dps=100)}})
                 window.rightTitle = FakeWidget()
+                window.healingGuideButton = Mock()
                 window.bars = [[FakeWidget(), FakeWidget(), FakeWidget(), ''] for _ in range(30)]
                 window.highlightPlayer = ''
                 window.setPlayer = lambda *args: None

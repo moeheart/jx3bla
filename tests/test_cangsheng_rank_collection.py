@@ -20,12 +20,13 @@ def replay_record(edition, game_edition="160", record_hash="sample"):
 
 
 class CangshengRankCollectionTests(unittest.TestCase):
-    def captured_candidates(self, records):
+    def captured_candidates(self, records, edition):
         reader = Mock()
         reader.cursor.return_value.fetchall.side_effect = [[(row[7],) for row in records], records]
-        data = json.dumps({"overall": {"playerID": "test-player"}, "skill": {}})
+        data = json.dumps({"overall": {"playerID": "test-player"},
+                           "skill": {"general": {"rdps": 50}}})
         with patch("serverFunc.UpdateReplayRank.open", mock_open(read_data=data)):
-            _, candidates = _collect_snapshot(reader)
+            _, candidates = _collect_snapshot(reader, edition)
         return candidates
 
     def test_new_season_requires_8160_for_all_three_stages(self):
@@ -67,27 +68,41 @@ class CangshengRankCollectionTests(unittest.TestCase):
                 self.assertEqual(result["lingsu-835-史朝义-general-rdps-" + stage], 50)
                 self.assertEqual(result["lingsu-835-史朝义-stat-rdps-" + stage], 50)
 
-    def test_percent_updates_skip_old_clients_but_keep_broad_sql(self):
-        for stage in ("160", "161", "162"):
+    def test_official_estimates_enter_only_full_fight_rdps(self):
+        record = replay_record("8.16.8", "161")
+        record[3], record[26] = 80, 49
+        data = {"overall": {"playerID": record[1], "attributeStatus": {
+            "status": "estimated", "estimatedPlayerCount": 1, "staticAttributes": "estimated"}},
+            "skill": {"general": {"rdps": 50, "mrdps": 49, "score": 80},
+                      "unrelated": {"rdps": 999}}}
+        with patch("builtins.open", mock_open(read_data=json.dumps(data))):
+            samples = getSingleStat(record)
+        self.assertEqual({k: v for k, v in samples.items() if k.endswith("-rdps-161")}, {
+            "lingsu-835-史朝义-general-rdps-161": 50, "lingsu-835-史朝义-stat-rdps-161": 50})
+        self.assertFalse(any(k.endswith(("-score-161", "-mrdps-161")) for k in samples))
+
+    def test_daily_percent_updates_only_the_active_official_stage_and_calibrated_clients(self):
+        for stage in ("161", "162"):
             with self.subTest(stage=stage):
-                cursor = Mock()
+                cursor = Mock(rowcount=1)
                 records = [replay_record("8.15.5", stage, "old"),
-                                                replay_record("8.16.0", stage, "calibrated"),
-                                                replay_record("8.17.0-beta.1", stage, "beta")]
+                           replay_record("8.16.0", stage, "calibrated"),
+                           replay_record("8.16.0", "160", "testing"),
+                           replay_record("8.16.0", "162" if stage == "161" else "161", "other_stage"),
+                           replay_record("8.17.0-beta.1", stage, "beta")]
                 table = {"lingsu-835-史朝义-stat-rdps-" + stage: {"value": json.dumps(list(range(101)))}}
-                updatePercent(table, cursor, self.captured_candidates(records))
+                updatePercent(table, cursor, self.captured_candidates(records, stage), stage)
                 staged = cursor.executemany.call_args.args[1]
                 self.assertEqual([(row[0], row[-4]) for row in staged], [("calibrated", 50)])
                 self.assertIn("UPDATE ReplayProStat r JOIN", cursor.execute.call_args.args[0])
 
-    def test_percent_updates_still_accept_older_client_for_old_season(self):
+    def test_daily_updates_freeze_other_raids_and_legacy_stages(self):
         cursor = Mock()
         record = replay_record("8.13.0", "152", "legacy")
         record[5:7] = ["25人普通阆风悬城", "阿史那承庆"]
         table = {"lingsu-794-阿史那承庆-stat-rdps-152": {"value": json.dumps(list(range(101)))}}
-        updatePercent(table, cursor, self.captured_candidates([record]))
-        staged = cursor.executemany.call_args.args[1]
-        self.assertEqual([(row[0], row[-4]) for row in staged], [("legacy", 50)])
+        updatePercent(table, cursor, self.captured_candidates([record], "161"), "161")
+        self.assertFalse(cursor.mock_calls)
 
 
 if __name__ == "__main__":

@@ -8,37 +8,48 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from ConfigTools import get_custom_thps
+from data.PanelHealing import panel_fingerprint
+from data.RecorderProfiles import RecorderProfile, recorder_profiles
+from replayer.RaidHealing import RHPS_MODEL_REVISION
+from tools.HealingRank import sword_healing_encounter
+from tools.ReplayRevision import in_scope as is_luoyang_boss
+from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 
 
 def signature(config):
     # Source selection, network identity and window preferences do not change a replay.
     options = {k: v for k, v in config.item.items() if k not in ('general', 'user')}
-    options['mask'] = config.item['general'].get('mask', 0)
-    return 'desktop-5-' + hashlib.sha256(json.dumps(options, sort_keys=True).encode()).hexdigest()
+    # The two old keys represent the same analysis. Keep both in the new key
+    # so a reopened library can find either archive without rewriting it.
+    hashes = [hashlib.sha256(json.dumps(dict(options, mask=flag), sort_keys=True).encode()).hexdigest()
+              for flag in (0, 1)]
+    base = 'desktop-9-' + '+'.join(hashes)
+    custom = get_custom_thps(config)
+    if custom:
+        return base + '~thps-' + hashlib.sha256(json.dumps(custom, sort_keys=True).encode()).hexdigest()
+    return base
 
 
-def discover_recorders(installation, datatype):
+def _version_keys(version):
+    base, separator, custom = version.partition('~thps-')
+    if base.startswith('desktop-9-') and '+' in base:
+        old_plain, old_masked = base.split('+', 1)
+        suffix = separator + custom
+        return version, old_plain + suffix, 'desktop-9-' + old_masked + suffix
+    return version, version, version
+
+
+def discover_recorder_profiles(installation):
     from FileLookUp import FileLookUp
     lookup = FileLookUp()
     lookup.jx3path = installation
     root = lookup.getDataFolder()
-    if not root:
-        return []
-    suffix = 'combat_logs' if datatype == 'jcl' else 'fight_stat'
-    reserved = {'audio', 'cache', 'config', 'export', 'font', 'temporary', 'userdata', 'logs', 'decode', 'curl'}
-    records = []
-    for account in Path(root).iterdir():
-        folder = account / 'userdata' / suffix
-        if not folder.is_dir():
-            continue
-        try:
-            for role in account.iterdir():
-                if role.is_dir() and role.name.casefold() not in reserved:
-                    records.append((role.stat().st_mtime_ns, role.name, folder))
-        except OSError:
-            continue
-    # Two accounts may contain a role with the same name. Keep both directories.
-    return [(name, folder) for _, name, folder in sorted(records, key=lambda r: (-r[0],r[1],r[2]))]
+    return recorder_profiles(root) if root else []
+
+
+def discover_recorders(installation):
+    return [(role.name, role.folder) for role in discover_recorder_profiles(installation)]
 
 
 def fingerprint(path):
@@ -56,7 +67,7 @@ def same_raid(first, second):
 def list_logs(folder):
     result = {}
     for path in folder.iterdir():
-        if path.name.lower().endswith(('.jcl', '.fstt.jx3dat')):
+        if path.suffix.lower() == '.jcl':
             try:
                 if path.is_file():
                     result[path] = fingerprint(path)
@@ -85,18 +96,44 @@ def _notes(result):
 
 
 def header(result):
+    tracker = getattr(result, 'combatTracker', {})
+    axis = tracker.get('thps', {})
+    healing = tracker.get('rhps')
     return dict(bossAnalyseName=result.bossAnalyseName, mapDetail=result.mapDetail, server=result.server,
-                timestamp=result.timestamp, battleTime=result.battleTime, win=result.win, mask=result.mask,
+                timestamp=result.timestamp, battleTime=result.battleTime, win=result.win,
+                winInferred=bool(getattr(result, 'detail', {}).get('winInferred')),
+                panelFingerprint=json.dumps(getattr(result, 'panelFingerprint', ())),
+                rhpsCalculatorRevision=healing.get('calculatorRevision', 1) if healing else None,
+                swordAnalysisRevision=healing.get('swordAnalysisRevision') if healing else None,
+                thpsParameters={k: axis.get(k) for k in ('halfLifeSeconds', 'share', 'modelRevision')}
+                               if axis.get('status') == 'available' else None,
                 statDict=[{'name':row['name'],'occ':row.get('occ','0')} for row in result.statDict],
                 **_notes(result))
 
 
-def _needs_tuli_check(meta):
+def _needs_victory_check(meta):
     if not isinstance(meta, dict):
         raise TypeError('Expected a replay header')
-    return (meta.get('bossAnalyseName') == '突利和顺'
-            and meta.get('mapDetail') in ('25人普通洛阳之战', '25人英雄洛阳之战')
-            and meta.get('win') in (None, 0, '0') and not meta.get('tuliVictoryChecked'))
+    if meta.get('luoyangVictoryRevision') == 2:
+        return False
+    boss, map_name = meta.get('bossAnalyseName'), meta.get('mapDetail')
+    if meta.get('win') in (None, 0, '0'):
+        return is_luoyang_boss(map_name, boss)
+    # Older historical analyzers treated an unrecognized map name as zero boss HP.
+    historic_map = {'叶葵': '会战弓月城', '尹雪尘': '会战弓月城', '年勒': '太极宫'}.get(boss)
+    return bool(historic_map and map_name not in (historic_map, '25人普通' + historic_map,
+                                                  '25人英雄' + historic_map))
+
+
+def _needs_reanalysis(meta, path=None):
+    params = get_thps_config(meta.get('mapDetail'), meta.get('bossAnalyseName'))
+    expected = dict(params, modelRevision=THPS_MODEL_REVISION) if params else None
+    old_rhps = meta.get('rhpsCalculatorRevision', 1) not in (None, RHPS_MODEL_REVISION)
+    old_swords = (meta.get('rhpsCalculatorRevision', 1) is not None
+                  and sword_healing_encounter(meta.get('mapDetail'), meta.get('bossAnalyseName'))
+                  and meta.get('swordAnalysisRevision') != 1)
+    changed_panel = path is not None and meta.get('panelFingerprint', '[]') != json.dumps(panel_fingerprint(path))
+    return _needs_victory_check(meta) or meta.get('thpsParameters') != expected or old_rhps or old_swords or changed_panel
 
 
 def _packed(value):
@@ -126,13 +163,14 @@ class ReplayLibrary:
         output = {}
         with closing(self._connect()) as db:
             for name, size, stamp, data in db.execute(
-                'SELECT path,size,stamp,summary FROM replay WHERE folder=? AND version=?',
-                    (os.path.normcase(str(folder)),version)):
+                'SELECT path,size,stamp,summary FROM replay WHERE folder=? AND version IN (?,?,?)',
+                    (os.path.normcase(str(folder)), *_version_keys(version))):
                 path = Path(name)
                 if files.get(path) == (size, stamp):
                     try:
                         meta = _unpack(data)
-                        if not _needs_tuli_check(meta):
+                        if not _needs_reanalysis(meta, path):
+                            meta.pop('mask', None)
                             output[path] = SimpleNamespace(**meta)
                     except (TypeError, ValueError, zlib.error):
                         continue
@@ -140,14 +178,15 @@ class ReplayLibrary:
 
     def save(self, path, stamp, version, result, session):
         payload = vars(result).copy()
+        payload.pop('mask', None)
         history = payload.get('bh')
         if history is not None and not isinstance(history, dict):
             payload['bh'] = {k:getattr(history,k,None) for k in (
                 'startTime','finalTime','log','badPeriodDpsLog','badPeriodHealerLog')}
         equipment = [session.playerEquipment, session.playerEquipmentAnalysed, session.playerEquipmentOwners]
         meta = header(result)
-        if _needs_tuli_check(meta):
-            meta['tuliVictoryChecked'] = True
+        if _needs_victory_check(meta):
+            meta['luoyangVictoryRevision'] = 2
         args = (os.path.normcase(str(path)),os.path.normcase(str(path.parent)),*stamp,version,
                 _packed(meta),_packed(payload),_packed(equipment))
         with closing(self._connect()) as db, db:
@@ -157,14 +196,17 @@ class ReplayLibrary:
         if not self.path.is_file():
             return None
         with closing(self._connect()) as db:
-            record = db.execute('SELECT summary,result,equipment FROM replay WHERE path=? AND size=? AND stamp=? AND version=?',
-                                (os.path.normcase(str(path)),*stamp,version)).fetchone()
+            record = db.execute('SELECT summary,result,equipment FROM replay WHERE path=? AND size=? AND stamp=? AND version IN (?,?,?)',
+                                (os.path.normcase(str(path)), *stamp, *_version_keys(version))).fetchone()
         if record:
             try:
                 meta = _unpack(record[0])
-                if _needs_tuli_check(meta):
+                if _needs_reanalysis(meta, path):
                     return None
                 payload, equipment = map(_unpack, record[1:])
+                payload.pop('mask', None)
+                for entry in payload.get('occResult', {}).values():
+                    entry.get('result', {}).get('overall', {}).pop('mask', None)
                 payload['potList'] = meta['potList']
                 for name, short_id in meta.get('links', {}).items():
                     if name in payload.get('occResult', {}):
@@ -185,19 +227,30 @@ class ReplayLibrary:
                              (os.path.normcase(str(path)), *stamp)).fetchone()
         if row:
             try:
-                return SimpleNamespace(**_unpack(row[0]))
+                meta = _unpack(row[0])
+                if not isinstance(meta, dict):
+                    return None
+                meta.pop('mask', None)
+                return SimpleNamespace(**meta)
             except (TypeError, ValueError, zlib.error):
                 return None
 
     def previous_equipment(self, path, version, after=None):
         if not self.path.is_file() or not same_raid(path, path):
             return None
+        # Pre-9 signatures include retired settings. Only the gear observations and their
+        # owner/spec evidence survive a migration; current panels are computed on replay.
+        legacy_pattern = 'desktop-[678]-*' if version.startswith('desktop-9-') else ''
+        # Display-only tHPS parameters do not affect equipment inference within the raid.
+        base_versions = _version_keys(version.partition('~thps-')[0])
+        custom_patterns = [v + '~thps-*' if v.startswith('desktop-9-') else '' for v in base_versions]
         with closing(self._connect()) as db:
-            rows = db.execute('''SELECT path,size,stamp FROM replay WHERE folder=? AND version=?
+            rows = db.execute('''SELECT path,size,stamp,version FROM replay WHERE folder=? AND
+                                 (version IN (?,?,?) OR version GLOB ? OR version GLOB ? OR version GLOB ? OR version GLOB ?)
                                  AND path<? AND path>? ORDER BY path DESC''',
-                              (os.path.normcase(str(path.parent)), version, os.path.normcase(str(path)),
+                              (os.path.normcase(str(path.parent)), *base_versions, *custom_patterns, legacy_pattern, os.path.normcase(str(path)),
                                os.path.normcase(str(after)) if after else ''))
-            for name, size, stamp in rows:
+            for name, size, stamp, previous_version in rows:
                 source = Path(name)
                 if source.name[:10] != path.name[:10]:
                     break
@@ -208,20 +261,26 @@ class ReplayLibrary:
                         data = db.execute('SELECT equipment FROM replay WHERE path=?',(name,)).fetchone()
                         equipment = _unpack(data[0])
                         equipment[2] = {k: tuple(owner) for k, owner in equipment[2].items()}
+                        if previous_version.partition('~thps-')[0] not in base_versions:
+                            equipment[1] = {
+                                player: {k: details[k] for k in ('gearOccupations', 'score', 'equipmentScore') if k in details}
+                                for player, details in equipment[1].items()
+                            }
                         return equipment
                 except (OSError, ValueError, TypeError, zlib.error):
                     continue
         return None
 
     def save_notes(self, path, stamp, version, result):
-        key = (os.path.normcase(str(path)), *stamp, version)
+        key = (os.path.normcase(str(path)), *stamp, *_version_keys(version))
         with closing(self._connect()) as db, db:
             # An edit can race with reanalysis. Preserve the header of the saved analysis.
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute('SELECT summary FROM replay WHERE path=? AND size=? AND stamp=? AND version=?',
+            row = db.execute('SELECT summary FROM replay WHERE path=? AND size=? AND stamp=? AND version IN (?,?,?)',
                              key).fetchone()
             if row:
                 meta = _unpack(row[0])
+                meta.pop('mask', None)
                 meta.update(_notes(result))
-                db.execute('UPDATE replay SET summary=? WHERE path=? AND size=? AND stamp=? AND version=?',
+                db.execute('UPDATE replay SET summary=? WHERE path=? AND size=? AND stamp=? AND version IN (?,?,?)',
                            (_packed(meta), *key))

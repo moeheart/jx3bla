@@ -724,7 +724,6 @@ class YunChangXinJingReplayer(HealerReplay):
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, myname, actorData)
         self.haste = config.item["yunchang"]["speed"]
-        self.public = config.item["yunchang"]["public"]
         self.occ = "yunchangxinjing"
         self.occCode = "5h"
         self.occPrint = "奶秀"

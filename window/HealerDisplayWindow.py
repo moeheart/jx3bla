@@ -15,6 +15,7 @@ from tools.Functions import *
 from window.ReviewWindow import ReviewerWindow
 from window.Window import Window
 from window.QixueDisplay import format_qixue
+from window.SwordHealingView import healer_name, sword_number, sword_numbers
 from window.ToolTip import ToolTip
 from tools.ResourcePath import get_icon_path
 
@@ -375,64 +376,60 @@ class HealerDisplayWindow(Window):
         # Part 3: 治疗
         frame3 = tk.Frame(window, width=340, height=150, highlightthickness=1, highlightbackground=self.themeColor)
         frame3.place(x=400, y=10)
-        frame3sub = tk.Frame(frame3)
-        frame3sub.place(x=0, y=0)
+        records = self.result["healer"]["table"]
+        available = sword_numbers(records) if self.result["overall"].get("boss") == "田承嗣" else set()
+        selected = tk.IntVar(master=frame3)
+        if available:
+            controls = tk.Frame(frame3)
+            controls.place(x=0, y=0)
+            for n in sorted({0, *available}):
+                title = f"查看剑{n}" if n else "查看全程"
+                tk.Radiobutton(controls, text=title, variable=selected, value=n,
+                               command=lambda: populate()).pack(side="left")
+            canvas = tk.Canvas(frame3, width=320, height=124, highlightthickness=0)
+            canvas.place(x=0, y=22)
+            scroll = tk.Scrollbar(frame3, command=canvas.yview)
+            scroll.place(relx=1, y=22, height=124, anchor="ne")
+            canvas.configure(yscrollcommand=scroll.set)
+            frame3sub = tk.Frame(canvas)
+            canvas.create_window((0, 0), window=frame3sub, anchor="nw")
+            frame3sub.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
+        else:
+            frame3sub = tk.Frame(frame3)
+            frame3sub.place(x=0, y=0)
+        metrics = (("rhps", "rHPS", "按承伤致死窗口分摊的团队治疗贡献。"),
+                   ("thps", "tHPS", "使用当前首领和难度的标准参数计算个人轴疗。"),
+                   ("hps", "面板HPS", "游戏面板口径的有效治疗。"),
+                   ("ohps", "oHPS", "含溢出的总治疗。"))
+        displayer = SingleSkillDisplayer(self.result["skill"], self.rank)
 
-        tb = TableConstructor(self.config, frame3sub)
-        tb.AppendHeader("玩家名", "", width=13)
-        # tb.AppendHeader("有效HPS", "最常用语境下的每秒治疗量，注意包含重伤时间。")
-        # tb.AppendHeader("虚条HPS", "指虚条的最右端，包含溢出治疗量，也即计算所有绿字。")
-        chpsDescription = self.result["healer"]["chpsDescription"]
-        chpsDuration = parseTime(self.result["healer"]["chpsDuration"] / 1000)
-
-        tb.AppendHeader("rHPS", "全称raid HPS，是综合考虑有效治疗量、化解、减伤、以及安全范围内的溢出治疗量后得到的值。\nrHPS与对团血的贡献程度完全成正比。在承伤与配置不变的情况下，使rHPS更高的手法就能使团血更稳。")
-        tb.AppendHeader("HPS", "与游戏中[有效HPS]接近的值。相比于插件的统计，其考虑了吸血、蛊惑等隐藏数值，因此与游戏中会有细微的不同。")
-        tb.AppendHeader("aHPS", "全称absorb HPS，包括化解、减伤、响应式治疗。游戏中的APS漏洞百出，而aHPS可以更准确地反应这些被抵消的伤害。")
-        tb.AppendHeader("oHPS", "全称over HPS，指包含溢出的治疗量，也即游戏中的虚条。oHPS与aHPS之和决定了承伤的上限。")
-        tb.AppendHeader("cHPS", "全称critical HPS，指BOSS可能有血量压力期间的治疗量。cHPS决定了团队是否能平稳度过关键阶段。\n当前BOSS关键阶段为：%s\n关键阶段持续时长：%s" % (chpsDescription, chpsDuration))
-        tb.EndOfLine()
-        for record in self.result["healer"]["table"]:
-            name = self.getMaskName(record["name"])
-            color = getColor(record["occ"])
-            tb.AppendContext(name, color=color, width=13)
-            if name != self.result["overall"]["playerID"]:
-                # 非当前玩家
-                tb.AppendContext(record.get("rhps", 0))
-                tb.AppendContext(record.get("hps", record.get("healEff", 0)))
-                tb.AppendContext(record.get("ahps", 0))
-                tb.AppendContext(record.get("ohps", record.get("heal", 0)))
-                tb.AppendContext(record.get("chps", 0))
-                # tb.AppendContext(record["healEff"])
-                # tb.AppendContext(record["heal"])
-            else:
-                # 当前玩家
-                hpsDisplayer = SingleSkillDisplayer(self.result["skill"], self.rank)
-                # # rHPS
-                # tb.AppendContext(record.get("rhps", 0))
-                # # HPS
-                # num, percent, color = hpsDisplayer.getSkillPercent("healer", "healEff")
-                # if num > 0:
-                #     descText = "排名：%d%%\n数量：%d" % (percent, num)
-                # else:
-                #     descText = "排名未知"
-                # tb.AppendHeader(record.get("hps", record.get("healEff", 0)), descText, color=color)
-                # # aHPS
-                # tb.AppendContext(record.get("ahps", 0))
-                # # oHPS
-                # num, percent, color = hpsDisplayer.getSkillPercent("healer", "heal")
-                # if num > 0:
-                #     descText = "排名：%d%%\n数量：%d" % (percent, num)
-                # else:
-                #     descText = "排名未知"
-                # tb.AppendHeader(record.get("ohps", record.get("heal", 0)), descText, color=color)
-                for stat in ["rhps", "hps", "ahps", "ohps", "chps"]:
-                    num, percent, color = hpsDisplayer.getSkillPercent("healer", stat)
-                    if num > 0:
-                        descText = "排名：%d%%\n数量：%d" % (percent, num)
-                    else:
-                        descText = "排名未知"
-                    tb.AppendHeader(record.get(stat, 0), descText, color=color)
+        def populate():
+            for child in frame3sub.winfo_children():
+                child.destroy()
+            tb = TableConstructor(self.config, frame3sub)
+            tb.AppendHeader("玩家名", "", width=13)
+            n = selected.get()
+            rows = [record for record in records if sword_number(record) == n]
+            columns = [column for column in metrics if not n or any(column[0] in row for row in rows)]
+            for _, title, description in columns:
+                tb.AppendHeader(title, description)
             tb.EndOfLine()
+            for record in rows:
+                tb.AppendContext(self.getMaskName(healer_name(record)), color=getColor(record["occ"]), width=13)
+                for key, _, _ in columns:
+                    legacy = {"hps": "healEff", "ohps": "heal"}.get(key)
+                    value = record.get(key, record.get(legacy, "—"))
+                    if not n and record["name"] == self.result["overall"]["playerID"] and value != "—":
+                        num, percent, color = displayer.getSkillPercent("healer", key)
+                        tip = "排名：%d%%\n数量：%d" % (percent, num) if num > 0 else "排名未知"
+                        tb.AppendHeader(value, tip, color=color)
+                    else:
+                        tb.AppendContext(value)
+                tb.EndOfLine()
+            if available:
+                canvas.yview_moveto(0)
+
+        populate()
 
     def renderQx(self):
         '''
@@ -576,6 +573,4 @@ class HealerDisplayWindow(Window):
         self.mask = self.config.item["general"]["mask"]
         self.result = result["result"]
         self.rank = result["rank"]
-        if "mask" in self.result["overall"]:
-            self.mask = self.result["overall"]["mask"]  # 使用数据中的mask选项顶掉框架中现场读取的判定
         self.themeColor = "#000000"  # 默认为黑色

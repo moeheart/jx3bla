@@ -96,30 +96,72 @@ else {
 }
 
 //part 3
-var table=$("#data-3-t");
-for (var i in (resObj.healer || {}).table){
-    var tr = $("<tr></tr>");
-    tr.appendTo(table);
-    var td = $("<td>").text(resObj.healer.table[i].name);
-    td.addClass("occ-"+resObj.healer.table[i].occ)
-    td.appendTo(tr);
-
-    var flag = false;
-    if (resObj.healer.table[i].name == resObj["overall"]["playerID"]) {
-        flag = true;
-    }
-
-    var td = $("<td>").text(resObj.healer.table[i].healEff);
-    if (flag) {
-        applySkillRank(td, getSkillPercent("healer", "healEff"));
-    }
-    td.appendTo(tr);
-    var td = $("<td>").text(resObj.healer.table[i].heal);
-    if (flag) {
-        applySkillRank(td, getSkillPercent("healer", "heal"));
-    }
-    td.appendTo(tr);
+(function () {
+var table = $("#data-3-t");
+var healer = resObj.healer || {};
+var healingColumns = [];
+if (healer.rhpsModelRevision >= 2) {
+    healingColumns.push(["rhps", "rHPS"]);
 }
+if (healer.thps) {
+    healingColumns.push(["thps", "tHPS"]);
+    $("<div>").text("标准 tHPS（半衰期 " + healer.thps.halfLifeSeconds + " 秒，q=" + healer.thps.share + "）").appendTo($("#healing-sources"));
+}
+healingColumns.push(["hps", resObj.overall.panelHpsRevision >= 2 ? "面板HPS" : "历史有效HPS", "healEff"], ["ohps", "oHPS", "heal"]);
+var records = healer.table || [];
+function swordNumber(row) {
+    if (row.swordNumber === 1 || row.swordNumber === 2) return row.swordNumber;
+    var match = /^\*.*（剑([12])）$/.exec(row.name);
+    return match ? Number(match[1]) : 0;
+}
+var available = new Set(records.map(swordNumber));
+var fullDetails = $("<div>").appendTo($("#healing-sources"));
+function renderHealing(sword) {
+    var rows = records.filter(row => swordNumber(row) === sword);
+    var columns = healingColumns.filter(column => !sword || rows.some(row => row[column[0]] != null));
+    $("#healing-guide").prop("hidden", !columns.some(column => column[0] === "rhps" || column[0] === "thps"));
+    table.empty();
+    var header = $("<tr>").appendTo(table);
+    $("<th>").text("玩家名").appendTo(header);
+    columns.forEach(column => $("<th>").text(column[1]).appendTo(header));
+    rows.forEach(function (row) {
+        var tr = $("<tr>").appendTo(table);
+        var name = sword ? row.sourceName || row.name.replace(/^\*/, "").replace(/（剑[12]）$/, "") : row.name;
+        $("<td>").text(name).addClass("occ-" + row.occ).appendTo(tr);
+        columns.forEach(function (column) {
+            var key = row[column[0]] == null && column[2] ? column[2] : column[0];
+            var cell = $("<td>").text(row[key] ?? "—").appendTo(tr);
+            if (!sword && row.name === resObj.overall.playerID && row[key] != null) {
+                applySkillRank(cell, getSkillPercent("healer", key));
+            }
+        });
+    });
+    fullDetails.toggle(!sword);
+}
+if (resObj.overall.boss === "田承嗣" && (available.has(1) || available.has(2))) {
+    [0, 1, 2].filter(n => !n || available.has(n)).forEach(function (n) {
+        var label = $("<label>").text(n ? "查看剑" + n : "查看全程").appendTo($("#healing-periods"));
+        $("<input>", {type: "radio", name: "healing-period"}).prop("checked", !n)
+            .on("change", () => renderHealing(n)).prependTo(label);
+    });
+}
+renderHealing(0);
+[["rhps", "rHPS"], ["thps", "标准 tHPS"]].forEach(function (metric) {
+    var entries = Object.entries((healer[metric[0]] || {}).namedSkill || {});
+    if (!entries.length) return;
+    var details = $("<details>").appendTo(fullDetails);
+    $("<summary>").text(metric[1] + " 技能明细").appendTo(details);
+    var breakdown = $("<table>").appendTo(details);
+    var header = $("<tr>").appendTo(breakdown);
+    ["技能", "次数", "归因量", "占比"].forEach(function (title) { $("<th>").text(title).appendTo(header); });
+    entries.sort(function (a, b) { return b[1].sum - a[1].sum; }).forEach(function (entry) {
+        var skill = entry[1], row = $("<tr>").appendTo(breakdown);
+        [entry[0], skill.num, Math.round(skill.sum), (100 * skill.percent).toFixed(1) + "%"].forEach(function (value) {
+            $("<td>").text(value).appendTo(row);
+        });
+    });
+});
+})();
 
 //part 4
 var qixueData = resObj.qixue;
@@ -240,7 +282,10 @@ if (occ == "xiangzhi") {
     mhsnDisplayer = new SingleSkillDisplayer(resObj.skill, rankObj);
     mhsnDisplayer.setImage("7059", "梅花三弄")
     mhsnDisplayer.setDouble("rate", "数量", "meihua", "num", "numPerSec")
-    mhsnDisplayer.setSingle("percent", "覆盖率", "meihua", "cover")
+    if (resObj.skill.meihua && "raidCover" in resObj.skill.meihua)
+        mhsnDisplayer.setSingle("percent", "全团护盾覆盖率", "meihua", "raidCover")
+    else if (resObj.skill.meihua && "cover" in resObj.skill.meihua)
+        mhsnDisplayer.setSingle("percent", "覆盖率", "meihua", "cover")
     mhsnDisplayer.setSingle("delay", "延迟", "meihua", "delay")
     mhsnDisplayer.setSingle("int", "犹香HPS", "meihua", "youxiangHPS")
     mhsnDisplayer.setSingle("int", "平吟HPS", "meihua", "pingyinHPS")
@@ -297,7 +342,8 @@ if (occ == "xiangzhi") {
     info2Displayer = new SingleSkillDisplayer(resObj.skill, rankObj);
     info2Displayer.setSingle("int", "APS估算", "general", "APS")
     info2Displayer.setSingle("int", "桑柔DPS", "general", "SangrouDPS")
-    info2Displayer.setSingle("int", "庄周梦DPS", "general", "ZhuangzhouDPS")
+    if (resObj.skill.general && "ZhuangzhouDPS" in resObj.skill.general)
+        info2Displayer.setSingle("int", "庄周梦DPS", "general", "ZhuangzhouDPS")
     info2Displayer.setSingle("int", "玉简DPS", "general", "YujianDPS")
     info2Displayer.setSingle("percent", "战斗效率", "general", "efficiency")
     info2Displayer.export(skillPanel, 7, "text");
@@ -357,6 +403,18 @@ if (occ == "xiangzhi") {
                                          parseInt(255 - (255 - 180) * line / 100) + ")";
                 ctx.fillRect(nowTimePixel, 1, 5, 39);
                 nowTimePixel += 5;
+            }
+        }
+        else if (replayTimeline.heatType == "combined") {
+            const step = replayTimeline.heat.interval / 100;
+            const colors = [[100, 250, 180], [128, 128, 255]];
+            for (const [row, values] of replayTimeline.heat.timeline.entries()) {
+                for (const [i, percent] of values.entries()) {
+                    const fraction = Math.max(0, Math.min(100, percent)) / 100;
+                    const rgb = colors[row].map(color => Math.round(255 - (255 - color) * fraction));
+                    ctx.fillStyle = "rgb(" + rgb.join(",") + ")";
+                    ctx.fillRect(i * step, 1 + row * 19, step, 19);
+                }
             }
         }
         else if (replayTimeline.heatType == "hot"){
@@ -567,7 +625,8 @@ for (var i in (resObj.dps || {}).table){
     td.appendTo(tr);
     var td = $("<td>").text(resObj.dps.table[i].damage);
     td.appendTo(tr);
-    var td = $("<td>"+parseCent(resObj.dps.table[i].shieldRate)+"</td>");
+    var rate = resObj.dps.table[i].shieldRate;
+    var td = $("<td>").text(rate == null ? "—" : parseCent(rate));
     td.appendTo(tr);
     var td = $("<td>").text(resObj.dps.table[i].shieldBreak);
     td.appendTo(tr);

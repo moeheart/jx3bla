@@ -28,6 +28,12 @@ class ShiChaoyiReplayer(EncounterReplayer):
     SWORD_IDS = ("138287",)
     LIFU_IDS = ("139332", "139388")
     CHEST_IDS = tuple(str(x) for x in range(140063, 140069)) + tuple(str(x) for x in range(140104, 140110))
+    TEN_PLAYER_MAPS = ("洛阳之战", "10人普通洛阳之战")
+    TEN_PLAYER_MESSAGES = {
+        "[全胜！洛阳之战]：5/5，击败史朝义(完成)": "ten_player_boss_completion_and_combat_exit",
+        "周任务活跃[团队秘境]：1/1": "ten_player_weekly_raid_and_combat_exit",
+    }
+    TEN_PLAYER_END_WINDOW = 1500  # 毫秒；实录消息可早于或晚于本体脱战。
     SECOND_SKILLS = ("45607", "45682", "45684", "45685", "45686", "45687", "45696", "45697", "45711", "45724")
     THIRD_SKILLS = ("45726", "45727", "45728", "45729", "45737", "45739", "45745", "45746", "45977", "45979", "45981")
     CASTS = {
@@ -71,6 +77,13 @@ class ShiChaoyiReplayer(EncounterReplayer):
         self.initPhase(3, 1)
         self.rewardTime = None
         self.mainExit = None
+        self.tenPlayerMessages = []
+        if self.bld.info.map in self.TEN_PLAYER_MAPS:
+            for message in getattr(self.bld, "systemMessages", ()):
+                if message.dataType == "System" and message.channel == "MSG_SYS":
+                    content = message.content.removesuffix("\\n").strip()
+                    if content in self.TEN_PLAYER_MESSAGES:
+                        self.tenPlayerMessages.append((message.time, content))
         self.invasionFailure = set()
         self.invasionStacks = []
         self.shaStart = {}
@@ -106,6 +119,30 @@ class ShiChaoyiReplayer(EncounterReplayer):
                 and 0 <= self.rewardTime-self.lastMainDamage <= 5000
                 and 0 <= self.mainExit-self.rewardTime <= 5000):
             self.confirmWin(self.rewardTime, "system_kill_reward_and_main_departure")
+
+    def applyCombatEnd(self):
+        candidate = self.pendingCombatEnd
+        if (not self.win and not getattr(self, "completeAttemptFailed", False)
+                and self.tenPlayerMessages and candidate and candidate["template"] == "138261"
+                and self.bld.info.map in self.TEN_PLAYER_MAPS):
+            self.confirmTenPlayerCredit(candidate)
+        super().applyCombatEnd()
+
+    def confirmTenPlayerCredit(self, candidate):
+        # 公共候选已按实体核对受创、脱战与重新入战。原生系统消息可能紧跟最后一笔战斗事件。
+        # 只有完整录制允许使用这段尾录；人为提前截断的场次不能用截止之后的消息确认通关。
+        last, exit_time = candidate["lastMainDamage"], candidate["time"]
+        cutoff = min(self.finalTime, self.trimmedFinalTime or self.finalTime)
+        if not (self.startTime <= last <= exit_time <= cutoff and exit_time - last <= self.TEN_PLAYER_END_WINDOW):
+            return
+        for content, rule in self.TEN_PLAYER_MESSAGES.items():
+            for time, text in self.tenPlayerMessages:
+                if (text == content and time >= last and abs(time - exit_time) <= self.TEN_PLAYER_END_WINDOW
+                        and (not self.trimmedFinalTime or time <= self.trimmedFinalTime)):
+                    self.confirmWin(exit_time, rule)
+                    self.detail["winEvidence"][-1].update(npcID=candidate["npcID"], template=candidate["template"],
+                        lastMainDamage=last, messageTime=time, content=content)
+                    return
 
     def analyseSecondStage(self, event):
         if self.confirmedEnd is not None and event.time > self.confirmedEnd:
@@ -189,7 +226,7 @@ class ShiChaoyiReplayer(EncounterReplayer):
                 content = event.content.strip('"')
                 if content in self.LIFU_SHOUTS:
                     record_shout(self, event, self.LIFU_SHOUTS[content])
-            if (str(event.id) == "0" and "洛阳之战" in self.bld.info.map
+            if (self.bld.info.map not in self.TEN_PLAYER_MAPS and str(event.id) == "0" and "洛阳之战" in self.bld.info.map
                     and "侠士完成【击杀25人普通秘境首领】" in event.content
                     and self.lastMainDamage is not None):
                 self.rewardTime = event.time

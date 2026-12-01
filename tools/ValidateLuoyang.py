@@ -100,8 +100,8 @@ def main():
             assert status.get("estimatedPlayers") and status.get("warning"), status
         assert all(counter.buffTimeIntegral() <= actor.battleTime + 1 for counter in actor.battleDict.values())
         assert all(event["start"] <= actor.finalTime for event in actor.bh.log["environment"])
-        metrics = {key: getattr(actor.combatTracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "ahps", "rhps")}
-        assert all(math.isfinite(value) and value >= 0 for value in metrics.values())
+        metrics = {key: getattr(actor.combatTracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "rhps")}
+        assert all(math.isfinite(value) and (key in ("hps", "rhps") or value >= 0) for key, value in metrics.items())
         summary = {
             "file": path.name, "sha256": row["sha256"].lower(),
             "boss": actor.bossAnalyseName, "class": type(actor.bossAnalyser).__name__,

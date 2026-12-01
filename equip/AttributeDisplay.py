@@ -64,14 +64,14 @@ class AttributeDisplay():
         """Retain the original public method name for current panel callers."""
         return self.GetPanelAttrib(str, occ)
 
-    def __init__(self, gameEdition=CURRENT_GAME_EDITION):
+    def __init__(self, gameEdition=CURRENT_GAME_EDITION, *, table_cache=None):
         # The argument remains accepted by callers; it does not select old rules.
         self.gameEdition = CURRENT_GAME_EDITION
         self.status = {"status": "supported", "staticAttributes": "available",
                        "gameEdition": self.gameEdition,
                        "profile": "cangsheng50", "source": "formal client 1.6.0.10009 Lua and item tables",
                        "assumptions": ["JCL未提供体型，裸属性采用当前客户端默认基线"]}
-        self.ac = AttributeCal()
+        self.ac = AttributeCal(table_cache=table_cache)
 
     def GetRawEquipmentFeature(self, full_id):
         """Return verified item-table fields without pretending they are a panel."""

@@ -3,6 +3,7 @@ import tkinter as tk
 
 from replayer.TableConstructorMeta import TableConstructorMeta
 from tools.Functions import parseTime
+from tools.Names import getIDFromMap
 from data.DataContent import get_reflected_damage
 from replayer.boss.luoyangzhizhan.Timeline import finalize_timeline, tag_source
 
@@ -15,6 +16,19 @@ def npc_matches(replayer, npc_id, templates, names=()):
     # have identically named, invulnerable mechanics NPCs.
     template = str(npc.templateID)
     return template in templates or (template in ("", "0") and npc.name in names)
+
+
+def is_ten_player(replayer):
+    map_name = getattr(replayer.bld.info, "map", "")
+    return str(map_name) == "828" or getIDFromMap(map_name) == "828"
+
+
+def boss_chest(replayer, event, small, large):
+    """828 uses a new chest entering immediately after the players' final boss hit."""
+    if replayer.tenPlayer:
+        return (event.dataType == "Scene" and event.enter and npc_matches(replayer, event.id, (small,))
+                and replayer.lastMainDamage is not None and 0 <= event.time - replayer.lastMainDamage <= 5000)
+    return npc_matches(replayer, event.id, large) and (event.dataType == "Death" or event.enter)
 
 
 def record_target_damage(replayer, event, key):

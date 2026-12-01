@@ -103,7 +103,7 @@ class SpecificBossWindow(Window):
         if estimated:
             warnings.append(status.get("warning", EQUIPMENT_FALLBACK_WARNING))
         if is_effect_warning_only(self.detail):
-            warnings.append("部分装备特效尚未核验；rDPS 与表现分按现有模型计算，仅供参考。")
+            warnings.append("部分装备特效尚未核验，rDPS 按现有模型估算。")
         elif status.get("status") == "incomplete" and status.get("reason"):
             warnings.append(status["reason"])
         if warnings:
@@ -120,16 +120,16 @@ class SpecificBossWindow(Window):
         status = self.detail.get("attributeStatus", {})
         estimated = status.get("status") == "estimated" or bool(status.get("estimatedPlayers"))
         if estimated:
-            hint = EQUIPMENT_FALLBACK_WARNING + "。缺失装备使用平均属性估算，全团增益分配数值仅供参考，排名暂不展示。"
+            hint = EQUIPMENT_FALLBACK_WARNING + "。缺失装备使用平均属性估算，输出心法的 rDPS 仅供参考。治疗心法显示标准 tHPS。"
             if status.get("status") == "incomplete" and status.get("reason"):
                 hint += "\n" + status["reason"]
-            tb.AppendHeader("rDPS/分数（参考）", hint)
+            tb.AppendHeader("rDPS（参考）/tHPS", hint)
         elif is_effect_warning_only(self.detail):
-            tb.AppendHeader("rDPS/分数（参考）", "部分装备特效尚未核验。显示现有模型计算的 rDPS 或表现分，表格按计算的 rDPS 排序；精确百分位暂不展示。")
+            tb.AppendHeader("rDPS（参考）/tHPS", "部分装备特效尚未核验。治疗心法显示标准 tHPS，其他心法显示估算的 rDPS。")
         elif status.get("status") == "incomplete":
-            tb.AppendHeader("实测DPS/HPS", "显示日志实测伤害或有效治疗。50级属性尚未完整校准，rDPS、心法评分和排名暂不展示。")
+            tb.AppendHeader("实测DPS/tHPS", "输出心法显示日志实测伤害，治疗心法显示标准 tHPS。")
         else:
-            tb.AppendHeader("rDPS/分数", "对于DPS或T心法显示rDPS，表示将所有增益转移到对应来源之后的每秒伤害。\n对于治疗心法显示综合评分，表示综合技能数、战斗效率、增益覆盖、rHPS的评分。")
+            tb.AppendHeader("rDPS/tHPS", "对于DPS或T心法显示rDPS，表示将所有增益转移到对应来源之后的每秒伤害。\n对于治疗心法显示标准 tHPS。")
         tb.AppendHeader("排名", "前一项的排名，表示超过了百分之多少的玩家。\n有时这个排名会与详细复盘中不一致，这是因为这里是“全时刻排名”，而详细复盘中是“即时排名”。")
         tb.AppendHeader("装分", "玩家的装分，可能会获取失败。\n被星号标记的装分表示对应的装备已经获取失败，但服务器可以从最近的战斗记录中读取到缓存。")
         tb.AppendHeader("详情", "装备详细描述。")
@@ -174,28 +174,29 @@ class SpecificBossWindow(Window):
         color = getColor(line["occ"])
         if line.get("equipmentEstimated"):
             name += "*"
-        tb.AppendContext(name, color=color, width=13)
+        tb.AppendHeader(name, line["name"].strip('"') if self.mask else "", width=13, color=color)
 
         status = self.detail.get("attributeStatus", {})
         estimated = (status.get("status") == "estimated" or bool(status.get("estimatedPlayers"))
                      or line.get("rdpsStatus") == "estimated" or bool(line.get("attributeEstimated")))
-        if estimated or is_effect_warning_only(self.detail):
-            value = line.get("score", 0) if getOccType(line["occ"]) == "healer" else line.get("rdps", 0)
+        if getOccType(line["occ"]) == "healer":
+            value = line.get("thps")
+            tb.AppendContext(str(value) if value is not None else "—", color=getColor(line["occ"]))
+            rank = line.get("thpsRank", -1)
+            has_rank = value is not None and is_valid_rank(rank) and line.get("thpsRankNum", 0) > 0
+            text3, color3 = (str(rank), getRankColor(rank)) if has_rank else ("暂无样本", "#777777")
+        elif estimated or is_effect_warning_only(self.detail):
+            value = line.get("rdps", 0)
             tb.AppendContext(str(value), color="#000000")
             text3, color3 = "仅供参考", "#995500"
         elif status.get("status") == "incomplete" or line.get("rdpsStatus") == "incomplete":
-            value = line.get("hps", 0) if getOccType(line["occ"]) == "healer" else line.get("ndps", 0)
+            value = line.get("ndps", 0)
             tb.AppendContext(str(value), color="#000000")
             text3, color3 = "待校准", "#995500"
-        elif getOccType(line["occ"]) != "healer":
+        else:
             tb.AppendContext(str(line["rdps"]), color="#000000")
             rank = line.get("rdpsRank", -1)
             text3 = str(rank) if is_valid_rank(rank) and line.get("rdpsRankNum", 1) > 0 else "暂无样本"
-            color3 = getRankColor(rank) if is_valid_rank(rank) else "#777777"
-        else:
-            tb.AppendContext(str(line["score"]), color="#00ff00")
-            rank = line.get("scoreRank", -1)
-            text3 = str(rank) if is_valid_rank(rank) and line.get("scoreRankNum", 1) > 0 else "暂无样本"
             color3 = getRankColor(rank) if is_valid_rank(rank) else "#777777"
         tb.AppendContext(text3, color=color3)
 

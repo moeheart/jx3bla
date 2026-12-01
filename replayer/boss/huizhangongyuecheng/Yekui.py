@@ -6,6 +6,7 @@ from window.SpecificBossWindow import SpecificBossWindow
 from replayer.boss.Base import SpecificReplayerPro
 from replayer.TableConstructorMeta import TableConstructorMeta
 from tools.Functions import *
+from tools.Names import getIDFromMap
 
 import tkinter as tk
 
@@ -62,7 +63,7 @@ class YekuiReplayer(SpecificReplayerPro):
         '''
 
         print("TotalDamage:", self.totalDamage)
-        if self.totalDamage >= self.targetHP * 0.98:
+        if self.targetHP > 0 and self.totalDamage >= self.targetHP * 0.98:
             self.win = 1
 
         self.countFinalOverall()
@@ -287,13 +288,14 @@ class YekuiReplayer(SpecificReplayerPro):
         self.targetHP = 0
         self.totalDamage = 0
 
-        if self.bld.info.map == "会战弓月城":
+        map_id = getIDFromMap(self.bld.info.map)
+        if map_id == "722":
             self.bh.critPeriodDesc = "暂无."
             self.targetHP = 1275557400
-        if self.bld.info.map == "25人普通会战弓月城":
+        elif map_id == "723":
             self.bh.critPeriodDesc = "[裂空旋刃杀]期间."
             self.targetHP = 13956360000
-        if self.bld.info.map == "25人英雄会战弓月城":
+        elif map_id == "724":
             self.bh.critPeriodDesc = "[裂空旋刃杀]期间."
             self.targetHP = 38298750000
 

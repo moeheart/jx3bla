@@ -5,8 +5,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-TRIVIA_DIR = Path(__file__).resolve().parent / "trivia_result"
-TRIVIA_OUTPUT_DIR = Path(__file__).resolve().parent / "trivia_output"
+_HISTORICAL_DIR = Path(__file__).resolve().parents[2] / "langfengxuancheng"
+TRIVIA_DIR = _HISTORICAL_DIR / "trivia_result"
+TRIVIA_OUTPUT_DIR = _HISTORICAL_DIR / "trivia_output"
 UTC8 = timezone(timedelta(hours=8))
 DEAD_IGNORE_TAIL_MS = 20000
 EVENT_ORDER = ["Dead", "TangZui33133", "Ashina44415"]

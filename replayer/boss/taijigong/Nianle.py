@@ -6,6 +6,7 @@ from window.SpecificBossWindow import SpecificBossWindow
 from replayer.boss.Base import SpecificReplayerPro
 from replayer.TableConstructorMeta import TableConstructorMeta
 from tools.Functions import *
+from tools.Names import getIDFromMap
 
 import tkinter as tk
 
@@ -62,7 +63,7 @@ class NianleReplayer(SpecificReplayerPro):
         '''
 
         print("[Damage]", self.sumDamage)
-        if self.sumDamage > self.bossMaxHp * 0.9:  # 等有喊话以后再说
+        if self.bossMaxHp > 0 and self.sumDamage > self.bossMaxHp * 0.9:
             self.win = 1
 
         self.countFinalOverall()
@@ -286,13 +287,14 @@ class NianleReplayer(SpecificReplayerPro):
 
         self.bossMaxHp = 0
 
-        if self.bld.info.map == "太极宫":
+        map_id = getIDFromMap(self.bld.info.map)
+        if map_id == "706":
             self.bh.critPeriodDesc = "[阎王帖]期间，从第一次伤害出现到第五次伤害出现."
             self.bossMaxHp = 1347840000 * 0.7
-        if self.bld.info.map == "25人普通太极宫":
+        elif map_id == "707":
             self.bh.critPeriodDesc = "[阎王帖]期间，从第一次伤害出现到第七次伤害出现."
             self.bossMaxHp = 8736000000 * 0.85
-        if self.bld.info.map == "25人英雄太极宫":
+        elif map_id == "708":
             self.bh.critPeriodDesc = "[阎王帖]期间，从第一次伤害出现到第七次伤害出现."
             self.bossMaxHp = 16255680000
 

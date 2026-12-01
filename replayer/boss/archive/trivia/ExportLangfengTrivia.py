@@ -7,11 +7,11 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from replayer.boss.langfengxuancheng.Trivia import TRIVIA_DIR, TRIVIA_OUTPUT_DIR, build_single_sheet_rows
+from replayer.boss.archive.trivia.Trivia import TRIVIA_DIR, TRIVIA_OUTPUT_DIR, build_single_sheet_rows
 
 
 def parse_trivia_file(path: Path):

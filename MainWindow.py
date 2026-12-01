@@ -1,4 +1,5 @@
 """Desktop entry point and the network protocol used by replay sessions."""
+import gzip
 import http.client
 import json
 import sys
@@ -58,15 +59,22 @@ class MainWindow:
             singleData = {"type": line["type"], "data": line["data"], "id": line["id"]}
             actualData["data"].append(singleData)
 
-        # return
-        self.setNotice({"t1": "正在上传数据……", "c1": "#000000"})
+        self.setNotice({"t1": "正在准备上传数据……", "c1": "#000000"})
 
-        Jdata = json.dumps(actualData)
-        jpost = {'jdata': Jdata}
-        jparse = urllib.parse.urlencode(jpost).encode('utf-8')
         try:
-            with urllib.request.urlopen(get_api_url('/uploadCombinedData'), data=jparse,
-                                        timeout=get_upload_timeout(len(jparse))) as resp:
+            form = urllib.parse.urlencode({'jdata': json.dumps(actualData)}).encode('utf-8')
+            # The receiver still processes the full batch, so keep its existing time budget.
+            timeout = get_upload_timeout(len(form))
+            body = gzip.compress(form, compresslevel=6, mtime=0)
+            self.setNotice({"t1": f"正在上传 {len(actualData['data'])} 份记录 · "
+                                  f"{len(form)/1024:,.1f} KiB → {len(body)/1024:,.1f} KiB", "c1": "#000000"})
+            del form
+            request = urllib.request.Request(get_api_url('/uploadCombinedData'),
+                    data=body, headers={
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Content-Encoding': 'gzip',
+                    })
+            with urllib.request.urlopen(request, timeout=timeout) as resp:
                 res = json.load(resp)
             if not isinstance(res, dict) or res.get("status") not in ("success", "fail"):
                 raise ValueError("Invalid upload response")

@@ -47,8 +47,8 @@ class TimelineTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def show(self, actor, player=None):
-        view=TimelineView.from_actor(actor,player)
+    def show(self, actor, player=None, *, mask=False):
+        view=TimelineView.from_actor(actor,player,mask=mask)
         self.addCleanup(view.close)
         view.resize(720,360)
         view.show()
@@ -89,7 +89,7 @@ class TimelineTests(unittest.TestCase):
     def test_personal_focus_details_full_record_and_anonymous_export(self):
         actor=sample(1)
         before=deepcopy(actor.occResult)
-        view=self.show(actor,"测试玩家")
+        view=self.show(actor,"测试玩家",mask=True)
         casts = next(items for kind, name, items in view.canvas.lanes if name == NORMAL)
         self.assertEqual([g.name for g in casts], ["读条"] * 4)
         self.assertTrue(any(m.track==SPECIAL for m in view.canvas.marks))
@@ -98,11 +98,12 @@ class TimelineTests(unittest.TestCase):
         self.assertTrue(all("测试玩家" not in view.canvas.describe(m) for m in view.canvas.marks))
         self.assertTrue(any(m.track=="药性" and m.name=="-3" for m in view.canvas.marks))
         self.assertEqual(actor.occResult,before)
-        team=timeline_data(actor,None)[1]
+        team=timeline_data(actor,None,mask=True)[1]
         self.assertTrue(all("测试玩家" not in m.detail for m in team))
-        actor.mask=0
         team=timeline_data(actor,None)[1]
         self.assertTrue(any("测试玩家" in m.detail for m in team if m.track==CALLS))
+        original=timeline_data(actor,"测试玩家")[1]
+        self.assertTrue(any("测试玩家" in m.detail for m in original))
 
     def test_reflow_reaches_last_event_without_horizontal_scroll_at_all_widths(self):
         actor=sample()

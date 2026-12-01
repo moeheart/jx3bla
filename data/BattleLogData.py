@@ -116,6 +116,8 @@ class BattleLogData():
             "25人普通洛阳之战", "25人英雄洛阳之战")
         ltaDict = LuaTableAnalyserToDict()
         firstBattleInfo = True
+        self.info.recountMarkers = []
+        self.info.jclPath = filePath
 
         print("读取文件：%s" % filePath)
         with open(filePath, "rb") as f:
@@ -124,7 +126,7 @@ class BattleLogData():
             s = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             s = raw.decode("gb18030")
-        jclRaw = s.strip('\n').split('\n')
+        jclRaw = s.rstrip('\n').split('\n')
 
         maxN = len(jclRaw)
         nowN = 0
@@ -139,13 +141,16 @@ class BattleLogData():
         for line in jclRaw:
             # 维护进度条
             nowN += 1
-            if nowN > maxN * nowI / 100:
-                nowI += 1
+            percent = nowN * 100 // maxN
+            if percent != nowI:
+                nowI = percent
                 if self.window is not None:
-                    self.window.setNotice({"t2": "已完成：%d%%" % nowI, "c2": "#0000ff"})
+                    self.window.setNotice({"t2": "已读取：%d%%" % nowI, "c2": "#0000ff", "readPercent": nowI})
 
+            if not line.rstrip('\r'):
+                continue
             jclItem = line.split('\t')
-            jclItem[5] = ltaDict.analyse(jclItem[5], delta=1)
+            jclItem[5] = ltaDict.analyseJcl(jclItem[4], jclItem[5])
             # 读取单条数据
             if jclItem[4] == "13":
                 singleData = SingleDataBuff()
@@ -182,6 +187,11 @@ class BattleLogData():
             else:
                 # 读取全局数据
                 if jclItem[4] == "1":
+                    payload = jclItem[5]
+                    self.info.recountMarkers.append((
+                        payload["1"] in ("true", "1"), payload["2"].strip('"'),
+                        int(jclItem[2]), int(jclItem[3]), int(jclItem[1]), int(payload.get("3", 0)),
+                    ))
                     if firstBattleInfo:
                         self.info.server = jclItem[5]["2"].split(':')[2].split('_')[1]  # 分隔符为两个冒号
                         self.info.battleTime = int(jclItem[5]["2"].split(':')[4])
@@ -246,6 +256,10 @@ class BattleLogData():
                 # TODO: 完整的player信息
                 continue
             singleData.setByJcl(jclItem)
+            if jclItem[4] in ("5", "28"):
+                singleData.timestamp = int(jclItem[2])
+            if jclItem[4] in ("5", "21"):
+                singleData.sourceLine = nowN
             self.log.append(singleData)
 
         # Repair only events that still carry an NPC ID. A unique explicit
@@ -258,6 +272,7 @@ class BattleLogData():
                 owner, template = next(iter(evidence))
                 if owner in self.info.player and npc_id not in self.info.player:
                     lateOwners[npc_id] = owner
+        self.info.summonOwners = lateOwners
         for event in self.log:
             if event.dataType == "Skill" and event.caster in lateOwners:
                 event.caster = lateOwners[event.caster]
@@ -347,6 +362,8 @@ class BattleLogData():
 
         self.info.battleTime = bld2.info.battleTime
         self.info.sumTime += bld2.info.sumTime
+        self.info.recountMarkers = (getattr(bld2.info, "recountMarkers", [])
+                                    + getattr(self.info, "recountMarkers", []))
         self.info.skill = concatDict(self.info.skill, bld2.info.skill)
         for key in self.info.player.keys() & bld2.info.player.keys():
             current, earlier = self.info.player[key], bld2.info.player[key]

@@ -7,13 +7,15 @@ import configparser
 import json
 import time
 import math
+import re
 from itertools import islice
 import urllib.request
 from tools.Names import *
 from tools.Functions import parseEdition
 from tools.Rank import percentile_rank, rank_metric_value
-from tools.RecordQuality import (get_record_quality, is_metric_rank_eligible,
-                                SENSITIVE_METRICS, parse_statistics)
+from tools.HealingRank import axis_group, healing_group, panel_group, panel_revision, rhps_revision, standard_thps, window_group
+from tools.OfficialRdps import ranking_quality
+from tools.RecordQuality import is_metric_rank_eligible, SENSITIVE_METRICS, parse_statistics
 
 # 数据库的屎山
 STAT_ID = {"score": 3, "rhps": 18, "hps": 20, "rdps": 22, "ndps": 24, "mrdps": 26, "mndps": 28}
@@ -25,6 +27,22 @@ MIN_RANK_CLIENT_BY_GAME_EDITION = {
     "161": "8.16.0",
     "162": "8.16.0",
 }
+
+_DAILY_MAP_IDS = ("828", "835", "836")
+# Numeric and traditional aliases share the same difficulty. JCL also uses
+# the bare raid name for map 828.
+_DAILY_MAP_NAMES = {name: map_id for map_id in _DAILY_MAP_IDS for name in (map_id, MAP_DICT[map_id])}
+_DAILY_MAP_NAMES.update({name: MAP_DICT_REVERSE[canonical] for name, canonical in MAP_TRADITIONAL.items()
+                         if MAP_DICT_REVERSE.get(canonical) in _DAILY_MAP_IDS})
+_DAILY_MAP_NAMES["洛阳之战"] = "828"
+_DAILY_SOURCE = "mapdetail IN %s AND gameEdition=%s AND editionFull>=%s"
+
+
+def _daily_edition(timestamp):
+    stages = {getGameEditionFromTime(map_id, timestamp) for map_id in _DAILY_MAP_IDS}
+    if len(stages) != 1 or not stages.issubset(("161", "162")):
+        raise ValueError("No active official Luoyang ranking period")
+    return stages.pop()
 
 
 def isReplayRankEligible(record):
@@ -47,61 +65,94 @@ def _read_replay(row):
         return None
 
 
-def _sample(record, text):
-    """Derive all sample metrics and the SQL rank eligibility from one file image."""
+def _parse_replay(record, text, *, strict):
     try:
         d = parse_statistics(text) if text is not None else None
     except (ValueError, SyntaxError):
         d = None
+    if d is None and strict:
+        raise ValueError("Cannot read percentile source replay %s" % record[8])
+    return d
+
+
+def _sample(record, text):
+    return _sample_data(record, _parse_replay(record, text, strict=False), record[16])
+
+
+def _sample_data(record, d, battle_id):
+    """Derive all sample metrics and SQL rank eligibility from committed source evidence."""
     if d is None:
-        return {}, False
-    quality = get_record_quality(d)
+        return {}, frozenset()
+    key2 = _DAILY_MAP_NAMES.get(str(record[5])) or getIDFromMap(record[5])
+    quality = ranking_quality(d, key2, record[31], stored_rdps=record[22], battle_id=battle_id)
+    allowed = frozenset(metric for metric in SENSITIVE_METRICS if quality["rankEligible"][metric])
     key1 = record[2]
-    key2 = getIDFromMap(record[5])
     key3 = record[6]
     key6 = record[31]
-    if key2 not in MAP_DICT_RECORD_LOGS or MAP_DICT_RECORD_LOGS[key2] == 1 or key3 not in BOSS_RAW:
-        return {}, quality["precise"]
+    if key2 not in MAP_DICT_RECORD_LOGS or key3 not in BOSS_RAW:
+        return {}, allowed
     res = {}
     playerIDloaded = d["overall"]["playerID"]
     if "·" in playerIDloaded:
         playerIDloaded = playerIDloaded.split("·")[0]
     if record[1] != playerIDloaded:
-        return {}, False
+        return {}, frozenset()
 
+    timing = standard_thps(d, key2, key3)
+    if timing is not None:
+        res[f"{key1}-{key2}-{key3}-{axis_group(key2, key3)}-thps-{key6}"] = timing
+    if MAP_DICT_RECORD_LOGS[key2] == 1:
+        return res, allowed
+    revision = rhps_revision(d)
+    if revision != 1:
+        allowed = allowed | {window_group("stat", revision)}
+    if panel_revision(d) != 1:
+        allowed = allowed | {panel_group("stat", panel_revision(d))}
     skillStat = d["skill"]
     for skill_name, skill in skillStat.items():
+        skill_allowed = allowed if skill_name == "general" else (
+            SENSITIVE_METRICS if quality["precise"] else frozenset())
         for metric, raw_value in skill.items():
-            if not is_metric_rank_eligible(quality, metric):
+            if metric in ("thps", "thpsCustom", "ahps", "chps", "innerDps", "outerDps"):
+                continue
+            if metric in SENSITIVE_METRICS and metric not in skill_allowed:
                 continue
             value = rank_metric_value(metric, raw_value, skill)
             if value is not None:
-                key = "%s-%s-%s-%s-%s-%s" % (key1, key2, key3, skill_name, metric, key6)
+                group = healing_group(skill_name, metric, d)
+                key = "%s-%s-%s-%s-%s-%s" % (key1, key2, key3, group, metric, key6)
                 res[key] = value
-    if "healer" in d:
-        for line in d["healer"]["table"]:
-            if line["name"] == record[1]:
+    healer = d.get("healer")
+    if isinstance(healer, dict):
+        for line in healer.get("table") or ():
+            if isinstance(line, dict) and line.get("name") in (record[1], d["overall"]["playerID"]):
                 key4 = "healer"
-                for key5 in ["heal", "healEff", "rhps", "hps", "ahps", "ohps", "chps"]:
+                for key5 in ("heal", "healEff", "rhps", "hps", "ohps"):
                     if not is_metric_rank_eligible(quality, key5):
                         continue
                     if key5 not in line:
                         continue
-                    key = "%s-%s-%s-%s-%s-%s" % (key1, key2, key3, key4, key5, key6)
+                    group = healing_group(key4, key5, d)
+                    key = "%s-%s-%s-%s-%s-%s" % (key1, key2, key3, group, key5, key6)
                     if not isinstance(line[key5], (int, float)) or not math.isfinite(line[key5]):
                         continue
                     res[key] = line[key5]
 
     for id in STAT_ID:
-        if not is_metric_rank_eligible(quality, id):
+        if id in SENSITIVE_METRICS and id not in allowed:
             continue
         value = record[STAT_ID[id]]
         if id == "score" and value == -1:
             continue
         if value is not None and math.isfinite(value):
-            key = "%s-%s-%s-stat-%s-%s" % (key1, key2, key3, id, key6)
+            group = healing_group("stat", id, d)
+            key = "%s-%s-%s-%s-%s-%s" % (key1, key2, key3, group, id, key6)
             res[key] = value
-    return res, quality["precise"]
+    if not quality["rankEligible"]["rhps"]:
+        # Keep the observed value in SQL/JSON and remove every distribution and SQL rank for this metric.
+        res = {key: value for key, value in res.items() if not key.endswith(f"-rhps-{key6}")}
+        allowed = allowed | {"incompleteRhps"}
+    return res, allowed
 
 
 def getSingleStat(record):
@@ -136,8 +187,9 @@ def _percentiles(groups):
     for key, scores in groups:
         res_percent = []
         percentile_values = np.percentile(list(scores), percentile_marks)
+        round_down = math.floor if key.rsplit("-", 2)[-2] in ("thps", "rhps", "hps", "healEff") else int
         for num in percentile_values:
-            num = int(num * 100000) / 100000
+            num = round_down(num * 100000) / 100000
             if num > 1000000000:
                 num = 1000000000
             res_percent.append(num)
@@ -145,13 +197,13 @@ def _percentiles(groups):
     return percentResults
 
 
-def _collect_snapshot(reader):
+def _collect_snapshot(reader, edition):
     """Take a per-replay committed SQL/file pair; release shared locks after each batch."""
     best = {}
     candidates = []
     cursor = reader.cursor()
-    minimum = parseEdition(DEFAULT_MIN_RANK_CLIENT)
-    cursor.execute("SELECT hash FROM ReplayProStat WHERE editionFull>=%s ORDER BY hash", (minimum,))
+    scope = (tuple(_DAILY_MAP_NAMES), edition, parseEdition(MIN_RANK_CLIENT_BY_GAME_EDITION[edition]))
+    cursor.execute("SELECT hash FROM ReplayProStat WHERE " + _DAILY_SOURCE + " ORDER BY battleID, shortID", scope)
     hashes = cursor.fetchall()
     reader.rollback()
     for start in range(0, len(hashes), 32):
@@ -160,68 +212,90 @@ def _collect_snapshot(reader):
         try:
             # Uploads lock the same primary key FOR UPDATE before replacing the file,
             # and restore it before releasing that lock on a failed transaction.
-            cursor.execute("SELECT * FROM ReplayProStat WHERE hash IN (" + placeholders + ") "
-                           "AND editionFull>=%s ORDER BY hash LOCK IN SHARE MODE", (*keys, minimum))
-            paired = [(row, _read_replay(row)) for row in cursor.fetchall() if isReplayRankEligible(row)]
+            cursor.execute("SELECT * FROM ReplayProStat FORCE INDEX (PRIMARY) WHERE hash IN (" + placeholders + ") AND "
+                           + _DAILY_SOURCE + " ORDER BY hash LOCK IN SHARE MODE", (*keys, *scope))
+            paired = [(row, _read_replay(row)) for row in cursor.fetchall()
+                      if str(row[5]) in _DAILY_MAP_NAMES and str(row[31]) == edition and isReplayRankEligible(row)]
         finally:
             reader.rollback()  # Read-only transaction. Parsing takes place outside the lock.
-        for row, text in paired:
-            values, precise = _sample(row, text)
-            _merge_player_best(best, row, values)
-            if row[30] == 1:
-                candidates.append((row, precise))
+        parsed = [(row, _parse_replay(row, text, strict=True)) for row, text in paired]
+        battle_ids = tuple(sorted({row[16] for row, _ in parsed if row[16]}))
+        try:
+            # Actor uploads can replace the team file before a commit, or restore it on rollback.
+            # Only a committed, locked ActorStat row may supply the optional team rDPS evidence.
+            committed = set()
+            if battle_ids:
+                cursor.execute("SELECT hash FROM ActorStat FORCE INDEX (PRIMARY) WHERE hash IN %s "
+                               "ORDER BY hash LOCK IN SHARE MODE", (battle_ids,))
+                committed = {battle_id for battle_id, in cursor.fetchall()}
+            for row, data in parsed:
+                values, allowed = _sample_data(row, data, row[16] if row[16] in committed else None)
+                _merge_player_best(best, row, values)
+                if row[30] == 1 and _DAILY_MAP_NAMES[str(row[5])] != "828":
+                    candidates.append((row, allowed))
+        finally:
+            if battle_ids:
+                reader.rollback()
     return _percentiles((key, scores.values()) for key, scores in best.items()), candidates
 
 
-def _rank_changes(records, percentiles):
+def _rank_changes(records, percentiles, edition):
     """Yield changed rows with a snapshot of the inputs used to calculate them."""
     thresholds = {}
-    for row, precise in records:
-        map_id = getIDFromMap(row[5])
-        hold = row[30]
+    for row, allowed in records:
+        map_id = _DAILY_MAP_NAMES.get(str(row[5]))
+        if map_id is None or str(row[31]) != edition:
+            continue
         ranks = {metric: row[index] for metric, index in RANK_ID.items()}
-        if map_id == "未知":
-            hold = 0
-        elif int(map_id) <= 688:
-            continue  # Frozen seasons keep their published ranks.
-        else:
-            for metric, column in STAT_ID.items():
-                key = "%s-%s-%s-stat-%s-%s" % (row[2], map_id, row[6], metric, row[31])
-                if (metric == "score" and row[column] == -1) or (not precise and metric in SENSITIVE_METRICS):
-                    ranks[metric] = -1
-                elif key in percentiles and row[column] is not None:
-                    if key not in thresholds:
-                        thresholds[key] = json.loads(percentiles[key]["value"])
-                    ranks[metric] = percentile_rank(row[column], thresholds[key])
-        if hold != row[30] or any(ranks[m] != row[i] for m, i in RANK_ID.items()):
-            yield (row[7], *(row[column] for column in _RANK_INPUTS.values()), hold, *ranks.values())
+        for metric, column in STAT_ID.items():
+            prefix = {"rhps": "statWindow", "hps": "statPanel"}.get(metric)
+            group = next((key for key in allowed if key.startswith(prefix)), "stat") if prefix else "stat"
+            key = "%s-%s-%s-%s-%s-%s" % (row[2], map_id, row[6], group, metric, edition)
+            if (key not in percentiles or row[column] is None or
+                    (metric == "score" and row[column] == -1) or
+                    (metric == "rhps" and "incompleteRhps" in allowed) or
+                    (metric in SENSITIVE_METRICS and metric not in allowed)):
+                ranks[metric] = -1
+            else:
+                if key not in thresholds:
+                    thresholds[key] = json.loads(percentiles[key]["value"])
+                ranks[metric] = percentile_rank(row[column], thresholds[key])
+        if any(ranks[m] != row[i] for m, i in RANK_ID.items()):
+            yield (row[7], *(row[column] for column in _RANK_INPUTS.values()), *ranks.values())
 
 
 # Protect a replay that was re-uploaded while percentile sampling was in progress.
-_RANK_INPUTS = {"shortID": 8, "editionfull": 11, "submittime": 15, "gameEdition": 31,
+_RANK_INPUTS = {"server": 0, "id": 1, "occ": 2, "mapdetail": 5, "boss": 6, "shortID": 8,
+                "edition": 10, "editionfull": 11, "submittime": 15, "battleID": 16, "gameEdition": 31,
                 "hold": 30, **STAT_ID, **{m + "Rank": i for m, i in RANK_ID.items()}}
 
 
-def updatePercent(percentiles, cursor, candidates):
+def updatePercent(percentiles, cursor, candidates, edition):
     """Stage only changed ranks, then apply them in one joined update."""
-    outputs = ["hold"] + [m + "Rank" for m in RANK_ID]
+    changes = _rank_changes(candidates, percentiles, edition)
+    batch = list(islice(changes, 500))
+    if not batch:
+        return
+    outputs = [m + "Rank" for m in RANK_ID]
     fields = ["hash", *_RANK_INPUTS] + [f"{field} AS new_{field}" for field in outputs]
     cursor.execute("CREATE TEMPORARY TABLE PendingReplayRanks ENGINE=InnoDB AS SELECT "
                    + ", ".join(fields) + " FROM ReplayProStat WHERE 1=0")
-    changes = _rank_changes(candidates, percentiles)
     insert = "INSERT INTO PendingReplayRanks VALUES (" + ", ".join(["%s"] * len(fields)) + ")"
-    pending = False
-    while batch := list(islice(changes, 500)):
+    expected = 0
+    while batch:
         cursor.executemany(insert, batch)
-        pending = True
-    if pending:
-        unchanged = " AND ".join(f"r.{field} <=> p.{field}" for field in _RANK_INPUTS)
-        assignments = ", ".join(f"r.{field} = p.new_{field}" for field in outputs)
-        cursor.execute("UPDATE ReplayProStat r JOIN PendingReplayRanks p ON r.hash = p.hash "
-                       + "SET " + assignments + " WHERE " + unchanged)
+        expected += len(batch)
+        batch = list(islice(changes, 500))
+    unchanged = " AND ".join(f"r.{field} <=> p.{field}" for field in _RANK_INPUTS)
+    assignments = ", ".join(f"r.{field} = p.new_{field}" for field in outputs)
+    cursor.execute("UPDATE ReplayProStat r JOIN PendingReplayRanks p ON r.hash = p.hash "
+                   + "SET " + assignments + " WHERE r.mapdetail IN %s AND r.gameEdition=%s AND " + unchanged,
+                   (tuple(_DAILY_MAP_NAMES), edition))
+    if cursor.rowcount != expected:
+        raise RuntimeError("Replay changed since percentile sampling; previous publication retained")
 
 
-def _publish_percentiles(db, connection_options):
+def _publish_percentiles(db, connection_options, edition):
     cursor = db.cursor()
     cursor.execute("SELECT GET_LOCK('jx3bla.refresh_replay_rank', 0)")
     if cursor.fetchone()[0] != 1:
@@ -230,36 +304,54 @@ def _publish_percentiles(db, connection_options):
     cursor.execute("CREATE TABLE IF NOT EXISTS ReplayProStatRank (name VARCHAR(128), number INT, "
                    "records TEXT) ENGINE=InnoDB DEFAULT CHARSET utf8mb4")
     cursor.execute("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() "
-                   "AND TABLE_NAME IN ('ReplayProStat', 'ReplayProStatRank', 'PreloadInfo')")
+                   "AND TABLE_NAME IN ('ReplayProStat', 'ActorStat', 'ReplayProStatRank', 'PreloadInfo')")
     engines = {name.lower(): engine for name, engine in cursor.fetchall()}
-    if len(engines) != 3 or any(engine != "InnoDB" for engine in engines.values()):
+    if len(engines) != 4 or any(engine != "InnoDB" for engine in engines.values()):
         raise RuntimeError("Replay rank publication requires transactional InnoDB tables")
+    cursor.execute("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                   "AND TABLE_NAME = 'ReplayProStatRank' AND COLUMN_NAME = 'records'")
+    records_type = cursor.fetchone()
+    if records_type and records_type[0].lower() == "varchar(1280)":
+        # The 8.16 publisher could exceed this limit with 101 percentile values.
+        # ALTER commits implicitly. Run it under the refresh lock before any rank writes.
+        cursor.execute("ALTER TABLE ReplayProStatRank MODIFY COLUMN records TEXT")
     reader = pymysql.connect(**connection_options)
     try:
-        percentiles, candidates = _collect_snapshot(reader)
+        percentiles, candidates = _collect_snapshot(reader, edition)
     finally:
         reader.close()
-    if not percentiles:
-        raise ValueError("No eligible percentile samples; previous publication retained")
-
-    updatePercent(percentiles, cursor, candidates)
-    # InnoDB readers keep seeing the last committed snapshot throughout the reload.
-    # DELETE participates in this transaction; TRUNCATE or RENAME would commit it.
-    cursor.execute("DELETE FROM ReplayProStatRank")
+    # The map is the second field and the game stage is the last field.
+    # Keep a same-named boss in another raid and all frozen stage keys intact.
+    key_pattern = r"^[^-]+-((835|836)-[^-]+-.+-.+|828-[^-]+-healerTiming[0-9]+B[0-9.]+Q[0-9.]+-thps)-%s$" % edition
+    if any(not re.fullmatch(key_pattern, key) for key in percentiles):
+        raise ValueError("Percentile sample outside the active official Luoyang scope")
+    updatePercent(percentiles, cursor, candidates, edition)
     entries = [(key, data["num"], data["value"]) for key, data in percentiles.items()]
-    cursor.executemany("INSERT INTO ReplayProStatRank (name, number, records) VALUES (%s, %s, %s)", entries)
-    cursor.execute("SELECT COUNT(*), SUM(OCTET_LENGTH(name) + OCTET_LENGTH(records)) FROM ReplayProStatRank")
+    scope = (key_pattern,)
+    cursor.execute("SELECT name, number, records FROM ReplayProStatRank WHERE name REGEXP %s", scope)
+    published = cursor.fetchall()
+    if len(published) == len(entries) and set(published) == set(entries):
+        return False
+    cursor.execute("DELETE FROM ReplayProStatRank WHERE name REGEXP %s", scope)
+    if cursor.rowcount != len(published):
+        raise RuntimeError("Published percentile rows changed during refresh")
+    if entries:
+        cursor.executemany("INSERT INTO ReplayProStatRank (name, number, records) VALUES (%s, %s, %s)", entries)
+    cursor.execute("SELECT COUNT(*), COALESCE(SUM(OCTET_LENGTH(name) + OCTET_LENGTH(records)), 0) "
+                   "FROM ReplayProStatRank WHERE name REGEXP %s", scope)
     expected_bytes = sum(len(key.encode()) + len(value.encode()) for key, _, value in entries)
     if tuple(cursor.fetchone()) != (len(entries), expected_bytes):
         raise ValueError("Incomplete or truncated replay percentile publication")
     cursor.execute("SELECT datavalue FROM PreloadInfo WHERE datakey = 'rateEdition' FOR UPDATE")
     previous = cursor.fetchone()
-    edition = max(int(time.time()), int(previous[0]) + 1 if previous else 0)
+    generation = max(int(time.time()), int(previous[0]) + 1 if previous else 0)
     cursor.execute("DELETE FROM PreloadInfo WHERE datakey = 'rateEdition'")
-    cursor.execute("INSERT INTO PreloadInfo (datakey, datavalue) VALUES ('rateEdition', %s)", (str(edition),))
+    cursor.execute("INSERT INTO PreloadInfo (datakey, datavalue) VALUES ('rateEdition', %s)", (str(generation),))
+    return True
 
 
 def RefreshStat():
+    active_edition = _daily_edition(time.time())
     config = configparser.RawConfigParser()
     with open("settings.cfg", encoding="utf-8-sig") as stream:
         config.read_file(stream)
@@ -268,7 +360,7 @@ def RefreshStat():
                               port=3306, charset="utf8mb4", autocommit=False)
     db = pymysql.connect(**connection_options)
     try:
-        _publish_percentiles(db, connection_options)
+        published = _publish_percentiles(db, connection_options, active_edition)
         db.commit()
     except Exception:
         db.rollback()
@@ -276,9 +368,10 @@ def RefreshStat():
     finally:
         db.close()  # Also releases the refresh lock and the connection-local staging table.
 
-    with urllib.request.urlopen("http://localhost:8009/refreshRateData", timeout=30) as response:
-        if json.load(response).get("result") != "success":
-            raise RuntimeError("Percentiles committed, but API cache refresh failed")
+    if published:
+        with urllib.request.urlopen("http://localhost:8009/refreshRateData", timeout=30) as response:
+            if json.load(response).get("result") != "success":
+                raise RuntimeError("Percentiles committed, but API cache refresh failed")
 
 
 if __name__ == "__main__":

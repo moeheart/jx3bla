@@ -279,7 +279,6 @@ class HuaJianYouReplayer(DpsReplayer):
         self.result["skill"]["healer"]["ohps"] = self.result["dps"]["stat"].get("ohps", 0)
         self.result["skill"]["healer"]["hps"] = self.result["dps"]["stat"].get("hps", 0)
         self.result["skill"]["healer"]["rhps"] = self.result["dps"]["stat"].get("rhps", 0)
-        self.result["skill"]["healer"]["ahps"] = self.result["dps"]["stat"].get("ahps", 0)
 
         self.getRankFromStat(self.occ)
         self.result["rank"] = self.rank
@@ -318,8 +317,7 @@ class HuaJianYouReplayer(DpsReplayer):
         player = self.mykey
         res = {"rhps": int(self.act.getRhps(player)),
                "hps": int(self.act.getRhps(player, "hps")),
-               "ahps": int(self.act.getRhps(player, "ahps")),
-               "phps": int(self.act.getRhps(player, "ohps")),
+               "ohps": int(self.act.getRhps(player, "ohps")),
                "rdps": int(self.act.getRdps(player)),
                "ndps": int(self.act.getRdps(player, "ndps")),
                "mrdps": int(self.act.getRdps(player, "mrdps")),
@@ -349,7 +347,6 @@ class HuaJianYouReplayer(DpsReplayer):
         self.result["overall"]["sumTimeEffPrint"] = parseTime(self.result["overall"]["sumTimeEff"] / 1000)
         self.result["overall"]["sumTimeDpsEff"] = self.bossBh.sumTime("dps")
         self.result["overall"]["dataType"] = self.bld.dataType
-        self.result["overall"]["mask"] = self.config.item["general"]["mask"]
         self.result["overall"]["win"] = self.win
 
     def completeFirstState(self):
@@ -1309,7 +1306,6 @@ class HuaJianYouReplayer(DpsReplayer):
         - actorData: 演员复盘得到的统计记录.
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, myname, actorData)
-        self.public = 1  # 暂时强制公开，反正没什么东西  TODO 更改设置中的选项，简化内容
         self.myname = myname
         self.occ = "huajianyou"
         self.occCode = "2d"

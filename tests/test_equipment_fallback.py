@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 import json
+import gzip
 import hashlib
 import math
 import io
@@ -13,12 +14,15 @@ import http.client
 import urllib.parse
 
 from data.DataContent import OverallData
+from data.ReplaySession import ReplaySession
+from equip.AttributeDisplay import AttributeDisplay
 from equip.CangshengAttributeData import make_base_attributes, static_attributes
 from equip.EquipmentFallback import (
     EQUIPMENT_FALLBACK_WARNING, REQUIRED_EQUIPMENT_SLOTS, average_equipment_data,
     make_average_base_attributes, missing_equipment_slots,
 )
 from equip.EquipmentExport import ImportExcelEquipment
+from equip.EquipmentInfo import EquipmentInfo
 from replayer.ActorReplayPro import ActorProReplayer
 from replayer.CombatTracker import CombatTracker
 from replayer.ReplayerBase import RankCalculator, ReplayerBase
@@ -362,6 +366,99 @@ class EstimatedReplayTests(unittest.TestCase):
         self.assertEqual(actor.baseAttribDict['missing'], previous.baseAttribDict['missing'])
         self.assertIsNotNone(actor.panelAttribDict['missing'])
 
+    def test_session_reuses_tables_while_preserving_equipment_ownership(self):
+        session = ReplaySession()
+        first = self.make_actor(scripted_gear=True)
+        first.window = session
+        second = self.make_actor()
+        second.window = session
+        second.bld.info.addPlayer('scripted', 'Another character', '22', '10448')
+        with patch.object(EquipmentInfo, 'LoadFromStaticData', autospec=True,
+                          side_effect=EquipmentInfo.LoadFromStaticData) as load:
+            first.FirstStageAnalysis()
+            second.FirstStageAnalysis()
+        self.assertEqual(load.call_count, 1)
+        self.assertNotIn('scripted', second.strEquip)
+        self.assertNotIn('scripted', session.playerEquipmentOwners)
+        self.assertIsNone(second.panelAttribDict['scripted'])
+        self.assertIn('scripted', first.strEquip)
+
+    def test_shared_tables_keep_per_calculator_effects_separate(self):
+        cache = ReplaySession().equipmentTableCache
+        with patch.object(EquipmentInfo, 'LoadFromStaticData', autospec=True) as load:
+            first = AttributeDisplay(table_cache=cache)
+            second = AttributeDisplay(table_cache=cache)
+            separate = AttributeDisplay(table_cache=ReplaySession().equipmentTableCache)
+        self.assertEqual(load.call_count, 2)
+        a, b = first.ac.equipmentInfo, second.ac.equipmentInfo
+        self.assertIs(a.data, b.data)
+        self.assertIsNot(a.data, separate.ac.equipmentInfo.data)
+        a.staticAttribute('atSetEquipmentRecipe', '123', '装备', '2')
+        self.assertTrue(a.effects)
+        self.assertTrue(a.unsupportedEffects)
+        self.assertEqual(b.effects, [])
+        self.assertEqual(b.unsupportedEffects, set())
+        second.ac.CalculateAll('')
+        self.assertTrue(a.effects)
+        self.assertTrue(a.unsupportedEffects)
+
+    def test_partial_table_load_retries_and_different_resources_reload(self):
+        class OtherEquipmentInfo(EquipmentInfo):
+            pass
+
+        cache = ReplaySession().equipmentTableCache
+        def fail_once(info):
+            info.attrib['partial'] = 'only present after a failed load'
+            raise ValueError('truncated table')
+
+        with patch.object(EquipmentInfo, 'LoadFromStaticData', autospec=True, side_effect=fail_once):
+            with self.assertRaisesRegex(ValueError, 'truncated table'):
+                EquipmentInfo().load_for_replay(cache)
+        self.assertFalse(cache)
+        with tempfile.TemporaryDirectory() as tmp:
+            for file in EquipmentInfo.RESOURCE_FILES:
+                (Path(tmp) / file).touch()
+            with patch.object(EquipmentInfo, 'LoadFromStaticData', autospec=True) as load:
+                first = EquipmentInfo()
+                first.load_for_replay(cache)
+                self.assertEqual(first.attrib, {})
+                EquipmentInfo().load_for_replay(cache)
+                self.assertEqual(load.call_count, 1)
+                other = OtherEquipmentInfo()
+                other.load_for_replay(cache)
+                self.assertEqual(load.call_count, 2)
+                other = OtherEquipmentInfo()
+                other.resourceRoot = tmp
+                other.load_for_replay(cache)
+                (Path(tmp) / 'attrib.tab').write_text('updated')
+                refreshed = OtherEquipmentInfo()
+                refreshed.resourceRoot = tmp
+                refreshed.load_for_replay(cache)
+                self.assertEqual(load.call_count, 4)
+                self.assertIsNot(other.data, refreshed.data)
+
+    def test_compact_rows_preserve_all_columns_across_files_and_blocks(self):
+        def load(info):
+            for scene, name in ((6, '饰品'), (7, '防具')):
+                rows = ['ID\tName\tExtra\tEmpty']
+                rows.extend(f'{i}\t{name}{i}\tα|β\t' for i in range(620))
+                rows.append(f'3\t覆盖{name}\t+004\t')
+                with patch.object(info, 'openTextFile', return_value=io.StringIO('\n'.join(rows))):
+                    info.loadSingleFile(name, scene)
+
+        baseline, cached = EquipmentInfo(), EquipmentInfo()
+        with patch.object(EquipmentInfo, 'LoadFromStaticData', autospec=True, side_effect=load):
+            baseline.load_for_replay(None)
+            cached.load_for_replay({})
+        self.assertEqual(list(baseline.data), list(cached.data))
+        self.assertEqual(cached.headerID, baseline.headerID)
+        for key in baseline.data:
+            self.assertEqual(cached.data[key], baseline.data[key])
+            self.assertEqual(cached.getAttribute(key, 'Extra'), baseline.getAttribute(key, 'Extra'))
+        self.assertEqual(cached.getAttribute('6,3', 'Name'), '覆盖饰品')
+        self.assertEqual(cached.getAttribute('7,619', 'Empty'), '')
+        self.assertEqual(cached.getAttribute('7,999', 'Missing'), 0)
+
     def test_reused_actor_id_or_unowned_cache_cannot_supply_someone_elses_gear(self):
         for changed in ('name', 'server', 'unowned'):
             with self.subTest(changed=changed):
@@ -555,7 +652,7 @@ class ClientUploadQueueTests(unittest.TestCase):
                 patch('MainWindow.get_api_url', return_value='offline://upload'), \
                 patch('MainWindow.urllib.request.urlopen', return_value=response) as request:
             app.executeUploadData()
-        form = urllib.parse.parse_qs(request.call_args.kwargs['data'].decode('utf-8'))
+        form = urllib.parse.parse_qs(gzip.decompress(request.call_args.args[0].data).decode('utf-8'))
         payload = json.loads(form['jdata'][0])
         self.assertEqual(payload['data'][0]['data']['statistics']['overall']['attributeStatus'], status)
         self.assertEqual(anchor['overall']['shortID'], 123)

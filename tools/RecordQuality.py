@@ -34,6 +34,20 @@ def _quality_sources(data):
     return sources
 
 
+def rhps_absorb_only(data):
+    """A partial timeline can prove absorption credits while physical survival windows remain unknown."""
+    if not isinstance(data, dict):
+        return False
+    for key in ("act", "healer"):
+        group = data.get(key)
+        raid = group.get("rhps") if isinstance(group, dict) else None
+        if isinstance(raid, dict) and raid.get("healthCoverage") == "absorbOnly":
+            return True
+    overall = data.get("overall")
+    return (data.get("rhpsHealthCoverage") == "absorbOnly" or
+            isinstance(overall, dict) and overall.get("rhpsHealthCoverage") == "absorbOnly")
+
+
 def get_record_quality(data):
     """Normalize old/new replay, battle, upload or quality-status dictionaries."""
     sources = _quality_sources(data)
@@ -117,6 +131,9 @@ def get_record_quality(data):
     revision = get_analysis_revision(data)
     if revision is not None:
         result['analysisRevision'] = revision
+    if rhps_absorb_only(data):
+        result["rhpsHealthCoverage"] = "absorbOnly"
+        result["rankEligible"]["rhps"] = False
     return result
 
 
@@ -149,6 +166,8 @@ def is_effect_warning_only(data):
 
 
 def is_metric_rank_eligible(data, metric):
+    if metric == "rhps":
+        return not rhps_absorb_only(data)
     return metric not in SENSITIVE_METRICS or get_record_quality(data)["precise"]
 
 
@@ -199,13 +218,22 @@ def invalidate_quality_cache(path=None):
             _quality_cache.pop(os.path.abspath(os.fspath(path)), None)
 
 
-def load_record_quality(path):
+def load_record_quality(path, ranking_context=None):
     """Read only on a cache miss/change; unreadable JSON fails closed per metric.
 
     Historical valid files without quality metadata retain their former behavior.
     Missing/corrupt files cannot establish precision, but measured SQL metrics
     remain queryable. Transient read failures are not cached.
     """
+    from tools.OfficialRdps import ranking_quality, rdps_evidence
+
+    def for_caller(source, facts):
+        if ranking_context is None:
+            return deepcopy(source)
+        map_detail, game_edition, rdps, battle_id = ranking_context
+        return ranking_quality(None, map_detail, game_edition, quality=deepcopy(source),
+                               evidence=facts, stored_rdps=rdps, battle_id=battle_id)
+
     path = os.path.abspath(os.fspath(path))
     try:
         signature = _signature(path)
@@ -213,18 +241,22 @@ def load_record_quality(path):
             cached = _quality_cache.get(path)
             if cached is not None and cached[0] == signature:
                 _quality_cache.move_to_end(path)
-                return deepcopy(cached[1])
+            else:
+                cached = None
+        if cached is not None:
+            return for_caller(cached[1], cached[2])
         with open(path, "r", encoding="utf-8-sig") as stream:
             text = stream.read()
         value = parse_statistics(text)
         if _signature(path) != signature:
-            return _unavailable_quality()
+            return for_caller(_unavailable_quality(), {})
         quality = get_record_quality(value)
+        facts = rdps_evidence(value)
         with _cache_lock:
-            _quality_cache[path] = (signature, quality)
+            _quality_cache[path] = (signature, quality, facts)
             _quality_cache.move_to_end(path)
             while len(_quality_cache) > _CACHE_LIMIT:
                 _quality_cache.popitem(last=False)
-        return deepcopy(quality)
+        return for_caller(quality, facts)
     except (OSError, ValueError, SyntaxError, TypeError, RecursionError):
-        return _unavailable_quality()
+        return for_caller(_unavailable_quality(), {})

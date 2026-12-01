@@ -1,29 +1,30 @@
 """Qt battle and personal replay views backed by completed analysis results."""
 import math
 import re
-from collections.abc import Mapping
-from types import SimpleNamespace
+from collections.abc import Mapping, MutableMapping
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QBrush, QColor, QDesktopServices, QIcon, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox,
+    QAbstractItemView, QApplication, QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QRadioButton,
     QCompleter, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableView, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from Constants import FALLBACK_ADDRESS, OCC_NAME_DICT, OCC_PINYIN_DICT
+from Constants import FALLBACK_ADDRESS, HEALING_GUIDE_URL, OCC_NAME_DICT, OCC_PINYIN_DICT
 from equip.EquipmentExport import forge_tooltip
 from tools.RecordQuality import get_record_quality, is_effect_warning_only, is_valid_rank
 from window.QtOccupation import add_player_choice, occupation_color, occupation_icon
 from tools.ResourcePath import get_icon_path
 from window.QixueDisplay import format_qixue
+from window.SwordHealingView import healer_name, healing_players, sword_number, sword_numbers
 
 
 METRICS = {
     'rdps': 'rDPS', 'ndps': 'nDPS', 'mrdps': '主目标 rDPS', 'mndps': '主目标 nDPS',
-    'rhps': 'rHPS', 'hps': 'HPS', 'ahps': 'aHPS', 'ohps': 'oHPS', 'chps': 'cHPS',
+    'rhps': 'rHPS', 'thps': 'tHPS', 'thpsCustom': '自定义 tHPS', 'hps': '面板HPS', 'ohps': 'oHPS',
 }
+MARGINAL_METRICS = {'innerDps': '内边际 DPS', 'outerDps': '外边际 DPS'}
 SKILLS = {
     'general': '综合', 'healer': '治疗统计', 'mufeng': '沐风', 'bcqs': '冰蚕牵丝',
     'zwjt': '醉舞九天', 'sszt': '圣手织天', 'qdtr': '千蝶吐瑞', 'dc': '蝶池',
@@ -41,7 +42,7 @@ SKILLS = {
     'jwfh': '九微飞花', 'tzhy': '跳珠撼玉',
 }
 LABELS = {
-    **METRICS, 'name': '名称', 'occ': '心法', 'score': '评分', 'num': '次数', 'time': '时间',
+    **METRICS, **MARGINAL_METRICS, 'name': '名称', 'occ': '心法', 'score': '评分', 'num': '次数', 'time': '时间',
     'sum': '总量', 'sumPerSec': '每秒', 'percent': '占比', 'HPS': 'HPS', 'numPerSec': '每秒次数',
     'delay': '平均延迟（毫秒）', 'delaySamples': '延迟样本数', 'ticks': '有效跳数', 'effRate': '有效比例',
     'efficiency': '战斗效率', 'efficiencyNonGcd': '战斗效率', 'cover': '覆盖率',
@@ -53,7 +54,8 @@ LABELS = {
     'gudaoHPS': '古道 HPS', 'pingyinHPS': '平吟 HPS', 'youxiangHPS': '犹香 HPS',
     'yuehuaHPS': '月华 HPS', 'zhenliuHPS': '枕流 HPS', 'shuangluanHPS': '首跳 HPS',
     'cizhiHPS': '辞致 HPS', 'wanqingHPS': '晚晴 HPS', 'chuimeiHPS': '垂眉 HPS',
-    'shieldRate': '梅花三弄覆盖率', 'shieldBreak': '破盾次数', 'HanQingNum': '寒清次数',
+    'raidCover': '全团护盾覆盖率', 'shieldRate': '梅花三弄覆盖率', 'shieldBreak': '破盾次数',
+    'shieldEligibleMs': '有效在场时间（毫秒）', 'shieldCoveredMs': '持盾时间（毫秒）', 'HanQingNum': '寒清次数',
     'xwgdNum': '吃鼎次数', 'qilongRate': '绮栊覆盖率', 'kumuHeal': '枯木治疗量',
     'PeiwuRate': '配伍比例', 'PeiwuDPS': '配伍 DPS', 'PiaohuangNum': '飘黄次数',
     'PiaohuangAllNum': '飘黄总次数', 'PiaohuangDPS': '飘黄 DPS', 'SangrouDPS': '桑柔 DPS',
@@ -114,7 +116,7 @@ LABELS = {
     'ybj': '月崩击 DPS', 'yj': '月茧 DPS', 'sdldNum': '三刀六洞次数', 'GarbageDamage': '无效目标伤害',
     'baizhan': '百战记录', 'pozhanList': '破绽记录', 'shejian': '射箭记录', 'info': '机制详情',
     'fenshenDPS': '分身 DPS', 'winRule': '通关规则', 'winEvidenceRecommendation': '判定建议',
-    'winEvidenceReport': '通关证据报告', 'phps': '原始 HPS', 'chpsDescription': '关键治疗口径',
+    'winEvidenceReport': '通关证据报告', 'phps': '原始 HPS',
     'P2Time1': '二阶段首轮用时（秒）', 'P2Time2': '二阶段次轮用时（秒）',
     'P3Time1': '三阶段首轮用时（秒）', 'P3Time2': '三阶段次轮用时（秒）',
     'P3ybjTime': '月崩击用时（秒）', 'P3yjTime': '月茧用时（秒）',
@@ -131,7 +133,7 @@ for _i in (1, 2):
 for _i in range(1, 7):
     LABELS[f'Eye{_i}Damage'] = f'阿里曼之眼 {_i} 伤害'
 PERCENT = {'effRate', 'efficiency', 'efficiencyNonGcd', 'cover', 'coverAll', 'shCover', 'rdpsRate',
-           'shieldRate', 'qilongRate', 'PeiwuRate', 'percent'}
+           'raidCover', 'shieldRate', 'qilongRate', 'PeiwuRate', 'percent'}
 # Historical 左旋右转 records store the time integral of stacks in "cover";
 # "coverAll" integrates the buff's presence, independently of its stack count.
 ZXYZ_DISPLAY_FIELDS = {'cover': 'wholeFightStack', 'coverAll': 'cover', 'stack': 'observedStack',
@@ -139,7 +141,7 @@ ZXYZ_DISPLAY_FIELDS = {'cover': 'wholeFightStack', 'coverAll': 'cover', 'stack':
 LABELS.update(wholeFightStack='全程平均层数', observedStack='非零记录平均层数',
               healingEvents='治疗结算次数', healingEventsPerSec='每秒治疗结算次数')
 POT_LEVELS = {0: '观察／轻微', 1: '严重', 2: '提示', 3: '补贴'}
-COMMON_ROSTER = {'name', 'occ', 'rdps', 'ndps', 'hps', 'score', 'rdpsRank', 'scoreRank',
+COMMON_ROSTER = {'name', 'occ', 'rdps', 'ndps', 'hps', 'rhps', 'thps', 'thpsRank', 'thpsRankNum', 'ahps', 'chps', 'score', 'rdpsRank', 'scoreRank',
                  'rdpsRankNum', 'scoreRankNum', 'equip', 'stunTime', 'battle', 'rdpsStatus',
                  'attributeEstimated', 'equipmentEstimated', 'rhpsRank', 'rhpsRankNum', 'exp', 'experience', 'healerScore'}
 
@@ -150,6 +152,39 @@ def _get(obj, name, default=None):
 
 def _mapping(value):
     return value if isinstance(value, Mapping) else {}
+
+
+def _thps_channels(player):
+    raw, credited = _mapping(player.get('rawChannels')), _mapping(player.get('channels'))
+    return [{'渠道': label, '原始量': raw.get(key), '折后得分': credited.get(key)}
+            for key, label in (('ordinary', '普通回血'), ('shield', '护盾吸收'),
+                               ('mitigation', '减伤'), ('debt', '清除治疗吸收'), ('ziku', '自苦（负治疗）'),
+                               ('zikuExpiry', '自苦（自然消失）'), ('maxHpLoss', '上限回落截血'),
+                               ('healBoost', '受疗增益'))
+            if key in raw or key in credited]
+
+
+class _SwordSelector(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.group = QButtonGroup(self)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        for number, label in enumerate(('查看全程', '查看剑1', '查看剑2')):
+            button = QRadioButton(label)
+            self.group.addButton(button, number)
+            layout.addWidget(button)
+        self.group.button(0).setChecked(True)
+
+    def for_numbers(self, numbers):
+        self.setVisible(bool(numbers))
+        if not numbers:
+            return 0
+        for number in (1, 2):
+            self.group.button(number).setVisible(number in numbers)
+        if self.group.checkedId() and self.group.checkedId() not in numbers:
+            self.group.button(0).setChecked(True)
+        return self.group.checkedId()
 
 
 def _text(value):
@@ -169,6 +204,8 @@ def _format(key, value):
         return '、'.join(_format('', item) for item in value) or '—'
     if isinstance(value, Mapping):
         return '；'.join(f'{LABELS.get(k, k)} {_format(k, v)}' for k, v in value.items()) or '—'
+    if key in ('raidCover', 'shieldRate') and isinstance(value, (int, float)):
+        return f'{value:.2%}'
     if key in PERCENT and isinstance(value, (int, float)):
         return f'{value:.0%}'
     if key in ('wholeFightStack', 'observedStack') and isinstance(value, (int, float)):
@@ -193,6 +230,20 @@ def _label(value=''):
     return label
 
 
+def _dps_guide_button():
+    button = QPushButton('rDPS 与边际 DPS 说明')
+    button.setToolTip('在默认浏览器中打开剑三魔盒文章')
+    button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://www.jx3box.com/bps/111710')))
+    return button
+
+
+def _healing_guide_button():
+    button = QPushButton('rHPS 与 tHPS 说明')
+    button.setToolTip('在默认浏览器中打开《剑网3·济世录》的指标说明')
+    button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(HEALING_GUIDE_URL)))
+    return button
+
+
 def _padded_page():
     page = QWidget()
     layout = QVBoxLayout(page)
@@ -213,6 +264,12 @@ def _rank_color(percent):
 
 def _finite_positive(value):
     return value if isinstance(value, (float, int)) and math.isfinite(value) and value > 0 else 0
+
+
+def _dps_text(value, *, signed=False):
+    if not isinstance(value, (float, int)) or not math.isfinite(value):
+        return '—'
+    return f'{value:+,.2f}' if signed else f'{value:,.2f}'
 
 
 def _equipment_score(equip):
@@ -408,14 +465,8 @@ class _SkillCards(QTableView):
 class BattleView(QWidget):
     notesChanged = Signal()
     """Browse an actor or compact snapshot. Raw combat events are never required by this widget."""
-    def __init__(self, actor, parent=None):
+    def __init__(self, actor, parent=None, *, personal_only=False, mask=False):
         super().__init__(parent)
-        if isinstance(actor, Mapping):
-            if isinstance(actor, dict):
-                actor.setdefault('potList', [])
-            actor = SimpleNamespace(**actor)
-            if isinstance(getattr(actor, 'bh', None), Mapping):
-                actor.bh = SimpleNamespace(**actor.bh)
         self.actor = actor
         self.detail = _mapping(_get(actor, 'detail'))
         self.occ_results = _mapping(_get(actor, 'occResult'))
@@ -445,6 +496,10 @@ class BattleView(QWidget):
         self.occupations = {r["name"]: r.get("occ") for r in self.roster if r.get("name")}
         self.occupations.update({name: e.get("occ") for name, e in self.occ_results.items() if e.get("occ")})
         self.names_by_id = dict(_get(actor, 'playerNames', {}) or {})
+        self.marginal = _mapping(_get(self.tracker, 'marginal'))
+        for pid, stats in _mapping(self.marginal.get('players')).items():
+            if stats.get('name'):
+                self.names_by_id[str(pid)] = stats['name']
         for name, entry in self.occ_results.items():
             overall = _get(_get(entry, 'result', {}), 'overall', {})
             if overall.get('mykey') is not None:
@@ -463,13 +518,12 @@ class BattleView(QWidget):
             for section in ('healer', 'dps'):
                 for row in _mapping(data.get(section)).get('table', ()):
                     if isinstance(row, Mapping):
-                        sensitive.append(row.get('name'))
+                        sensitive.append(healer_name(row))
         sensitive = list(dict.fromkeys(name for name in sensitive if isinstance(name, str) and name))
         self.aliases = {name: f'队员{i:02}' for i, name in enumerate(sensitive, 1)}
         pattern = '|'.join(map(re.escape, sorted(sensitive, key=len, reverse=True)))
         self.name_pattern = re.compile(pattern) if pattern else None
-        config = _get(_get(actor, 'config'), 'item', {})
-        self.mask = _get(actor, 'mask', config.get('general', {}).get('mask', 0)) in (1, True, '1')
+        self.mask = bool(mask)
         tracker_status = _get(self.tracker, 'rdpsStatus') or _get(self.tracker, 'rdps', {}) or {}
         self.display_ranks = _mapping(_get(actor, "displayRanks"))
         self.equipment_source_notes = _mapping(_get(actor, 'equipmentSourceNotes'))
@@ -482,20 +536,26 @@ class BattleView(QWidget):
         self.pots = _get(actor, 'potList')
         if self.pots is None:
             self.pots = []
-            if isinstance(actor, dict):
-                actor['potList'] = self.pots
-            else:
-                actor.potList = self.pots
         self.current_player = None
         self.pages = {}
         self.setWindowTitle(self.boss)
         layout = QVBoxLayout(self)
+        if personal_only:
+            self.equipment_issues = {}
+            layout.addWidget(_label(' · '.join(filter(None, (_get(actor, 'mapDetail'), self.boss)))))
+            container = QVBoxLayout()
+            layout.addLayout(container)
+            self.pages[0] = (container, self._personal)
+            self._render_page(container, self._personal)
+            return
         header = QHBoxLayout()
         title = _label(self.boss)
         title.setStyleSheet('font-size: 22px; font-weight: 600')
         header.addWidget(title)
         result = self.detail.get('win', _get(actor, 'win'))
         status_text = {0: '未确认通关', 1: '通关'}.get(result, '通关状态未知')
+        if result == 1 and self.detail.get('winInferred'):
+            status_text = '推定通关（本体伤害）'
         context = [self.detail.get('map') or _get(actor, 'mapDetail'), status_text, f'{len(self.roster)} 人']
         start, end = _get(actor, 'startTime'), _get(actor, 'finalTime')
         if isinstance(start, (int, float)) and isinstance(end, (int, float)) and end > start:
@@ -531,31 +591,62 @@ class BattleView(QWidget):
                               ('战斗记录', self._mistakes), ('数值统计', self._combat),
                               ('时间轴', self._timeline), ('个人复盘', self._personal)]:
             page, body = _padded_page()
+            body.setContentsMargins(0, 0, 0, 0)
             self.pages[self.tabs.addTab(page, name)] = (body, factory)
         self.tabs.currentChanged.connect(self._show_tab)
         self._show_tab(0)
 
     def _show_tab(self, index):
-        page = self.pages.pop(index, None)
-        if page:
-            body, factory = page
-            factory(body)
+        container, factory = self.pages[index]
+        if not container.count():
+            self._render_page(container, factory)
         if self.tabs.tabText(index) == '个人复盘':
             self.refresh_links()
 
-    def _redact(self, value, mask=None):
-        if (self.mask if mask is None else mask) and self.name_pattern and isinstance(value, str):
+    @staticmethod
+    def _render_page(container, factory):
+        if container.count():
+            previous = container.takeAt(0).widget()
+            previous.setParent(None)
+            previous.deleteLater()
+        page, body = _padded_page()
+        container.addWidget(page)
+        factory(body)
+
+    def set_name_mask(self, mask):
+        """Redraw visited pages from the same report, keeping names as selection keys."""
+        if self.mask == bool(mask):
+            return
+        self.mask = bool(mask)
+        player = self.current_player
+        team_row = self.team_table.currentIndex().row() if hasattr(self, 'team_table') else -1
+        pot_row = self.pot_table.currentIndex().row() if hasattr(self, 'pot_table') else -1
+        metric = self.combat_selector.currentData() if hasattr(self, 'combat_selector') else None
+        for container, factory in self.pages.values():
+            if container.count():
+                self._render_page(container, factory)
+        if team_row >= 0:
+            self.team_table.selectRow(team_row)
+        if pot_row >= 0:
+            self.pot_table.selectRow(pot_row)
+        if metric:
+            self.combat_selector.setCurrentIndex(self.combat_selector.findData(metric))
+        if player:
+            self.player_selector.setCurrentIndex(self.player_selector.findData(player))
+
+    def _redact(self, value):
+        if self.mask and self.name_pattern and isinstance(value, str):
             return self.name_pattern.sub(lambda m: self.aliases[m[0]], value)
         return value
 
-    def _render(self, key, value, mask=None):
+    def _render(self, key, value):
         if key == 'name' and isinstance(value, str):
             value = LABELS.get(value, value)
         if key in ('player', 'playerID', 'target') and value is not None and not isinstance(value, (list, dict)):
-            if key == 'playerID' and (self.mask if mask is None else mask) and str(value) not in self.names_by_id:
+            if key == 'playerID' and self.mask and str(value) not in self.names_by_id and value not in self.aliases:
                 return '未识别队员'
             value = self.names_by_id.get(str(value), value)
-        return self._redact(_format(key, value), mask)
+        return self._redact(_format(key, value))
 
     def _team(self, body):
         extra = []
@@ -563,32 +654,37 @@ class BattleView(QWidget):
             for key in (*_mapping(row.get('battle')), *row):
                 if key not in COMMON_ROSTER and key not in extra:
                     extra.append(key)
-        rhps = {data.get('name'): data.get('hps', data.get('sumPerSec'))
-                for data in _get(self.tracker, 'rhps', {}).get('player', {}).values()}
+        healing = {key: {player.get('name'): player.get('hps', player.get('sumPerSec'))
+                         for player in _mapping(_get(self.tracker, key)).get('player', {}).values()}
+                   for key in ('rhps', 'thps')}
         self.team_roster = sorted(self.roster, key=lambda r: _finite_positive(self._source_rdps(r)), reverse=True)
         rows = []
         tips, ranks = {}, {}
         for i, row in enumerate(self.team_roster):
             equip = _mapping(row.get('equip'))
-            rank, rank_display, tip = self._rdps_rank(row.get('name'))
+            rank, rank_display, tip = self._player_rank(row.get('name'))
+            if self.mask and row.get('name'):
+                tips[i, 0] = row['name']
             tips[i, 6] = tip
             if source := self.equipment_source_notes.get(row.get('name')):
-                tips[i, 7] = tips[i, 8] = source
+                tips[i, 7] = tips[i, 8] = self._redact(source)
             tips[i, 9] = forge_tooltip(equip.get('forge') or '')
             if rank is not None:
                 ranks[i, 6] = rank
             rows.append([
                 self._redact(row.get('name', '')) + (' *' if row.get('equipmentEstimated') else ''),
                 _format('occ', row.get('occ')), self._team_rdps(row),
-                row.get('ndps'), rhps.get(row.get('name'), row.get('rhps')), row.get('hps'),
+                healing['rhps'].get(row.get('name'), row.get('rhps')),
+                healing['thps'].get(row.get('name'), row.get('thps')), row.get('ndps'),
                 rank_display, _equipment_score(equip), _team_equipment_sketch(equip.get('sketch')),
                 equip.get('forge'), row.get('stunTime'),
                 *(self._render(k, row.get(k, _mapping(row.get('battle')).get(k))) for k in extra)])
         self.team_table = _table()
-        _fill(self.team_table, ['玩家', '心法', 'rDPS', 'nDPS', 'rHPS', 'HPS', 'rDPS 百分位', '装分', '装备', '强化', '被控（秒）',
+        _fill(self.team_table, ['玩家', '心法', 'rDPS', 'rHPS', 'tHPS', 'nDPS', '心法百分位', '装分', '装备', '强化', '被控（秒）',
                                 *(LABELS.get(k, k) for k in extra)], rows, [row.get('occ') for row in self.team_roster],
               bars={0: [r[2] for r in rows]}, tips=tips, ranks=ranks,
-              header_tips={0: '条形长度按本场玩家 rDPS 最高值折算', 6: '线上 Logs 同版本、同难度、同首领、同心法的全程 rDPS 百分位',
+              header_tips={0: '条形长度按本场玩家 rDPS 最高值折算', 3: '按承伤致死窗口分摊的团队治疗贡献', 4: '首领和难度的标准参数下的个人轴疗 HPS',
+                           6: '同版本、同难度、同首领、同心法的百分位。治疗取标准 tHPS，输出及坦克取 rDPS。',
                            9: forge_tooltip()})
         self.team_table.setColumnWidth(0, max(145, self.team_table.columnWidth(0)))
         phases = self.detail.get('phaseTimes')
@@ -603,6 +699,7 @@ class BattleView(QWidget):
         open_button = QPushButton('查看选中玩家的复盘')
         open_button.setEnabled(False)
         bar = QHBoxLayout()
+        bar.addWidget(_dps_guide_button())
         bar.addStretch()
         bar.addWidget(open_button)
         body.addLayout(bar)
@@ -637,20 +734,28 @@ class BattleView(QWidget):
             return self._source_rdps(row)
         return None
 
+    def _player_rank(self, name):
+        metric = 'thps' if str(self.occupations.get(name, '')).rstrip('w').endswith('h') else 'rdps'
+        return self._logs_rank(name, metric)
+
     def _rdps_rank(self, name):
+        return self._logs_rank(name, 'rdps')
+
+    def _logs_rank(self, name, metric):
+        title = '标准 tHPS' if metric == 'thps' else 'rDPS'
         display = _mapping(self.display_ranks.get(name))
         rank, count = display.get('percent'), display.get('num')
-        if display.get('scope') == 'logs' and display.get('metric') == 'rdps':
-            if display.get('basis') == 'unavailable':
+        if display.get('scope') == 'logs' and display.get('metric') == metric:
+            if metric == 'rdps' and display.get('basis') == 'unavailable':
                 return None, '无法归因', '本场该玩家的 rDPS 缺少可核验的归因数据。'
             if is_valid_rank(rank) and rank <= 100 and isinstance(count, int) and count > 0:
-                tip = f'线上 Logs · 同版本、同难度、同首领、同心法\n全程 rDPS 第 {rank:.0f} 百分位，样本 {count} 人'
+                tip = f'线上 Logs · 同版本、同难度、同首领、同心法\n全程{title} 第 {rank:.0f} 百分位，样本 {count} 人'
                 quality = {'estimated_equipment': '装备属性含估算', 'unmodeled_effects': '含未建模特效',
                            'partial_attribution': '部分归因', 'reported': '按记录值计算'}.get(display.get('basis'))
                 if quality:
                     tip += '\n' + quality
                 return rank, f'{rank:.0f}%', tip
-        return None, '暂无线上样本', '当前没有可用的同版本、同难度、同首领、同心法的线上 rDPS 分布。'
+        return None, '暂无线上样本', f'当前没有可用的同版本、同难度、同首领、同心法的线上{title}分布。'
 
     def refresh_display_ranks(self, mapping):
         """Apply a new Logs distribution in place without disturbing navigation."""
@@ -658,7 +763,7 @@ class BattleView(QWidget):
         if hasattr(self, 'team_table'):
             model = self.team_table.model()
             for i, row in enumerate(self.team_roster):
-                rank, label, tip = self._rdps_rank(row.get('name'))
+                rank, label, tip = self._player_rank(row.get('name'))
                 model.rows[i][6], model.tips[i, 6] = label, tip
                 if rank is None:
                     model.ranks.pop((i, 6), None)
@@ -745,6 +850,11 @@ class BattleView(QWidget):
             return False
         occ = next((r.get('occ', '0') for r in self.roster if r.get('name') == name), '0')
         self.pots.append([name, occ, severity, self.boss, '[手动] ' + description.strip(), [], score])
+        if _get(self.actor, 'potList') is None:
+            if isinstance(self.actor, MutableMapping):
+                self.actor['potList'] = self.pots
+            elif not isinstance(self.actor, Mapping):
+                self.actor.potList = self.pots
         self.notesChanged.emit()
         if hasattr(self, 'pot_table'):
             self._refresh_pots(len(self.pots)-1)
@@ -776,15 +886,63 @@ class BattleView(QWidget):
 
     def _combat(self, body):
         self.combat_selector = QComboBox()
-        for key, name in METRICS.items():
+        for key, name in {**METRICS, **MARGINAL_METRICS}.items():
+            if key in ('thps', 'thpsCustom') and not _get(self.tracker, key):
+                continue
             self.combat_selector.addItem(name, key)
         metric_bar = QHBoxLayout()
         metric_bar.addWidget(_label('统计口径'))
         metric_bar.addWidget(self.combat_selector)
+        self.combat_swords = _SwordSelector()
+        metric_bar.addWidget(self.combat_swords)
+        self.marginal_order = QComboBox()
+        self.marginal_order.addItem('边际从低到高', False)
+        self.marginal_order.addItem('边际从高到低', True)
+        metric_bar.addWidget(self.marginal_order)
         self.combat_detail_for = _label()
         metric_bar.addSpacing(12)
         metric_bar.addWidget(self.combat_detail_for, 1)
+        self.interval_button = QPushButton('区间内边际')
+        self.interval_button.setEnabled(bool(self.marginal.get('timeline')))
+        self.interval_button.clicked.connect(self._open_marginal_interval)
+        metric_bar.addWidget(self.interval_button)
+        self.healing_interval_button = QPushButton('区间治疗统计')
+        interval_data = _get(self.tracker, 'healingIntervals')
+        self.healing_interval_button.setEnabled(bool(interval_data))
+        if interval_data:
+            from window.QtHealingInterval import show_interval
+            self.healing_interval_button.clicked.connect(lambda: show_interval(self, interval_data, self.detail))
+        else:
+            self.healing_interval_button.setToolTip('请用原始 JCL 重新解析以生成区间治疗统计')
+        metric_bar.addWidget(self.healing_interval_button)
+        guide_button = _dps_guide_button()
+        metric_bar.addWidget(guide_button)
+        healing_guide = _healing_guide_button()
+        metric_bar.addWidget(healing_guide)
         body.addLayout(metric_bar)
+        self.marginal_options = QWidget()
+        options = QHBoxLayout(self.marginal_options)
+        options.setContentsMargins(0, 0, 0, 0)
+        options.addWidget(_label('参考候补'))
+        self.candidate_selector = QComboBox()
+        self.benchmark_model = self.marginal.get('benchmarkModel')
+        default_candidate = {
+            'active_dps_role_mean': '参战输出均值', 'dps_role_mean': '旧版·输出心法人均（含零输出）',
+        }.get(self.benchmark_model, '旧版·团均纯输出')
+        self.candidate_selector.addItem(default_candidate, None)
+        self.candidate_selector.setToolTip(
+            '候补沿用输出心法的可复制伤害和受到的增益，排除对队友的团辅、公用触发和反弹。')
+        people = _mapping(self.marginal.get('players'))
+        for pid in self.marginal.get('templatePlayers', ()):
+            candidate = people.get(pid, {})
+            if candidate.get('templateDps') is not None and isinstance(candidate.get('templateLossDps'), Mapping):
+                self.candidate_selector.addItem(
+                    f"{self._redact(candidate.get('name', '未识别队员'))} · {_format('occ', candidate.get('occ'))}", pid)
+        options.addWidget(self.candidate_selector)
+        options.addStretch()
+        body.addWidget(self.marginal_options)
+        self.marginal_note = _label()
+        body.addWidget(self.marginal_note)
         self.combat_table, self.combat_skill, self.combat_targets = _table(), _table(), _table()
         split = QSplitter(Qt.Orientation.Vertical)
         split.setChildrenCollapsible(False)
@@ -796,6 +954,10 @@ class BattleView(QWidget):
             content.setContentsMargins(0, 0, 0, 0)
             heading = _label(title)
             heading.setStyleSheet('font-weight: 600')
+            if table is self.combat_skill:
+                self.combat_skill_title = heading
+            if table is self.combat_targets:
+                self.combat_targets_title = heading
             content.addWidget(heading)
             content.addWidget(table, 1)
             (split if table is self.combat_table else details).addWidget(panel)
@@ -807,21 +969,64 @@ class BattleView(QWidget):
         body.addWidget(split, 1)
         def change():
             key = self.combat_selector.currentData()
+            selected_name = getattr(self, '_selected_combat_name', None) if self.boss == '田承嗣' else None
+            is_marginal = key in MARGINAL_METRICS
+            is_axis = key in ('thps', 'thpsCustom')
             data = _get(self.tracker, key, {}) or {}
+            is_healing = is_axis or key == 'rhps'
+            candidates = healing_players(data) if is_healing else _mapping(data.get('player'))
+            available = sword_numbers(candidates.values()) if is_healing and self.boss == '田承嗣' else set()
+            sword = self.combat_swords.for_numbers(available)
+            self.healing_interval_button.setVisible(key in ('rhps', 'thps', 'thpsCustom', 'hps', 'ohps'))
+            guide_button.setVisible(is_marginal or key in ('rdps', 'mrdps'))
+            healing_guide.setVisible(is_healing)
+            self.marginal_order.setVisible(is_marginal)
+            self.interval_button.setVisible(is_marginal)
+            self.marginal_options.setVisible(key == 'outerDps' and bool(people))
+            self.marginal_note.setVisible(is_marginal or is_axis or key == 'hps')
+            self.combat_skill_title.setText('个人构成' if is_marginal else '技能明细')
+            self.combat_targets_title.setText('治疗渠道' if is_axis else '团辅受益明细' if is_marginal else '目标 / 增益来源')
+            if is_marginal:
+                self._show_marginal(key)
+                return
+            if key == 'rhps' and data.get('healthCoverage') == 'absorbOnly':
+                self.marginal_note.show()
+                self.marginal_note.setText('缺少绝对气血上限，本场 rHPS 仅能计算已核实的治疗吸收结算。')
+            if key == 'hps':
+                if data.get('source') == 'panel':
+                    self.marginal_note.setText('有效治疗与默认计时来自同场茗伊战斗统计。')
+                elif data.get('modelRevision'):
+                    self.marginal_note.setText('按 JCL 还原茗伊默认面板。未记录的离线、退组和客户端过滤可能造成差异。')
+                else:
+                    self.marginal_note.setText('历史复盘保存的 HPS。重新解析原始 JCL 可查看面板口径。')
+            if is_axis:
+                if data.get('status') == 'available':
+                    title = ('自定义 tHPS（仅展示）' if key == 'thpsCustom' else
+                             '标准 tHPS（分段展示）' if sword else '标准 tHPS（排名）')
+                    self.marginal_note.setText(
+                        f"{title} · 时间半衰期 {data['halfLifeSeconds']:g} 秒 · 份额 {data['share']:g}")
+                else:
+                    self.marginal_note.setText('该首领与难度尚未配置轴疗 HPS 的半衰期。')
             def amount_for(player):
                 if key == 'rdps':
                     return self.rdps_amounts.get(player.get('name'))
                 return player.get('sumPerSec', player.get('hps', player.get('dps')))
-            players = sorted(_mapping(data.get('player')).values(),
-                             key=lambda r: _finite_positive(amount_for(r)), reverse=True)
+            def duration_for(player):
+                duration = data.get('effectiveTime') if is_axis and not sword else player.get('adjustedTime', player.get('effectiveTime'))
+                return _clock(duration) if isinstance(duration, (int, float)) else None
+            def sort_amount(player):
+                value = amount_for(player)
+                return value if isinstance(value, (int, float)) and math.isfinite(value) else -math.inf
+            players = [p for p in candidates.values() if not is_healing or sword_number(p) == sword]
+            players.sort(key=sort_amount, reverse=True)
             blocked = key in ('rdps', 'mrdps') and not self.quality['precise'] and not (
                 self.quality['estimated'] or self.effects_only)
             if blocked:
                 players = [p for p in players if key == 'rdps' and self._rdps_rank(p.get('name'))[0] is not None]
             amount = [amount_for(p) for p in players]
             _fill(self.combat_table, ['玩家', '心法', METRICS[key], '总量', '有效时间'],
-                  ([self._redact(p.get('name')), _format('occ', p.get('occ')),
-                    value, p.get('sum'), _clock(p['adjustedTime']) if isinstance(p.get('adjustedTime'), (int, float)) else None]
+                  ([self._redact(healer_name(p) if sword else p.get('name')), _format('occ', p.get('occ')),
+                    value, p.get('sum'), duration_for(p)]
                    for p, value in zip(players, amount)),
                   [p.get('occ') for p in players],
                   bars={0: amount})
@@ -829,11 +1034,27 @@ class BattleView(QWidget):
             def select():
                 i = self.combat_table.currentIndex().row()
                 data = players[i] if i >= 0 else {}
-                self.combat_detail_for.setText(self._redact(data.get('name', '')))
+                detail = healer_name(data) if sword else data.get('name', '')
+                self._selected_combat_name = detail if is_healing else None
+                if data.get('swordTarget') is not None:
+                    target = self.names_by_id.get(str(data['swordTarget']), '未知队员')
+                    detail += f' · 承剑者 {target}'
+                    start, end = data.get('startTime'), data.get('endTime')
+                    pull = _get(self.actor, 'startTime')
+                    if all(isinstance(t, (int, float)) for t in (pull, start, end)):
+                        detail += f' · {_clock(start - pull)}–{_clock(end - pull)}'
+                self.combat_detail_for.setText(self._redact(detail))
                 color = occupation_color(data.get('occ'))
                 self.combat_detail_for.setStyleSheet('font-weight:600; color:' + color.name() if color else '')
-                for table, field in [(self.combat_skill, 'namedSkill'),
-                                     (self.combat_targets, 'namedSource' if key in ('rdps', 'mrdps') else 'namedTarget')]:
+                if is_axis:
+                    rows = _thps_channels(data)
+                    _fill(self.combat_targets, ['渠道', '原始量', '折后得分'],
+                          ((row['渠道'], row['原始量'], row['折后得分']) for row in rows),
+                          bars={0: [row['折后得分'] for row in rows]})
+                fields = [(self.combat_skill, 'namedSkill')]
+                if not is_axis:
+                    fields.append((self.combat_targets, 'namedSource' if key in ('rdps', 'mrdps') else 'namedTarget'))
+                for table, field in fields:
                     items = sorted(_mapping(data.get(field)).items(), key=lambda item: item[1].get('sum', 0), reverse=True)
                     amounts = [v.get('sum') for _, v in items]
                     titles = [{'namedSource':'增益来源', 'namedSkill':'技能', 'namedTarget':'目标'}[field], '次数', '总量', '占比']
@@ -854,15 +1075,146 @@ class BattleView(QWidget):
                     table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
             self.combat_table.selectionModel().currentRowChanged.connect(select)
             if players:
-                index = next((i for i, p in enumerate(players) if p.get('name') in self.occupations), 0)
+                index = next((i for i, p in enumerate(players) if healer_name(p) == selected_name), None)
+                if index is None:
+                    index = next((i for i, p in enumerate(players) if healer_name(p) in self.occupations), 0)
                 self.combat_table.selectRow(index)
             select()
         self.combat_selector.currentIndexChanged.connect(change)
+        self.combat_swords.group.idClicked.connect(change)
+        self.marginal_order.currentIndexChanged.connect(change)
+        self.candidate_selector.currentIndexChanged.connect(change)
         change()
+
+    def _open_marginal_interval(self):
+        from window.QtMarginalInterval import show_interval
+        show_interval(self, self.marginal)
+
+    def _show_marginal(self, key):
+        summary = self.marginal
+        people = _mapping(summary.get('players'))
+        outer = key == 'outerDps'
+        donor = people.get(self.candidate_selector.currentData(), {}) if outer else {}
+        strength = donor.get('templateDps') if donor else summary.get('benchmarkDps')
+        values = []
+        for pid, row in people.items():
+            score = row.get(key)
+            extra = row.get('benchmarkSupportDps')
+            net = row.get('swapDps')
+            if donor and row.get('innerDps') is not None:
+                extra = donor['templateLossDps'].get(pid, 0.)
+                score = row['innerDps'] + extra
+                net = strength - score
+            values.append((score, row, extra, net))
+        direction = -1 if self.marginal_order.currentData() else 1
+        values.sort(key=lambda item: (item[0] is None, direction * (item[0] or 0.)))
+
+        if not summary:
+            note = '本场未计算边际 DPS，可用原始战斗记录重新解析。'
+        else:
+            notes = []
+            if summary.get('teamDps') is not None:
+                notes.append(f"团队 {_dps_text(summary['teamDps'])} DPS")
+            if outer:
+                if donor:
+                    notes.append(f"候补个人可复制输出 {_dps_text(strength)} DPS")
+                    if donor.get('templateUnmodeledDamage'):
+                        notes.append('该候补的部分伤害缺少增益模型。')
+                elif self.benchmark_model == 'active_dps_role_mean':
+                    count = summary.get('templateCount', 0)
+                    active = summary.get('activeDpsCount', count)
+                    amount = '未计算' if strength is None else f'{_dps_text(strength)} DPS'
+                    notes.append(f"参战输出均值 {amount}（可用 {count}/{active} 名参战输出）")
+                    excluded = summary.get('dpsRoleCount', active) - active
+                    if excluded > 0:
+                        notes.append(f"全程无可复制个人输出 {excluded} 人，未计入候补。")
+                elif self.benchmark_model == 'dps_role_mean':
+                    notes.append(f"旧版输出心法人均 {_dps_text(strength)} DPS（含零输出）")
+                else:
+                    notes.append(f"旧版团均候补 {_dps_text(strength)} DPS（{summary.get('templateCount', 0)} 条纯输出轴）")
+                if self.benchmark_model != 'active_dps_role_mean':
+                    notes.append('旧版记录，重新解析原日志可更新候补口径。')
+                notes.append('外边际越低，换入候补的团伤越高。')
+            else:
+                notes.append('内边际越低，该队员全程缺席时损失的团伤越少。')
+                if summary.get('multiplier') is not None:
+                    notes.append(f"单撤损失合计 / 团伤 {summary['multiplier']:.3f}")
+            status_text = {'estimated': '装备属性含估算', 'incomplete': '部分伤害归因不完整',
+                           'unavailable': '本场无法计算边际 DPS'}.get(summary.get('status'))
+            if status_text:
+                notes.append(status_text)
+            if summary.get('reason') and summary['reason'] not in notes:
+                notes.append(summary['reason'])
+            if outer and not donor and summary.get('outerReason') and summary['outerReason'] not in notes:
+                notes.append(summary['outerReason'])
+            note = '   '.join(notes)
+        self.marginal_note.setText(self._redact(note))
+        headers = ['玩家', '心法', '内边际 DPS', '候补少打', '外边际 DPS', '换人净变化'] if outer else [
+            '玩家', '心法', '内边际 DPS', '本人少打', '队友少打']
+        rows = []
+        for score, p, extra, net in values:
+            cells = [self._redact(p.get('name')), _format('occ', p.get('occ')), _dps_text(p.get('innerDps'))]
+            if outer:
+                cells.extend([_dps_text(extra), _dps_text(score), _dps_text(net, signed=True)])
+            else:
+                cells.extend([_dps_text(p.get('directDps')), _dps_text(p.get('supportDps'))])
+            rows.append(cells)
+        header_tips = {2: '全程撤下一名队员时，本人及其队友合计少打的 DPS。'}
+        if outer:
+            header_tips.update({3: '候补因撤下该队员而失去的 DPS。', 4: '内边际 DPS 加上候补少打的 DPS。',
+                                5: '候补满团输出减去外边际 DPS。正数表示换入候补可提高团队 DPS。'})
+        _fill(self.combat_table, headers, rows, [p.get('occ') for _, p, _, _ in values],
+              bars={0: [score for score, *_ in values]}, header_tips=header_tips)
+        self.combat_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+
+        def select():
+            idx = self.combat_table.currentIndex().row()
+            score, player, extra, _ = values[idx] if 0 <= idx < len(values) else (None, {}, None, None)
+            self.combat_detail_for.setText(self._redact(player.get('name', '')))
+            color = occupation_color(player.get('occ'))
+            self.combat_detail_for.setStyleSheet('font-weight:600; color:' + color.name() if color else '')
+            self._marginal_details(player, key, score, extra)
+
+        self.combat_table.selectionModel().currentRowChanged.connect(select)
+        if values:
+            self.combat_table.selectRow(0)
+        else:
+            select()
+
+    def _marginal_details(self, player, key, score, extra):
+        entries = [('本人伤害', row) for row in player.get('directSkills', ())]
+        entries.extend(('团辅', row) for row in player.get('effects', ()))
+        if key == 'outerDps' and extra:
+            entries.append(('候补受益', {'name': '候补从该队员获得的增益', 'dps': extra}))
+        entries.sort(key=lambda item: item[1]['dps'], reverse=True)
+        amounts = [row['dps'] for _, row in entries]
+        percent_label = '占外边际' if key == 'outerDps' else '占内边际'
+        _fill(self.combat_skill, ['技能 / 效果', '类别', 'DPS', percent_label],
+              ([self._redact(row['name']), kind, _dps_text(row['dps']),
+                f"{row['dps'] / score:.1%}" if score else None] for kind, row in entries),
+              bars={0: amounts}, tips={(i, 0): row['id'] for i, (_, row) in enumerate(entries) if 'id' in row})
+        self.combat_skill.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+
+        def select():
+            idx = self.combat_skill.currentIndex().row()
+            effect = entries[idx][1]['id'] if 0 <= idx < len(entries) and entries[idx][0] == '团辅' else None
+            details = sorted((r for r in player.get('supportDetails', ()) if r['effect'] == effect),
+                             key=lambda r: r['dps'], reverse=True)
+            names = [self.names_by_id.get(str(r['recipient']), '未识别队员') for r in details]
+            _fill(self.combat_targets, ['受益玩家', '受益技能', 'DPS'],
+                  ([self._redact(name), self._redact(row['skillName']), _dps_text(row['dps'])]
+                   for row, name in zip(details, names)), [self.occupations.get(name) for name in names],
+                  bars={0: [r['dps'] for r in details]}, tips={(i, 1): r['skill'] for i, r in enumerate(details)})
+            self.combat_targets.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.combat_skill.selectionModel().currentRowChanged.connect(select)
+        if entries:
+            self.combat_skill.selectRow(next((i for i, (kind, _) in enumerate(entries) if kind == '团辅'), 0))
+        else:
+            select()
 
     def _timeline(self, body):
         from window.QtTimeline import TimelineView
-        body.addWidget(TimelineView.from_actor(self.actor, parent=self))
+        body.addWidget(TimelineView.from_actor(self.actor, parent=self, mask=self.mask))
     def open_player(self, name):
         if name not in self.occ_results:
             return False
@@ -885,8 +1237,7 @@ class BattleView(QWidget):
         for name in sorted(self.names, key=player_order):
             entry = self.occ_results.get(name, {})
             code = self.occupations.get(name)
-            personal_mask = _get(_get(entry, 'result', {}), 'overall', {}).get('mask') in (1, True, '1')
-            text = self._redact(name, self.mask or personal_mask) + ' · ' + _format('occ', code)
+            text = self._redact(name) + ' · ' + _format('occ', code)
             add_player_choice(self.player_selector, text, name, code)
             if not entry.get('result', {}).get('replay'):
                 item = self.player_selector.model().item(self.player_selector.count() - 1)
@@ -940,30 +1291,33 @@ class BattleView(QWidget):
         self.refresh_links()
         self.rank = _mapping(entry.get('rank') or self.result.get('rank'))
         overall = _mapping(self.result.get('overall'))
-        self.personal_mask = self.mask or overall.get('mask') in (1, True, '1')
         self.personal_quality = get_record_quality({'overall': overall, 'quality': self.quality})
         summary = [overall.get('battleTimePrint')]
         if overall.get('sumTimeEffPrint'):
             summary.append('有效 ' + str(overall['sumTimeEffPrint']))
         brush = self.player_selector.currentData(Qt.ItemDataRole.ForegroundRole)
         self.player_selector.lineEdit().setStyleSheet('color:' + brush.color().name() if brush else '')
-        self.personal_summary.setText(self._redact('  ·  '.join(str(s) for s in summary if s), self.personal_mask))
+        self.personal_summary.setText(self._redact('  ·  '.join(str(s) for s in summary if s)))
 
         skills = _mapping(self.result.get('skill'))
         general, healing = _mapping(skills.get('general')), _mapping(skills.get('healer'))
         healer = str(entry.get('occ', '')).rstrip('w').endswith('h')
         roster_row = next((r for r in self.roster if r.get('name') == name), {'name': name})
         rdps = self._team_rdps(roster_row)
-        figures = (('rHPS', healing.get('rhps')), ('HPS', healing.get('hps')),
-                   ('aHPS', healing.get('ahps')), ('关键 HPS', healing.get('chps')), ('rDPS', rdps)) if healer else (
-                   ('rDPS', rdps), ('nDPS', general.get('ndps')),
-                   ('主目标 rDPS', general.get('mrdps')), ('主目标 nDPS', general.get('mndps')))
+        if healer:
+            axis = _mapping(_mapping(self.result.get('healer')).get('thps')) or self._tracker_player('thps')
+            figures = (('rHPS', healing.get('rhps', self._tracker_player('rhps').get('hps'))),
+                       ('tHPS', axis.get('hps', healing.get('thps'))), ('面板HPS', healing.get('hps')), ('rDPS', rdps))
+        else:
+            figures = (('rDPS', rdps), ('nDPS', general.get('ndps')),
+                       ('主目标 rDPS', general.get('mrdps')), ('主目标 nDPS', general.get('mndps')))
         if 'efficiency' in general:
             label = '仅GCD效率' if 'efficiencyNonGcd' in general else '战斗效率'
             figures += ((label, _format('efficiency', general['efficiency'])),)
         if 'efficiencyNonGcd' in general:
             figures += (('战斗效率', _format('efficiencyNonGcd', general['efficiencyNonGcd'])),)
-        figures += (('rDPS 百分位', None),)
+        rank_label = 'tHPS 百分位' if healer else 'rDPS 百分位'
+        figures += ((rank_label, None),)
         band = QFrame()
         band.setStyleSheet('QFrame {background:#edf3f2; border:0;}')
         metrics = QGridLayout(band)
@@ -976,13 +1330,24 @@ class BattleView(QWidget):
             number.setStyleSheet('color:#183e37; font-weight:600')
             if label == 'rDPS':
                 self.personal_rdps = number
-            if label == 'rDPS 百分位':
+            if label == rank_label:
                 self.personal_rank = number
                 self._update_personal_rank()
             metrics.addWidget(caption, 0, col)
             metrics.addWidget(number, 1, col)
             metrics.setColumnStretch(col, 1)
         body.addWidget(band)
+
+        if healer:
+            for key, title in (('thps', '标准 tHPS'), ('thpsCustom', '自定义 tHPS（仅展示）')):
+                axis = _mapping(_mapping(self.result.get('healer')).get(key))
+                params = axis if 'halfLifeSeconds' in axis else _mapping(_get(self.tracker, key))
+                value = axis.get('hps', self._tracker_player(key).get('hps'))
+                if value is None or 'halfLifeSeconds' not in params or 'share' not in params:
+                    continue
+                detail = (f"{title} {value:,.1f} · 时间半衰期 {params['halfLifeSeconds']:g} 秒"
+                          f" · 份额 {params['share']:g}")
+                body.addWidget(_label(detail))
 
         equip = _mapping(self.result.get('equip'))
         equip_line = []
@@ -1009,8 +1374,8 @@ class BattleView(QWidget):
                 reason += '，属性采用估算'
             equip_line.insert(0, reason)
         kit = QHBoxLayout()
-        self.equipment_summary = _label(self._redact('   ·   '.join(equip_line) or '暂无装备面板', self.personal_mask))
-        self.equipment_summary.setToolTip(self.equipment_source_notes.get(name, ''))
+        self.equipment_summary = _label(self._redact('   ·   '.join(equip_line) or '暂无装备面板'))
+        self.equipment_summary.setToolTip(self._redact(self.equipment_source_notes.get(name, '')))
         kit.addWidget(self.equipment_summary, 1)
         details = QPushButton('装备详情')
         details.clicked.connect(lambda: self._open_detail('装备与奇穴', self._equipment))
@@ -1042,7 +1407,7 @@ class BattleView(QWidget):
         self._player_timeline(body)
 
     def _update_personal_rank(self):
-        percent, text, tip = self._rdps_rank(self.current_player)
+        percent, text, tip = self._player_rank(self.current_player)
         self.personal_rank.setText(text)
         self.personal_rank.setToolTip(tip)
         color = _rank_color(percent).name() if percent is not None else '#526866'
@@ -1072,18 +1437,18 @@ class BattleView(QWidget):
                     fields = {ZXYZ_DISPLAY_FIELDS.get(k, k): v for k, v in fields.items()}
                     count_key = 'allNum'
                 title = name + (f' ×{fields[count_key]}' if count_key in fields else '')
-                metrics = [(caption, self._render(field, fields[field], self.personal_mask))
-                           for field, caption in (('HPS', 'HPS'), ('dps', 'DPS'), ('cover', '覆盖'),
+                metrics = [(caption, self._render(field, fields[field]))
+                           for field, caption in (('raidCover', '全团护盾'), ('HPS', 'HPS'), ('dps', 'DPS'), ('cover', '覆盖'),
                                ('wholeFightStack', '全程平均层数'),
                                ('effRate', '有效'), ('delay', '延迟ms'), ('numPerSec', '每秒次数'))
                            if field in fields]
                 if not metrics:
-                    metrics = [(LABELS.get(k, k), self._render(k, v, self.personal_mask)) for k, v in fields.items()
+                    metrics = [(LABELS.get(k, k), self._render(k, v)) for k, v in fields.items()
                                if k not in (count_key, 'score', 'delaySamples')]
                 lines = [title] + [f'{caption} {value}' for caption, value in metrics[:2]]
                 if 'ticks' in fields and len(lines) > 1:
                     lines[1] = f"{fields['ticks']}跳 · {lines[1]}"
-                tooltip = '\n'.join([name] + [f'{LABELS.get(k,k)}  {self._render(k,v,self.personal_mask)}'
+                tooltip = '\n'.join([name] + [f'{LABELS.get(k,k)}  {self._render(k,v)}'
                                               for k,v in fields.items() if k != 'score'])
                 icon = QIcon(get_icon_path(SKILL_ICONS[key])) if key in SKILL_ICONS else QIcon()
                 cards.append(('\n'.join(lines), icon, tooltip))
@@ -1092,7 +1457,7 @@ class BattleView(QWidget):
         skills = sorted(_mapping(data.get('namedSkill')).items(), key=lambda row: row[1].get('sum', 0), reverse=True)
         table = _table()
         _fill(table, ['技能', '次数', '治疗量' if healer else '伤害量', '占比'],
-              ([self._redact(key, self.personal_mask), row.get('num'), row.get('sum'),
+              ([self._redact(key), row.get('num'), row.get('sum'),
                 _format('percent', row.get('percent'))] for key, row in skills))
         return table
 
@@ -1141,13 +1506,13 @@ class BattleView(QWidget):
         table = _table()
         rows = []
         skills = _mapping(self.result.get('skill'))
-        metric_order = ('rhps', 'hps', 'ahps', 'ohps', 'chps', 'rdps', 'ndps', 'mrdps', 'mndps',
+        metric_order = ('rhps', 'thps', 'hps', 'ohps', 'rdps', 'ndps', 'mrdps', 'mndps',
                         'num', 'numPerSec', 'delay', 'HPS', 'cover', 'effRate', 'efficiency', 'efficiencyNonGcd')
         order = {key: i for i, key in enumerate(metric_order)}
         for group in sorted(skills, key=lambda k: (k not in ('general', 'healer'), k != 'general')):
             fields = _mapping(skills[group])
             for key in sorted(fields, key=lambda k: order.get(k, len(order))):
-                if key in ('score', 'exp', 'experience'):
+                if key in ('score', 'exp', 'experience', 'ahps', 'chps'):
                     continue
                 value = fields[key]
                 rank = _mapping(_mapping(self.rank.get(group)).get(key))
@@ -1172,9 +1537,7 @@ class BattleView(QWidget):
                 else:
                     percentile = percentile if valid and percentile <= 100 else None
                     samples = rank.get('num') if percentile is not None else None
-                rows.append([SKILLS.get(group, group), label, self._render(display_key, value, self.personal_mask), percentile, samples])
-        # Keep all historical metrics accessible; individual skill filters avoid
-        # scrolling through every specialization measure to find one cast.
+                rows.append([SKILLS.get(group, group), label, self._render(display_key, value), percentile, samples])
         filter_bar = QHBoxLayout()
         filter_bar.addWidget(_label('技能'))
         selector = QComboBox()
@@ -1206,7 +1569,7 @@ class BattleView(QWidget):
             table = _table()
             shown = [(k,v) for k,v in equip.items() if k not in ('raw', 'available')]
             _fill(table, ['装备属性', '数值'],
-                  (['装备评分' if k == 'score' else LABELS.get(k, k), self._render(k, value, self.personal_mask)]
+                  (['装备评分' if k == 'score' else LABELS.get(k, k), self._render(k, value)]
                    for k, value in shown),
                   tips={(i, col): forge_tooltip(value) for i, (k, value) in enumerate(shown) if k == 'forge' for col in (0, 1)})
             body.addWidget(table)
@@ -1220,10 +1583,41 @@ class BattleView(QWidget):
 
     def _support(self, body):
         sections = {}
+        healing_sections = set()
+        sword_sections = {}
         for key, title in [('healer', '团队治疗'), ('dps', '团队专项')]:
             rows = _mapping(self.result.get(key)).get('table')
             if rows:
-                sections[title] = rows
+                rows = [row for row in rows if isinstance(row, Mapping)]
+                if key == 'healer':
+                    sections[title] = [row for row in rows if not sword_number(row)]
+                    if any('rhps' in row or 'thps' in row for row in rows):
+                        healing_sections.add(title)
+                    if self.boss == '田承嗣':
+                        sword_sections[title] = {n: [row for row in rows if sword_number(row) == n]
+                                                  for n in sword_numbers(rows)}
+                else:
+                    sections[title] = rows
+        for key, title in [('rhps', 'rHPS'), ('thps', '标准 tHPS'), ('thpsCustom', '自定义 tHPS')]:
+            player = _mapping(_mapping(self.result.get('healer')).get(key)) or self._tracker_player(key)
+            views = {0: player}
+            if self.boss == '田承嗣':
+                for row in healing_players(_get(self.tracker, key, {})).values():
+                    n = sword_number(row)
+                    if n and healer_name(row) == self.current_player:
+                        views[n] = row
+            for n, source in views.items():
+                skills = _mapping(source.get('namedSkill'))
+                details = {title + ' 技能明细': [dict(stats, 技能=name)
+                           for name, stats in sorted(skills.items(), key=lambda item: -item[1]['sum'])]}
+                if key != 'rhps':
+                    details[title + ' 渠道'] = _thps_channels(source)
+                for section, rows in details.items():
+                    if n:
+                        sword_sections.setdefault(section, {})[n] = rows
+                    if rows:
+                        sections.setdefault(section, rows if n == 0 else [])
+                        healing_sections.add(section)
         for key, title in [('boost', '增益贡献'), ('fraction', '伤害构成')]:
             data = self.result.get(key)
             if key == 'fraction':
@@ -1244,22 +1638,33 @@ class BattleView(QWidget):
             body.addWidget(_label('本场没有专项记录。'))
             body.addStretch()
             return
-        body.addWidget(selector)
+        choices = QHBoxLayout()
+        choices.addWidget(selector)
+        self.support_swords = _SwordSelector()
+        choices.addWidget(self.support_swords)
+        choices.addStretch()
+        healing_guide = _healing_guide_button()
+        choices.addWidget(healing_guide)
+        body.addLayout(choices)
         body.addWidget(self.support_table, 1)
         def populate():
-            rows = [r for r in sections[selector.currentText()] if isinstance(r, Mapping)]
+            section = selector.currentText()
+            healing_guide.setVisible(section in healing_sections)
+            alternatives = sword_sections.get(section, {})
+            sword = self.support_swords.for_numbers(alternatives)
+            rows = [r for r in alternatives.get(sword, sections[section]) if isinstance(r, Mapping)]
             visible = list(dict.fromkeys(k for row in rows for k in row if k not in
                            ('score', 'scoreRank', 'exp', 'experience', 'heal', 'healEff', 'occ')))
-            first = [k for k in ('name', 'rhps', 'hps', 'damage', 'sum', 'num', 'percent') if k in visible]
+            first = [k for k in ('name', '技能', 'rhps', 'thps', 'hps', 'damage', 'sum', 'num', 'percent') if k in visible]
             keys = first + [k for k in visible if k not in first]
             if selector.currentText() == '团队治疗':
-                keys = [k for k in ('name','rhps','hps','ahps','ohps','chps') if k in visible]
+                keys = [k for k in ('name', 'rhps', 'thps', 'hps', 'ohps') if k in visible]
             _fill(self.support_table, [LABELS.get(k, k) for k in keys],
-                  ([self._render(k, r.get(k), self.personal_mask) for k in keys] for r in rows),
+                  ([self._render(k, healer_name(r) if sword and k == 'name' else r.get(k))
+                    for k in keys] for r in rows),
                   [self.occupations.get(r.get('name')) or r.get('occ') for r in rows] if 'name' in keys else None)
-            healer = _mapping(self.result.get('healer'))
-            selector.setToolTip(str(healer.get('chpsDescription') or '') if selector.currentText() == '团队治疗' else '')
         selector.currentIndexChanged.connect(populate)
+        self.support_swords.group.idClicked.connect(populate)
         populate()
 
     def _player_timeline(self, body):
@@ -1269,6 +1674,6 @@ class BattleView(QWidget):
             body.addWidget(_label('这份复盘没有可归属的个人技能记录。'))
             return
         self.personal_timeline = TimelineView.from_actor(self.actor, player=self.current_player,
-                                                         parent=self.personal_dashboard, compact=True)
+                                                         parent=self.personal_dashboard, compact=True, mask=self.mask)
         self.personal_timeline.setMinimumHeight(190)
         body.addWidget(self.personal_timeline, 4)

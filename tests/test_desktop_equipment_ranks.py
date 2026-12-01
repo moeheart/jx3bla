@@ -3,8 +3,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from data.DisplayRanks import desktop_percentiles
+from tools.HealingRank import axis_group
+from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 from equip.EquipmentExport import EquipmentAnalyser, forge_tooltip
 from tools.ValidateCleanupReplays import baseline_differences, digest
 
@@ -69,13 +72,13 @@ class DisplayPercentileTests(unittest.TestCase):
         self.actor = SimpleNamespace(
             timestamp=1795673277, mapDetail='25人普通洛阳之战', bossAnalyseName='突利和顺',
             attributeStatus={'staticAttributes': 'available', 'unmodeledEffects': ['特效']},
-            statDict=[{'name': '甲', 'occ': '2h'}, {'name': '乙', 'occ': '2d'}],
+            statDict=[{'name': '甲', 'occ': '2d'}, {'name': '乙', 'occ': '2h'}],
             combatTracker={'rdps': {'player': {'42': {'name': '甲', 'dps': 25.9}}},
                            'rhps': {'player': {'42': {'name': '甲', 'hps': 89}}}})
-        self.key = 'lijingyidao-835-突利和顺-stat-rdps-161'
+        self.key = 'huajianyou-835-突利和顺-stat-rdps-161'
         self.sample = {'num': 23, 'value': json.dumps([i + 0.5 for i in range(101)])}
 
-    def test_logs_uses_full_fight_integer_rdps_for_healers(self):
+    def test_logs_uses_full_fight_integer_rdps_for_damage_roles(self):
         ranks = desktop_percentiles(self.actor, {self.key: self.sample})
         self.assertEqual(ranks['甲'], {'scope': 'logs', 'metric': 'rdps', 'edition': '161',
                                      'percent': 24, 'num': 23, 'reference': True,
@@ -94,7 +97,8 @@ class DisplayPercentileTests(unittest.TestCase):
 
     def test_quality_and_missing_measurements_do_not_fabricate_zero_percent(self):
         self.actor.attributeStatus['targetProfileUnavailable'] = True
-        rates = {self.key: self.sample, self.key.replace('lijingyidao', 'huajianyou'): self.sample}
+        self.actor.statDict[1]['occ'] = '1t'
+        rates = {self.key: self.sample, self.key.replace('huajianyou', 'xisuijing'): self.sample}
         ranks = desktop_percentiles(self.actor, rates)
         for name in ('甲', '乙'):
             self.assertEqual(ranks[name]['basis'], 'unavailable')
@@ -112,6 +116,21 @@ class DisplayPercentileTests(unittest.TestCase):
         self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['percent'], 100)
         self.actor.combatTracker['rdps']['player']['42']['dps'] = 24
         self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['percent'], 0)
+
+    def test_healer_percentile_uses_unrounded_standard_score_and_matching_model(self):
+        m, boss = self.actor.mapDetail, self.actor.bossAnalyseName
+        axis = dict(get_thps_config(m, boss), status='available', modelRevision=THPS_MODEL_REVISION,
+                    player={'43': {'name': '乙', 'hps': 25.9}})
+        self.actor.combatTracker.update(thps=axis, thpsCustom=dict(axis, player={'43': {'name': '乙', 'hps': 99}}))
+        key = f'lijingyidao-835-{boss}-{axis_group(m, boss)}-thps-161'
+        rates = {key: self.sample, self.key.replace('huajianyou', 'lijingyidao'): self.sample}
+        self.actor.attributeStatus['targetProfileUnavailable'] = True
+        rank = desktop_percentiles(self.actor, rates)['乙']
+        self.assertEqual((rank['metric'], rank['percent'], rank['num']), ('thps', 25, 23))
+        self.assertNotIn('乙', desktop_percentiles(self.actor, {self.key: self.sample}))
+        for k, v in [('share', 0.4), ('modelRevision', 0), ('halfLifeSeconds', 1), ('status', 'unavailable')]:
+            with self.subTest(field=k), patch.dict(axis, {k: v}):
+                self.assertNotIn('乙', desktop_percentiles(self.actor, rates))
 
 
 class MigrationEvidenceTests(unittest.TestCase):

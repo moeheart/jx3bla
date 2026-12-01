@@ -2,6 +2,7 @@
 # 处理config.ini，包括所有选项的解析与导出。
 
 import os
+import math
 import configparser
 from pathlib import Path
 import re
@@ -20,8 +21,35 @@ SECTIONS = {
     "xiangzhi": "XiangZhiAnalysis", "lingsu": "LingSuAnalysis",
     "lijing": "LiJingAnalysis", "butian": "BuTianAnalysis", "yunchang": "YunChangAnalysis",
 }
+RETIRED_OPTIONS = {
+    "general": {"datatype", "autoupload", "color", "text", "trivia"},
+    "actor": {"active", "checkall"},
+    "xiangzhi": {"stack", "public", "caltank"},
+    **{group: {"stack", "public"} for group in ("lingsu", "lijing", "butian", "yunchang")},
+}
 _identity_lock = threading.Lock()
 _settings_lock = threading.RLock()
+
+
+def parse_thps_parameters(seconds, share):
+    try:
+        values = float(seconds), float(share)
+    except (TypeError, ValueError):
+        raise ValueError("tHPS 半衰期和份额都应填写有限正数。") from None
+    if not all(math.isfinite(v) and v > 0 for v in values):
+        raise ValueError("tHPS 半衰期和份额都应填写有限正数。")
+    return dict(halfLifeSeconds=values[0], share=values[1])
+
+
+def get_custom_thps(config):
+    general = getattr(config, "item", {}).get("general", {})
+    if general.get("thpscustom") not in (1, "1"):
+        return None
+    try:
+        return parse_thps_parameters(general.get("thpsseconds"), general.get("thpsshare"))
+    except ValueError:
+        # Manually edited, invalid display preferences must leave standard scoring available.
+        return None
 
 
 def _read_ini(path):
@@ -36,7 +64,44 @@ def _read_ini(path):
             parser.read_string(data)
         except configparser.Error as error:
             raise ValueError("配置文件语法不正确，请检查分节和键值。") from error
+    # Earlier desktop builds wrote 8780 as every healer's fallback. Keep explicit
+    # overrides and migrate only once, so future user-entered ratings round-trip.
+    if not parser.has_section("General"):
+        parser.add_section("General")
+    keys = {key.lower(): key for key in parser["General"]}
+    legacy_format = parser["General"].get(keys.get("datatype", "datatype"), "")
+    if legacy_format.lower().startswith("jx3dat") and "basepath" in keys:
+        folder = Path(parser["General"][keys["basepath"]])
+        if (folder.name.lower() == "fight_stat" and folder.parent.name.lower() == "userdata"
+                and folder.with_name("combat_logs").is_dir()):
+            parser.set("General", keys["basepath"], str(folder.with_name("combat_logs")))
+    if not any(k.lower() == "hastelevel" for k in parser["General"]):
+        for group in ("xiangzhi", "lingsu", "lijing", "butian", "yunchang"):
+            section = SECTIONS[group]
+            if parser.has_section(section):
+                keys = {k.lower(): k for k in parser[section]}
+                if (parser.get(section, keys.get("speed", "speed"), fallback="") == "8780"
+                        and parser.get(section, keys.get("speedforce", "speedforce"), fallback="0") == "0"):
+                    parser.set(section, keys["speed"], "2024")
+        parser.set("General", "hasteLevel", "50")
     return parser
+
+
+def _migrate_visibility(parser):
+    """Keep the most restrictive legacy choice when creating the shared setting."""
+    if not parser.has_section("General"):
+        parser.add_section("General")
+    previous = []
+    for group, key in (("general", "autoupload"), ("xiangzhi", "public"), ("lingsu", "public"),
+                       ("lijing", "public"), ("butian", "public"), ("yunchang", "public")):
+        section = SECTIONS[group]
+        if parser.has_section(section):
+            for spelling in list(parser[section]):
+                if spelling.lower() == key:
+                    previous.append(parser.get(section, spelling).strip())
+                    parser.remove_option(section, spelling)
+    if not any(key.lower() == "public" for key in parser["General"]):
+        parser.set("General", "public", "1" if all(value == "1" for value in previous) else "0")
 
 
 def request_user_uuid():
@@ -50,7 +115,7 @@ def request_user_uuid():
 
 
 def ensure_user_uuid(config, *, invalid_uuid=None):
-    """Called by an online operation in a worker, after the user enabled it."""
+    """Resolve the shared upload/account identity when a worker needs the online service."""
     with _identity_lock:
         if config.userUuid and config.userUuid != invalid_uuid:
             return config.userUuid
@@ -116,43 +181,40 @@ class Config():
         '''
         return request_user_uuid()
 
-    def initHealerItems(self, items_target, occ):
+    def initHealerItems(self, items_target):
         '''
         初始化治疗相关的设置.
         params:
         - items_target: 治疗相关的选项列表.
-        - occ: 职业描述.
         '''
 
         items_target["active"] = int(items_target.get("active", 1))
-        items_target["speed"] = int(items_target.get("speed", 8780))
-        items_target["public"] = int(items_target.get("public", 1))
+        items_target["speed"] = int(items_target.get("speed", 2024))
         items_target["speedforce"] = int(items_target.get("speedforce", 0))
-        items_target.pop("stack", None)  # 旧版时间轴显示选项
-        if occ == "xiangzhi":
-            items_target["caltank"] = int(items_target.get("caltank", 0))
         
     def checkItems(self):
         '''
         检查config.ini是否符合规范，并设置默认选项。
         '''
         try:
+            for group, keys in RETIRED_OPTIONS.items():
+                for key in keys:
+                    self.item[group].pop(key, None)
             self.item["general"]["playername"] = self.item["general"].get("playername", "")
+            self.item["general"].setdefault("recorderuid", "")
             self.item["general"]["basepath"] = self.item["general"].get("basepath", "")
             self.item["general"]["jx3path"] = self.item["general"].get("jx3path", "")
             self.item["general"]["mask"] = int(self.item["general"].get("mask", 0))
-            self.item["general"]["autoupload"] = int(self.item["general"].get("autoupload", 1))
-            self.item["general"]["color"] = int(self.item["general"].get("color", 1))
-            self.item["general"]["text"] = int(self.item["general"].get("text", 0))
-            self.item["general"]["trivia"] = int(self.item["general"].get("trivia", 0))
-            self.item["general"]["datatype"] = self.item["general"].get("datatype", "jcl")
-            if self.item["general"]["datatype"] == "jx3dat（已停止支持，非特殊情况勿使用）":
-                self.item["general"]["datatype"] = "jx3dat"
+            self.item["general"]["public"] = int(self.item["general"].get("public", 1))
+            for key in ("recountwriteback", "recountwritebackintro", "recountwritebackriskseen", "recountwritebacknoncurrent"):
+                self.item["general"][key] = int(str(self.item["general"].get(key, 0)) == "1")
+            self.item["general"]["thpscustom"] = int(str(self.item["general"].get("thpscustom", 0)) == "1")
+            self.item["general"].setdefault("thpsseconds", "50")
+            self.item["general"].setdefault("thpsshare", "0.2")
+            self.item["general"]["datatype"] = "jcl"  # Shared log readers expect a format.
             self.item["general"]["edition"] = self.item["general"].get("edition", EDITION)
             self.item["general"]["team"] = self.item["general"].get("team", "")
 
-            self.item["actor"]["active"] = int(self.item["actor"].get("active", 1))
-            self.item["actor"]["checkall"] = int(self.item["actor"].get("checkall", 0))
             self.item["actor"]["failthreshold"] = int(self.item["actor"].get("failthreshold", 10))
             # self.item["actor"]["qualifiedrate"] = float(self.item["actor"].get("qualifiedrate", 0.75))
             # self.item["actor"]["alertrate"] = float(self.item["actor"].get("alertrate", 0.85))
@@ -165,11 +227,8 @@ class Config():
                 uuid = self.getNewUuid()
                 self.item["user"]["uuid"] = uuid
 
-            self.initHealerItems(self.item["xiangzhi"], "xiangzhi")
-            self.initHealerItems(self.item["lingsu"], "lingsu")
-            self.initHealerItems(self.item["lijing"], "lijing")
-            self.initHealerItems(self.item["butian"], "butian")
-            self.initHealerItems(self.item["yunchang"], "yunchang")
+            for group in ("xiangzhi", "lingsu", "lijing", "butian", "yunchang"):
+                self.initHealerItems(self.item[group])
 
             self.userUuid = self.item["user"].get("uuid", "")
             self.userId = self.item["user"].get("id", "")
@@ -197,12 +256,16 @@ class Config():
 
     def _merge_settings(self, changes):
         parser = _read_ini(self.filename)
-        for group in ("xiangzhi", "lingsu", "lijing", "butian", "yunchang"):
+        _migrate_visibility(parser)
+        for group, keys in RETIRED_OPTIONS.items():
             section = SECTIONS[group]
             if parser.has_section(section):
                 for key in list(parser[section]):
-                    if key.lower() == "stack":
+                    if key.lower() in keys:
                         parser.remove_option(section, key)
+        changes = {group: {key: value for key, value in values.items()
+                           if key.lower() not in RETIRED_OPTIONS.get(group, ())}
+                   for group, values in changes.items()}
         for group, values in changes.items():
             section = SECTIONS[group]
             if not parser.has_section(section):
@@ -258,6 +321,7 @@ class Config():
                 print("config.ini不存在，请检查使用方法，或删除重试。")
             return
         cf = _read_ini(self.filename)
+        _migrate_visibility(cf)
         for group, section in SECTIONS.items():
             self.loadSettings(cf, section, group)
         self.checkItems()

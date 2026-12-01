@@ -6,7 +6,9 @@ from tools.LoadData import *
 from tools.Names import *
 from tools.ChannelRank import channel_rank_group, channel_upload_result
 from tools.RecordQuality import is_metric_rank_eligible
+from tools.OfficialRdps import ranking_quality
 from tools.Rank import percentile_rank, rank_metric_value
+from tools.HealingRank import axis_group, healing_group, standard_thps
 from tools.ReplayRevision import mark_recalculation
 from data.BattleLogData import RawDataLoader
 # from replayer.Percent import *
@@ -37,13 +39,26 @@ class RankCalculator():
         - num: 记录总数量.
         - percent: 排名百分位.
         '''
-        if not is_metric_rank_eligible(self.result, key):
+        if name == "general" and key == "rdps":
+            eligible = ranking_quality(self.result, map, self.game_edition, stored_rdps=value,
+                                       battle_id=getattr(self, "battle_id", None))["rankEligible"]["rdps"]
+        else:
+            eligible = is_metric_rank_eligible(self.result, key)
+        if not eligible:
             return 0, -1
+        if key == "thps":
+            value = standard_thps(self.result, map, boss)
+            if value is None:
+                return 0, -1
         skill = self.result.get("skill", {}).get(name, {})
         value = rank_metric_value(key, value, skill)
         if value is None:
             return (0, -1) if key == "delay" else (0, 0)
         group = channel_rank_group(name, key, skill)
+        if key == "thps":
+            group = axis_group(map, boss)
+        else:
+            group = healing_group(group, key, self.result)
         percent_key = "%s-%s-%s-%s-%s-%s" % (occ, map, boss, group, key, self.game_edition)
         # print("[key]", percent_key)
         # print("[data]", self.percent_data.keys())
@@ -72,7 +87,7 @@ class RankCalculator():
         for name in self.result["skill"]:
             self.rank[name] = {}
             for key in self.result["skill"][name]:
-                if key == "delaySamples":
+                if key in ("delaySamples", "ahps", "chps", "innerDps", "outerDps"):
                     continue
                 value = self.result["skill"][name][key]
                 num, percent = self.getSkillPercent(occ, map, boss, name, key, value)
@@ -87,9 +102,13 @@ class RankCalculator():
                     self.rank["healer"]["healEff"] = {"num": num, "percent": percent}
                     num, percent = self.getSkillPercent(occ, map, boss, "healer", "heal", record["heal"])
                     self.rank["healer"]["heal"] = {"num": num, "percent": percent}
-                    for stat in ["hps", "rhps", "ahps", "ohps", "chps"]:
+                    for stat in ("hps", "rhps", "ohps"):
                         num, percent = self.getSkillPercent(occ, map, boss, "healer", stat, record.get(stat, 0))
                         self.rank["healer"][stat] = {"num": num, "percent": percent}
+            timing = standard_thps(self.result, map, boss)
+            if timing is not None:
+                num, percent = self.getSkillPercent(occ, map, boss, "healer", "thps", timing)
+                self.rank["healer"]["thps"] = {"num": num, "percent": percent}
 
         # print("[Rank0]", occ, self.rank)
         return self.rank
@@ -112,7 +131,7 @@ class RankCalculator():
             res = {"score": {"num": num, "percent": percent}}
         return res
 
-    def __init__(self, result, percent_data, game_edition):
+    def __init__(self, result, percent_data, game_edition, battle_id=None):
         '''
         初始化.
         params:
@@ -123,6 +142,7 @@ class RankCalculator():
         self.result = result
         self.percent_data = percent_data
         self.game_edition = game_edition
+        self.battle_id = battle_id
 
 
 class ReplayerBase():
@@ -140,6 +160,19 @@ class ReplayerBase():
         if status:
             self.result["overall"]["attributeStatus"] = status
         mark_recalculation(self.result, self.result['overall']['map'], self.result['overall']['boss'])
+        panel = getattr(getattr(self, "act", None), "hps", {})
+        if "modelRevision" in panel:
+            self.result["overall"]["panelHpsRevision"] = panel["modelRevision"]
+        raid = getattr(getattr(self, "act", None), "rhps", {})
+        if "modelRevision" in raid:
+            self.result["overall"]["rhpsModelRevision"] = raid["modelRevision"]
+        if "healthCoverage" in raid:
+            self.result["overall"]["rhpsHealthCoverage"] = raid["healthCoverage"]
+        marginal = getattr(getattr(self, "act", None), "marginal", {})
+        row = marginal.get("players", {}).get(getattr(self, "mykey", None), {})
+        for field in ("innerDps", "outerDps"):
+            if row.get(field) is not None:
+                self.result["skill"].setdefault("general", {})[field] = row[field]
         rc = RankCalculator(self.result, self.window.stat_percent, self.gameEdition)
         self.rank = rc.getRankFromStat(occ)
 
@@ -181,6 +214,8 @@ class ReplayerBase():
         status = self.actorData.get("attributeStatus", {})
         if self.win == 0:
             return
+        if self.actorData.get("winInferred"):
+            self.result["overall"]["winInferred"] = True
         if status:
             self.result["overall"]["attributeStatus"] = status
         upload = {}
@@ -193,6 +228,9 @@ class ReplayerBase():
         upload["mapdetail"] = self.result["overall"]["map"]
         upload["boss"] = self.result["overall"]["boss"]
         upload["statistics"] = channel_upload_result(self.result)
+        if "thpsCustom" in upload["statistics"].get("healer", {}):
+            upload["statistics"] = {**upload["statistics"], "healer": {
+                k: v for k, v in upload["statistics"]["healer"].items() if k != "thpsCustom"}}
         upload["public"] = self.public
         upload["edition"] = EDITION
         upload["editionfull"] = parseEdition(EDITION)
@@ -262,7 +300,7 @@ class ReplayerBase():
             self.gameEdition = getGameEditionFromTime(actorData["mapid"], self.beginTime)
         # self.myname = myname
         self.failThreshold = config.item["actor"]["failthreshold"]
-        self.mask = config.item["general"]["mask"]
+        self.public = config.item["general"].get("public", 1)
         self.config = config
         self.bld = bldDict[fileNameInfo[0]]
         self.result = {}

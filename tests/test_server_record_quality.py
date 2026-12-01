@@ -57,6 +57,39 @@ class ServerRecordQualityTests(unittest.TestCase):
                     self.assertEqual(int(row[self.server.RANK_ID[metric]]), 77 if kind == "supported" else -1)
                 self.assertEqual(float(row[self.server.STAT_ID["rdps"]]), 2200)
 
+    def test_legacy_healer_personal_first_recovers_from_accepted_team(self):
+        started=fixtures.INITIAL+3600
+        battle=self.battle(when=started)
+        battle_id="c"*32
+        battle["hash"]=battle_id
+        key="123"
+        replay=self.replay(when=started)
+        replay["battleID"]=battle_id
+        stats=replay["statistics"]
+        stats["overall"].update(mykey=key, map=replay["mapdetail"], boss=replay["boss"],
+                                battleTime=started, edition="灵素复盘pro v"+replay["edition"])
+        stats["healer"]={"table":[]}
+        stats["skill"]["general"].update(rdps=0, ndps=0)
+        actor={"dps":7511.77, "name":replay["id"], "namedSkill":{"罗裳·悟(增益)":{"sum":1}}}
+        battle["statistics"]["act"]={"ndps":{"player":{}}, "rdps":{"player":{key:actor}}}
+        request={"data":[{"type":"replay","id":12,"data":replay},{"type":"battle","id":7,"data":battle}]}
+        cwd=Path.cwd()
+        with tempfile.TemporaryDirectory() as directory, patch.object(self.server, "_atomic_write_statistics", self.real_atomic_writer), patch.object(self.server,"open",builtins.open), patch.object(self.cursor,"fetchone",create=True,return_value=("835",battle["boss"],started,replay["edition"])):
+            try:
+                os.chdir(directory)
+                for name in ("ActorStat","ReplayProStat"):
+                    Path("database",name).mkdir(parents=True)
+                response=self.client.post("/uploadCombinedData",data={"jdata":json.dumps(request)}).get_json()
+                self.assertEqual(response["status"],"success")
+                self.assertEqual([item["id"] for item in response["data"]],[12,7])
+                inserted=self.cursor.inserted("ReplayProStat")
+                record=self.server.parse_statistics(Path("database/ReplayProStat",inserted[8]).read_text(encoding="utf8"))
+                self.assertEqual(float(inserted[22]),7511)
+                self.assertEqual(record["skill"]["general"]["rdps"],7511)
+                self.assertEqual(record["healer"]["table"],[])
+            finally:
+                os.chdir(cwd)
+
     def test_battle_json_preserves_apostrophe_quotes_and_unicode(self):
         payload = self.battle()
         payload["statistics"]["attributeStatus"] = {"status": "estimated", "warning": "player's 装备 \"unknown\""}
@@ -129,13 +162,13 @@ class ServerRecordQualityTests(unittest.TestCase):
 
     def test_quality_filter_precedes_dedup_and_pagination_measured_is_kept(self):
         rows = [self.row(1, value=99), self.row(2, value=70), self.row(3, player="other", value=60)]
-        def quality(path):
+        def quality(path, ranking_context):
             return get_record_quality(self.status("estimated" if path.endswith("/1") else "supported"))
         with patch.object(self.cursor, "fetchall", return_value=rows), patch.object(self.server, "load_record_quality", side_effect=quality):
             base = {"map": fixtures.MAPS["835"], "boss": "史朝义", "occ": "lingsu", "gameEdition": "161"}
             exact = self.client.get("/getRank", query_string=dict(base, orderby="rdps")).get_json()["result"]
             self.assertEqual([row["shortID"] for row in exact["table"]], [2, 3])
-            measured = self.client.get("/getRank", query_string=dict(base, orderby="hps")).get_json()["result"]
+            measured = self.client.get("/getRank", query_string=dict(base, orderby="hps", hpsRevision=1)).get_json()["result"]
             self.assertEqual([row["shortID"] for row in measured["table"]], [1, 3])
             self.assertEqual(measured["table"][0]["hpsRank"], 99)
             self.assertEqual(measured["table"][0]["rdpsRank"], -1)
@@ -158,7 +191,7 @@ class ServerRecordQualityTests(unittest.TestCase):
     def test_single_and_bulk_summary_exclude_minus_one_and_estimated_score(self):
         rows = [self.row(1, value=80), self.row(2, value=100)]
         rows[0][self.server.RANK_ID["hps"]] = -1
-        def quality(path):
+        def quality(path, ranking_context):
             return get_record_quality(self.status("estimated" if path.endswith("/2") else "supported"))
         with patch.object(self.cursor, "fetchall", return_value=rows), patch.object(self.server, "load_record_quality", side_effect=quality):
             for route in ("/getSinglePlayer", "/getMultiPlayer"):
@@ -187,15 +220,15 @@ class ServerRecordQualityTests(unittest.TestCase):
         self.assertTrue(any("-healer-healEff-" in key for key in result))
         self.assertFalse(any(any("-" + metric + "-" in key for metric in ("score", "rdps", "mrdps")) for key in result))
 
-    def test_refresh_invalidates_sensitive_existing_ranks_only(self):
+    def test_refresh_clears_ineligible_and_no_longer_published_ranks(self):
         row = self.row()
-        cursor = Mock()
+        cursor = Mock(rowcount=1)
         table = {"lingsu-835-史朝义-stat-hps-161": {"value": json.dumps(list(range(101)))}}
-        self.rank.updatePercent(table, cursor, [(row, False)])
+        self.rank.updatePercent(table, cursor, [(row, frozenset())], "161")
         staged, = cursor.executemany.call_args.args[1]
         updated = dict(zip(self.rank.RANK_ID, staged[-len(self.rank.RANK_ID):]))
-        self.assertEqual(updated, {"score": -1, "rhps": 50, "hps": 50, "rdps": -1,
-                                   "ndps": 50, "mrdps": -1, "mndps": 50})
+        self.assertEqual(updated, {"score": -1, "rhps": -1, "hps": 50, "rdps": -1,
+                                   "ndps": -1, "mrdps": -1, "mndps": -1})
 
     def test_rank_calculator_uses_shared_unmodeled_effect_rule(self):
         calculator = self.server.RankCalculator.__new__(self.server.RankCalculator)
@@ -291,7 +324,11 @@ class ServerRecordQualityTests(unittest.TestCase):
                     self.assertIn(str(path.resolve()), quality_module._quality_cache)
                 for metric in ("score", "rdps"):
                     response = self.client.get("/getRank", query_string=dict(query, orderby=metric)).get_json()
-                    self.assertEqual(response["result"]["num"], 0)
+                    self.assertEqual(response["result"]["num"], int(metric == "rdps"))
+                    if metric == "rdps":
+                        entry, = response["result"]["table"]
+                        self.assertFalse(entry["quality"]["precise"])
+                        self.assertEqual(entry["quality"]["rdpsRanking"], "computed")
 
                 self.db.reset_mock()
                 result = self.client.post("/uploadCombinedData", data={"jdata": json.dumps(combined)}).get_json()

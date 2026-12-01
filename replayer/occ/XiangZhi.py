@@ -14,6 +14,38 @@ from PIL import Image
 from PIL import ImageTk
 from tools.ResourcePath import get_icon_dir, get_icon_path
 
+
+def raid_shield_coverage(shields, presence, excluded, start, end, interval=500):
+    """Integrate shielded and eligible player-time, including the last partial heat bin."""
+    bins = list(range(start, end, interval))
+    eligible_bins = [0] * len(bins)
+    shielded_bins = [0] * len(bins)
+    times = {}
+    for player, shield in shields.items():
+        changes = {}
+        for channel, log in enumerate((presence[player].log, shield.log, excluded)):
+            for stamp, value in log:
+                if stamp < end:
+                    changes.setdefault(max(stamp, start), {})[channel] = bool(value)
+        boundaries = sorted(set(bins).union(changes, [end]))
+        state = [False, False, False]  # in combat, shielded, excluded from healing
+        eligible = shielded = 0
+        for left, right in zip(boundaries, boundaries[1:]):
+            for channel, value in changes.get(left, {}).items():
+                state[channel] = value
+            if state[0] and not state[2]:
+                index = (left - start) // interval
+                duration = right - left
+                eligible += duration
+                eligible_bins[index] += duration
+                if state[1]:
+                    shielded += duration
+                    shielded_bins[index] += duration
+        times[player] = (shielded, eligible)
+    heat = [round(100 * shielded / eligible) if eligible else 0
+            for shielded, eligible in zip(shielded_bins, eligible_bins)]
+    return times, {"interval": interval, "timeline": heat}
+
 class XiangZhiProWindow(HealerDisplayWindow):
     '''
     奶歌复盘pro界面显示类.
@@ -68,7 +100,10 @@ class XiangZhiProWindow(HealerDisplayWindow):
         mhsnDisplayer.setImage("7059", "梅花三弄")
         mhsnDisplayer.setDouble("rate", "数量", "meihua", "num", "numPerSec")
         # mhsnDisplayer.setSingle("percent", "覆盖率", "meihua", "coverSum")
-        mhsnDisplayer.setSingle("percent", "覆盖率", "meihua", "cover")
+        if "raidCover" in self.result["skill"]["meihua"]:
+            mhsnDisplayer.setSingle("percent", "全团护盾覆盖率", "meihua", "raidCover")
+        elif "cover" in self.result["skill"]["meihua"]:
+            mhsnDisplayer.setSingle("percent", "覆盖率", "meihua", "cover")
         mhsnDisplayer.setSingle("delay", "延迟", "meihua", "delay")
         mhsnDisplayer.setSingle("int", "犹香HPS", "meihua", "youxiangHPS")
         # mhsnDisplayer.setSingle("int", "平吟HPS", "meihua", "pingyinHPS")
@@ -259,7 +294,8 @@ class XiangZhiProWindow(HealerDisplayWindow):
 
         tb = TableConstructor(self.config, frame7sub)
         tb.AppendHeader("玩家名", "", width=13)
-        tb.AppendHeader("自身DPS", "全程去除庄周梦/玉简增益后的DPS，注意包含重伤时间。")
+        new_coverage = self.result["dps"].get("coverageScope") == "raid"
+        tb.AppendHeader("自身DPS", "战斗记录中的个人 nDPS。" if new_coverage else "旧版折算的个人伤害。")
         tb.AppendHeader("覆盖率", "梅花三弄的覆盖率。")
         tb.AppendHeader("破盾", "破盾次数，包含盾受到伤害消失、未刷新自然消失、及穿透消失。")
         tb.EndOfLine()
@@ -268,7 +304,7 @@ class XiangZhiProWindow(HealerDisplayWindow):
             color = getColor(record["occ"])
             tb.AppendContext(name, color=color, width=13)
             tb.AppendContext(record["damage"])
-            tb.AppendContext(parseCent(record["shieldRate"]) + '%')
+            tb.AppendContext(parseCent(record["shieldRate"]) + '%' if record["shieldRate"] is not None else '—')
             tb.AppendContext(record["shieldBreak"])
             tb.EndOfLine()
 
@@ -321,7 +357,6 @@ class XiangZhiProReplayer(HealerReplay):
 
         self.initFirstState()
 
-        self.result["overall"]["calTank"] = self.config.item["xiangzhi"]["caltank"]
         self.shieldCountersNew = {}
         self.anxiangTimeDict = {}
         self.anxiangTimeIndex = {}
@@ -408,10 +443,7 @@ class XiangZhiProReplayer(HealerReplay):
         self.initSecondState()
         self.initTeamDetect()
 
-        battleStat = {}  # 伤害占比统计，[无盾伤害，有盾伤害，桑柔伤害，玉简伤害]
-        damageDict = {}  # 伤害统计
-        rateDict = {}  # 盾覆盖率
-        breakDict = {}  # 破盾次数
+        sangrou_damage = yujian_damage = 0
 
         # 技能统计
         shangBuff = SkillHealCounter("9459", self.startTime, self.finalTime, self.haste, exclude=self.bossBh.badPeriodHealerLog)  # 商
@@ -526,16 +558,10 @@ class XiangZhiProReplayer(HealerReplay):
 
                 # 统计伤害技能
                 if event.damageEff > 0 and event.id not in ["24710", "24730", "25426", "25445"]:  # 技能黑名单
-                    if event.caster in self.shieldCountersNew:
-                        if event.caster not in battleStat:
-                            battleStat[event.caster] = [0, 0, 0, 0]  # 无盾伤害，有盾伤害，桑柔伤害，玉简伤害
-                        if int(event.id) >= 21827 and int(event.id) <= 21831:  # 玉简
-                            battleStat[event.caster][3] += event.damageEff
-                        elif event.id == "25232" and event.caster == self.mykey:  # 桑柔伤害
-                            battleStat[event.caster][2] += event.damageEff
-                        else:
-                            hasShield = self.shieldCountersNew[event.caster].checkState(event.time)
-                            battleStat[event.caster][hasShield] += event.damageEff
+                    if event.caster in self.shieldCountersNew and 21827 <= int(event.id) <= 21831:
+                        yujian_damage += event.damageEff
+                    elif event.id == "25232" and event.caster == self.mykey:
+                        sangrou_damage += event.damageEff
 
                 if event.caster == self.mykey and event.id in ["15039", "15040", "15041", "15042", "15043", "15044"]:
                     # print("[xzTransport]", event.time, event.id)
@@ -601,76 +627,27 @@ class XiangZhiProReplayer(HealerReplay):
         self.completeSecondState()
         self.completeTeamDetect()
 
-        # 计算DPS列表(Part 7)
-
-        # 计算等效伤害
-        numdam1 = 0
-        numdam3 = 0
-        for key in battleStat:
-            line = battleStat[key]
-            damageDict[key] = line[0] + line[1] / 1.0554  # 110赛季数值
-            numdam1 += line[1] / 1.0554 * 0.0554
-            numdam3 += line[3]
-        if self.mykey in battleStat:
-            numdam2 = battleStat[self.mykey][2]
-        else:
-            numdam2 = 0
-
-        self.result["dps"] = {"table": [], "numDPS": 0}
-        damageList = dictToPairs(damageDict)
-        damageList.sort(key=lambda x: -x[1])
-
-        # 计算DPS的盾指标
-        badPeriod = self.bh
-
-        overallShieldHeat = {"interval": 500, "timeline": []}
-        for key in self.shieldCountersNew:
-            liveCount = self.battleDict[key].buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)  # 存活时间比例
-            if self.battleDict[key].sumTime(exclude=self.bh.badPeriodDpsLog) - liveCount < 8000:  # 脱战缓冲时间
-                liveCount = self.battleDict[key].sumTime(exclude=self.bh.badPeriodDpsLog)
-            # print("[LiveCount]", key, self.battleDict[key].log, liveCount)
-            self.battleTimeDict[key] = liveCount
-            self.sumPlayer += liveCount / self.battleDict[key].sumTime(exclude=self.bh.badPeriodDpsLog)
-            # 过滤老板，T奶，自己
-            if key not in damageDict or damageDict[key] / self.result["overall"]["sumTimeEff"] * 1000 < 10000:
-                continue
-            if getOccType(self.occDetailList[key]) == "healer":
-                continue
-            if getOccType(self.occDetailList[key]) == "tank" and not self.config.item["xiangzhi"]["caltank"]:
-                continue
-            if key == self.mykey:
-                continue
-            time1 = self.shieldCountersNew[key].buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
-            timeAll = liveCount
-            rateDict[key] = safe_divide(time1, timeAll)
-            breakDict[key] = self.shieldCountersNew[key].countBreak()
-
-            shieldHeat = self.shieldCountersNew[key].getHeatTable(500)
-            if overallShieldHeat["timeline"] == []:
-                for i in shieldHeat["timeline"]:
-                    overallShieldHeat["timeline"].append(i * 4)  # 按25人构造热力图
-            else:
-                for i in range(len(shieldHeat["timeline"])):
-                    overallShieldHeat["timeline"][i] += shieldHeat["timeline"][i] * 4
-
-        for line in damageList:
-            if line[0] not in rateDict:
-                continue
-            self.result["dps"]["numDPS"] += 1
-            res = {"name": self.bld.info.player[line[0]].name,
-                   "occ": self.bld.info.player[line[0]].occ,
-                   "damage": int(line[1] / self.result["overall"]["sumTimeDpsEff"] * 1000),
-                   "shieldRate": roundCent(rateDict[line[0]]),
-                   "shieldBreak": breakDict[line[0]]}
-            self.result["dps"]["table"].append(res)
-
-        # 计算覆盖率
-        numRate = 0
-        sumRate = 0
-        for key in rateDict:
-            numRate += self.battleTimeDict[key]
-            sumRate += rateDict[key] * self.battleTimeDict[key]
-        overallRate = safe_divide(sumRate, numRate)
+        coverage, overallShieldHeat = raid_shield_coverage(
+            self.shieldCountersNew, self.battleDict, self.bh.badPeriodHealerLog, self.startTime, self.finalTime)
+        self.result["dps"] = {"table": [], "numDPS": len(coverage), "coverageScope": "raid"}
+        damages = {key: self.act.getRdps(key, "ndps") for key in coverage}
+        covered_ms = eligible_ms = 0
+        for key in sorted(coverage, key=damages.get, reverse=True):
+            shielded, eligible = coverage[key]
+            covered_ms += shielded
+            eligible_ms += eligible
+            player = self.bld.info.player[key]
+            self.result["dps"]["table"].append({
+                "name": player.name, "occ": self.occDetailList.get(key, player.occ),
+                "damage": int(damages[key]), "shieldRate": roundCent(shielded / eligible) if eligible else None,
+                "shieldEligibleMs": eligible, "shieldCoveredMs": shielded,
+                "shieldBreak": max(0, self.shieldCountersNew[key].countBreak()),
+            })
+            # Retain the established effective-time basis of the other skill metrics.
+            total = self.battleDict[key].sumTime(exclude=self.bh.badPeriodDpsLog)
+            live = self.battleDict[key].buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
+            self.battleTimeDict[key] = total if total - live < 8000 else live
+            self.sumPlayer += safe_divide(self.battleTimeDict[key], total)
 
         # 计算技能统计
         self.result["overall"]["numPlayer"] = int(self.sumPlayer * 100) / 100
@@ -703,7 +680,8 @@ class XiangZhiProReplayer(HealerReplay):
 
         # 梅花三弄
         mhsnSkill = self.calculateSkillInfo("meihua", "14231")
-        self.result["skill"]["meihua"]["cover"] = roundCent(overallRate)
+        if eligible_ms:
+            self.result["skill"]["meihua"]["raidCover"] = roundCent(covered_ms / eligible_ms)
         self.result["skill"]["meihua"]["anxiangNum"] = numAnxiang
         self.result["skill"]["meihua"]["anxiangNumPerSec"] = roundCent(safe_divide(numAnxiang, self.result["overall"]["sumTimeEff"] / 1000), 2)
         self.result["skill"]["meihua"]["youxiangHPS"] = int(youxiangHeal / self.result["overall"]["sumTimeEff"] * 1000)
@@ -776,9 +754,8 @@ class XiangZhiProReplayer(HealerReplay):
         self.calculateSkillInfoDirect("xiangyi", xySkill)
         # 整体
         self.result["skill"]["general"] = {}
-        self.result["skill"]["general"]["SangrouDPS"] = int(numdam2 / self.result["overall"]["sumTimeDpsEff"] * 1000)
-        self.result["skill"]["general"]["ZhuangzhouDPS"] = int(numdam1 / self.result["overall"]["sumTimeDpsEff"] * 1000)
-        self.result["skill"]["general"]["YujianDPS"] = int(numdam3 / self.result["overall"]["sumTimeDpsEff"] * 1000)
+        self.result["skill"]["general"]["SangrouDPS"] = int(safe_divide(sangrou_damage * 1000, self.result["overall"]["sumTimeDpsEff"]))
+        self.result["skill"]["general"]["YujianDPS"] = int(safe_divide(yujian_damage * 1000, self.result["overall"]["sumTimeDpsEff"]))
 
         # 计算战斗回放
         self.result["replay"] = self.bh.getJsonReplay(self.mykey)
@@ -794,7 +771,7 @@ class XiangZhiProReplayer(HealerReplay):
         self.result["replay"]["heatType"] = "combined"
         self.result["replay"]["heat"] = {"interval": 500, "timeline": [overallShieldHeat["timeline"], hotHeat]}
 
-        self.specialKey = {"meihua-cover": 20, "general-efficiency": 20, "zhi-numPerSec": 10, "healer-rhps": 20}
+        self.specialKey = {"general-efficiency": 20, "zhi-numPerSec": 10, "healer-rhps": 20}
         self.markedSkill = ["14082"]
         self.outstandingSkill = []
         self.calculateSkillOverall()
@@ -813,7 +790,6 @@ class XiangZhiProReplayer(HealerReplay):
         '''
         super().__init__(config, fileNameInfo, path, bldDict, window, myname, actorData)
         self.haste = config.item["xiangzhi"]["speed"]
-        self.public = config.item["xiangzhi"]["public"]
         self.occ = "xiangzhi"
         self.occCode = "22h"
         self.occPrint = "奶歌"

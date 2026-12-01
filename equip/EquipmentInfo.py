@@ -2,7 +2,11 @@
 # 维护装备信息类.
 
 import csv
+import os
 import re
+import zlib
+from collections.abc import Mapping
+from functools import lru_cache
 
 from tools.ResourcePath import get_resource_path
 from tools.Attribute import CURRENT_GAME_EDITION
@@ -19,10 +23,54 @@ def is_unmodeled_effect_warning(warning):
     return bool(source and separator and effect in KNOWN_NON_NUMERIC_EFFECTS)
 
 
+class _PackedEquipmentRows(Mapping):
+    """Keep every equipment column, decoding only the rows queried by a replay."""
+
+    block_size = 256
+
+    def __init__(self):
+        self._index = {}
+        self._blocks = []
+        # Cache byte blocks and row numbers, without retaining the mapping itself.
+        unpack = lru_cache(maxsize=4)(lambda block: zlib.decompress(block).decode('utf-8').split('\n'))
+        self._read = lru_cache(maxsize=512)(lambda block, row: unpack(block)[row].split('\t'))
+
+    def add_file(self, scene, source):
+        rows = []
+        for line in source:
+            row = line.rstrip('\n')
+            item_id = row.split('\t', 1)[0]
+            self._index[f'{scene},{item_id}'] = len(self._blocks) * self.block_size + len(rows)
+            rows.append(row)
+            if len(rows) == self.block_size:
+                self._blocks.append(zlib.compress('\n'.join(rows).encode('utf-8'), 1))
+                rows.clear()
+        if rows:
+            self._blocks.append(zlib.compress('\n'.join(rows).encode('utf-8'), 1))
+
+    def __getitem__(self, key):
+        block, row = divmod(self._index[key], self.block_size)
+        return self._read(self._blocks[block], row)
+
+    def __contains__(self, key):
+        return key in self._index
+
+    def __iter__(self):
+        return iter(self._index)
+
+    def __len__(self):
+        return len(self._index)
+
+
 class EquipmentInfo():
     '''
     装备信息类，包括属性的读取与获得。
     '''
+
+    TABLE_DICTS = ('data', 'attrib', 'attribParameters', 'enchant', 'enchantNames',
+                   'enchantAttributes', 'color', 'set', 'setNames', 'itemColor', 'headerID')
+    RESOURCE_FILES = ('Custom_Trinket.tab', 'Custom_Armor.tab', 'Custom_Weapon.tab', 'attrib.tab',
+                      'enchant.tab', 'item.txt', 'other.tab', 'Set.tab', 'StrengthableAttrib.tab')
 
     def openTextFile(self, path):
         '''
@@ -166,14 +214,13 @@ class EquipmentInfo():
         - path: 文件路径
         - scene: 表的编号，可能是6,7,8
         '''
-        header = []
-        first = True
         with self.openTextFile(path) as f:
-            for line in f:
-                if first:
-                    header = line.strip('\n').split('\t')
-                    first = False
-                else:
+            first = next(f, None)
+            header = first.strip('\n').split('\t') if first is not None else []
+            if isinstance(self.data, _PackedEquipmentRows):
+                self.data.add_file(scene, f)
+            else:
+                for line in f:
                     content = line.strip('\n').split('\t')
                     new_id = "%d,%s"%(scene, content[0])
                     self.data[new_id] = content
@@ -258,20 +305,35 @@ class EquipmentInfo():
             if row['Value1Strable'] == '1':
                 self.strengthable.add(row['AttribType'])
 
+    def load_for_replay(self, table_cache):
+        """Share fully loaded lookup tables within the current desktop session."""
+        if table_cache is None:
+            self.LoadFromStaticData()
+            return
+
+        # Frozen builds may resolve individual resources from different directories.
+        sources = []
+        for name in self.RESOURCE_FILES:
+            path = get_resource_path(os.path.join(self.resourceRoot, name))
+            stat = os.stat(path)
+            sources.append((path, stat.st_size, stat.st_mtime_ns))
+        key = (type(self), self.gameEdition, tuple(sources))
+        if key in table_cache:
+            vars(self).update(table_cache[key])
+            return
+
+        self.data = _PackedEquipmentRows()
+        self.LoadFromStaticData()
+        tables = {name: getattr(self, name) for name in self.TABLE_DICTS}
+        tables['strengthable'] = self.strengthable
+        table_cache.clear()
+        table_cache[key] = tables
+
     def __init__(self, gameEdition=CURRENT_GAME_EDITION):
         self.gameEdition = CURRENT_GAME_EDITION
         self.resourceRoot = 'equip/resources/cangshengtf'
-        self.data = {}
-        self.attrib = {}
-        self.attribParameters = {}
-        self.enchant = {}
-        self.enchantNames = {}
-        self.enchantAttributes = {}
-        self.color = {}
-        self.set = {}
-        self.setNames = {}
-        self.itemColor = {}  # 存储可能的五彩石物品id与对应的enchantID
-        self.headerID = {}
+        for name in self.TABLE_DICTS:
+            setattr(self, name, {})
         self.strengthable = set()
         self.unsupportedEffects = set()
         self.effects = []

@@ -18,7 +18,7 @@ class BattleMetricTests(unittest.TestCase):
         values = {'first': {'rdps': 100.25, 'ndps': 900},
                   'second': {'rdps': 200.75, 'ndps': 300},
                   'healer': {'rdps': 50.5, 'ndps': 50}}
-        tracker = NS(rdpsStatus=deepcopy(status), export=lambda *args: None,
+        tracker = NS(rdpsStatus=deepcopy(status), export=lambda *args, **kwargs: None,
                      getRdps=lambda player, kind='rdps': values[player][kind],
                      getRhps=lambda player, kind='rhps': 321)
         actor.bld = NS(log=[], info=NS(player={key: NS(name=name) for key, name in names.items()},

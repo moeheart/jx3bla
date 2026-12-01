@@ -8,7 +8,7 @@ from equip.CangshengAttributeData import (
 )
 from replayer.CombatTracker import BoostCounter, getDamageCoeff
 from tools.Attribute import COEFF50, CURRENT_GAME_EDITION
-from tools.Functions import getCoefficient
+from tools.Functions import calculFramesAfterHaste, getCoefficient, getLength, healer_gcd_thresholds
 from equip.AttributeDisplay import AttributeDisplay
 
 
@@ -17,6 +17,44 @@ PROFILE = {'level': 53, 'shieldBase': {school: 6399 for school in
 
 
 class CangshengAttributeTests(unittest.TestCase):
+    def test_level50_haste_breakpoints_use_checked_panel_and_frame_units(self):
+        points = [(0, 24), (10, 23), (445, 22), (928, 21), (1452, 20), (2024, 19)]
+        self.assertEqual(healer_gcd_thresholds(), points)
+        for rating, frames in points:
+            self.assertEqual(calculFramesAfterHaste(rating, 24), frames)
+            if rating:
+                self.assertEqual(calculFramesAfterHaste(rating - 1, 24), frames + 1)
+        self.assertEqual(getLength(24, 2024), 1187.5)
+        self.assertEqual(calculFramesAfterHaste(2024, 48), 39)
+        self.assertEqual(calculFramesAfterHaste(10000, 24), 19)
+        for occ in ('2h', '5h', '6h', '22h', '212h'):
+            self.assertEqual(calculate_attributes({'atHasteBase': 2024}, occ)['加速'], 205 / 1024)
+        panel = calculate_attributes({'atHasteBase': 2024, 'atHasteBasePercentAdd': 70,
+                                      'atUnlimitHasteBasePercentAdd': 16}, '22h')
+        self.assertEqual(panel['加速等级'], 2024)
+        self.assertEqual(panel['加速'], 272 / 1024)
+
+    def test_healer_force_haste_uses_only_that_specialization_setting(self):
+        from replayer.occ.Healer import HealerReplay
+        for occ, group in HealerReplay.config_groups.items():
+            replay = HealerReplay.__new__(HealerReplay)
+            replay.occ, replay.mykey, replay.myname, replay.interrupt = occ, 'p', '治疗', 0
+            replay.result = {'overall': {}}
+            replay.bld = SimpleNamespace(info=SimpleNamespace(player={'p': SimpleNamespace(qx={})}))
+            replay.jsonEquip, replay.strEquip = {'p': {'sketch': '', 'forge': ''}}, {'p': ''}
+            replay.equip = {'p': calculate_attributes({'atHasteBase': 2024}, '22h')}
+            for force in (0, 1):
+                replay.haste = 928
+                replay.config = SimpleNamespace(item={k: {'speedforce': force if k == group else 1 - force}
+                                                      for k in HealerReplay.config_groups.values()})
+                replay.completeFirstState()
+                self.assertEqual(replay.result['overall']['hasteReal'], 928 if force else 2024)
+                self.assertEqual(replay.result['equip']['hastePercent'], '20.02%')
+            replay.equip = {}
+            replay.haste = 2024
+            replay.completeFirstState()
+            self.assertEqual(replay.result['overall']['hasteReal'], 2024)
+
     def test_formal_main_stat_conversions_and_default_level_coefficients(self):
         for school, primary, occ in (('Physics', 'atStrengthBase', '3d'),
                                      ('Neutral', 'atSpunkBase', '2d')):

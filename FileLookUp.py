@@ -99,81 +99,21 @@ class FileLookUp():
         '''
         if not self.getDataFolder():
             return
-        datapath = self.datapath
-        try:
-            l = os.listdir(datapath)
-        except OSError:
-            self.basepath = "无法读取剑三日志目录，请检查目录访问权限。"
-            return
-
-        resTime = 0
-
-        resDir = ""
-        for name in l:
-            path2 = os.path.join(datapath, name)
-            logFolder = 'combat_logs' if self.dataType == 'jcl' else 'fight_stat'
-            candidate = os.path.join(path2, 'userdata', logFolder)
-            if os.path.isdir(os.path.join(path2, playerName)) and os.path.isdir(candidate):
-                try:
-                    newresTime = os.path.getmtime(path2)
-                except OSError:
-                    continue
-                if newresTime > resTime:
-                    resTime = newresTime
-                    resDir = candidate
-        self.basepath = resDir
+        from data.RecorderProfiles import recorder_profiles
+        log_folder = 'combat_logs' if self.dataType == 'jcl' else 'fight_stat'
+        roles = recorder_profiles(self.datapath, log_folder)
+        selected = next((role for role in roles if playerName == role.name), None)
+        if selected is None:
+            selected = next((role for role in roles if playerName in role.aliases), None)
+        self.basepath = str(selected.folder) if selected else "查找角色失败，请检查记录者角色名是否正确。"
         print("自动推导的基准路径：", self.basepath)
-        if resDir == "":
-            print("查找角色失败，请检查记录者角色名是否正确。")
-            self.basepath = "查找角色失败，请检查记录者角色名是否正确。"
 
     def getAllPlayers(self):
-        '''
-        尝试通过当前的剑三路径查找所有可能的角色名.
-        '''
+        """列出本机角色，以最近一场战斗为序；同一角色的历史名字只显示一次。"""
         if not self.getDataFolder():
             return []
-        datapath = self.datapath
-        try:
-            l = os.listdir(datapath)
-        except OSError:
-            return []
-
-        res = []
-
-        for name in l:
-            path2 = "%s\\%s" % (datapath, name)
-            if os.path.isdir(path2):
-                try:
-                    l2 = os.listdir(path2)
-                except OSError:
-                    continue
-                resTime = 0
-                bestPlayer = ""
-                bestTime = 0
-                for playerName in l2:
-                    if playerName not in ['audio', 'cache', 'config', 'export', 'font', 'info.jx3dat', 'manifest.jx3dat', 'temporary', 'userdata', 'logs', 'decode', 'curl']:
-                        playerPath = os.path.join(path2, playerName)
-                        if not os.path.isdir(playerPath):
-                            continue
-                        try:
-                            newresTime = os.path.getmtime(playerPath)
-                        except OSError:
-                            continue
-                        if newresTime > resTime:
-                            resTime = newresTime
-                            bestPlayer = playerName
-                try:
-                    bestTime = os.path.getmtime(os.path.join(path2, 'manifest.jx3dat'))
-                except OSError:
-                    pass
-                if bestPlayer != "":
-                    res.append([bestPlayer, bestTime])
-        res.sort(key=lambda x: -x[1])
-        result = []
-        for line in res:
-            result.append(line[0])
-        return result
+        from data.RecorderProfiles import recorder_profiles
+        return [role.name for role in recorder_profiles(self.datapath, include_missing=True)]
 
     def getLocalFile(self):
         '''

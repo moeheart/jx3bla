@@ -10,12 +10,17 @@ from pathlib import Path
 import re
 
 from tools.Attribute import ATTRIB_TYPE, COEFF50, CURRENT_GAME_EDITION
-from tools.Functions import getOccType
+from tools.Functions import getOccType, haste_coefficient
 
 RESOURCE_ROOT = Path(__file__).parent / 'resources' / 'cangshengtf'
 SCHOOLS = {1: 'Physics', 2: 'Solar', 3: 'Lunar', 4: 'Neutral', 5: 'Poison'}
 PRIMARY = {'Vitality': '体质', 'Strength': '力道', 'Agility': '身法', 'Spunk': '元气', 'Spirit': '根骨'}
 ATTACK_SOURCES = {'混元攻击': 'Neutral', '阴性攻击': 'Lunar', '毒性攻击': 'Poison'}
+PRIMARY_NAMES = frozenset(PRIMARY.values())
+IGNORED_ATTRIBUTE_NAMES = PRIMARY_NAMES | {'全属性', '受伤增加'}
+RATING_NAMES = {'会心', '会心效果', '破防', '加速', '无双', '防御', '闪避', '招架', '御劲', '化劲'}
+NONLINEAR_RATINGS = {'防御', '闪避', '招架', '化劲'}
+DIRECT_RATES = {'atParryBaseRate': '招架', 'atDodgeBaseRate': '闪避', 'atToughnessBaseRate': '御劲'}
 
 # Ordinary kungfu evidence predates the explicit school field. Keep only this
 # classification here; no old-level attribute values enter the runtime.
@@ -87,6 +92,7 @@ def merge_attributes(*groups):
     return dict(result)
 
 
+@lru_cache(maxsize=1024)
 def conversion_spec(attribute):
     """Map runtime conversion attribute names to a source and a target school."""
     match = re.fullmatch(r'at(.+?)To(.+?)Cof', attribute)
@@ -224,12 +230,16 @@ def calculate_attributes(raw, occ, include_conversions=True, school=None, includ
         value = raw.get('at' + prefix + 'Base', 0) + raw.get('atBasePotentialAdd', 0)
         result[name] = value * (1 + raw.get('at' + prefix + 'BasePercentAdd', 0) / 1024)
 
-    nonlinear = {'防御', '闪避', '招架', '化劲'}
-    rating_names = {'会心', '会心效果', '破防', '加速', '无双', '防御', '闪避', '招架', '御劲', '化劲'}
+    conversions = []
     for key, value in raw.items():
-        direct_rates = {'atParryBaseRate': '招架', 'atDodgeBaseRate': '闪避', 'atToughnessBaseRate': '御劲'}
-        if key in direct_rates:
-            rates[direct_rates[key]] += value / 10000
+        if include_conversions:
+            spec = conversion_spec(key)
+            if spec is not None and school_matches(spec[2], school):
+                conversions.append((spec[0], spec[1], value))
+        if key in ('atHasteBasePercentAdd', 'atUnlimitHasteBasePercentAdd'):
+            continue  # Added to the integer haste coefficient below.
+        if key in DIRECT_RATES:
+            rates[DIRECT_RATES[key]] += value / 10000
             continue
         if key == 'atMagicShield' and school != 'Physics':
             ratings['防御'] += value
@@ -238,7 +248,7 @@ def calculate_attributes(raw, occ, include_conversions=True, school=None, includ
             ratings['防御'] += value
             continue
         desc = ATTRIB_TYPE.get(key)
-        if not desc or not desc[player_type + 1] or desc[0] in set(PRIMARY.values()) | {'全属性', '受伤增加'}:
+        if not desc or not desc[player_type + 1] or desc[0] in IGNORED_ATTRIBUTE_NAMES:
             continue
         name, flat, factor = desc[0], desc[1], desc[7]
         if name.endswith('%'):
@@ -246,7 +256,7 @@ def calculate_attributes(raw, occ, include_conversions=True, school=None, includ
         elif not flat:
             # Percentage boosts affect the base rating/AP, before main-stat AP.
             multipliers[name] += value * factor
-        elif name in rating_names:
+        elif name in RATING_NAMES:
             if factor == 0:
                 ratings[name] += value
             else:
@@ -281,18 +291,16 @@ def calculate_attributes(raw, occ, include_conversions=True, school=None, includ
     result['基础攻击'] = result['攻击']
     result['基础治疗'] = result['治疗']
     for name, multiplier in multipliers.items():
-        if name in rating_names:
+        if name in RATING_NAMES:
             ratings[name] *= 1 + multiplier
         else:
             result[name] *= 1 + multiplier
 
     if include_conversions:
         converted = defaultdict(float)
-        for key, value in raw.items():
-            spec = conversion_spec(key)
-            if spec is None or spec[0] not in PRIMARY.values() or not school_matches(spec[2], school):
+        for source, target, value in conversions:
+            if source not in PRIMARY_NAMES:
                 continue
-            source, target, _ = spec
             converted[target] += result[source] * value / 1024
         for name, value in converted.items():
             if name.endswith('等级'):
@@ -306,29 +314,30 @@ def calculate_attributes(raw, occ, include_conversions=True, school=None, includ
         # secondary conversions. Read AP-to-therapy before therapy-to-AP, so a
         # bidirectional pair never recursively amplifies itself.
         attack_sources = {}
-        for key in raw:
-            spec = conversion_spec(key)
-            if spec is not None and spec[0] in ATTACK_SOURCES:
-                source_school = ATTACK_SOURCES[spec[0]]
-                attack_sources[spec[0]] = (result['攻击'] if source_school == school else
+        for source, _, _ in conversions:
+            if source in ATTACK_SOURCES and source not in attack_sources:
+                source_school = ATTACK_SOURCES[source]
+                attack_sources[source] = (result['攻击'] if source_school == school else
                     calculate_attributes(raw, occ, school=source_school, include_secondary=False)['攻击'])
-        for sources in (set(ATTACK_SOURCES), {'治疗', '气血', '拆招'}):
+        for sources in (ATTACK_SOURCES, ('治疗', '气血', '拆招')):
             secondary = defaultdict(float)
-            for key, value in raw.items():
-                spec = conversion_spec(key)
-                if spec is None or spec[0] not in sources or not school_matches(spec[2], school):
+            for source, target, value in conversions:
+                if source not in sources:
                     continue
-                source_value = attack_sources[spec[0]] if spec[0] in ATTACK_SOURCES else result[spec[0]]
-                secondary[spec[1]] += source_value * value / 1024
+                source_value = attack_sources[source] if source in ATTACK_SOURCES else result[source]
+                secondary[target] += source_value * value / 1024
             for name, value in secondary.items():
                 if name.endswith('等级'):
                     ratings[name[:-2]] += value
                 else:
                     result[name] += value
-    for name in rating_names:
+    for name in RATING_NAMES:
         rating = max(0, ratings[name])
         result[name + '等级'] = rating
-        if name in nonlinear:
+        if name == '加速':
+            result[name] = haste_coefficient(rating, raw.get('atHasteBasePercentAdd', 0),
+                                             raw.get('atUnlimitHasteBasePercentAdd', 0)) / 1024
+        elif name in NONLINEAR_RATINGS:
             result[name] = rating / (rating + COEFF50[name]) + rates[name]
         else:
             result[name] = rating / COEFF50[name] + rates[name]

@@ -3,6 +3,21 @@
 
 from Constants import *
 from tools.Attribute import *
+from math import ceil
+
+
+def haste_coefficient(rating, bonus=0, unlimited=0):
+    """Level-50 effective haste in game units (1024 = 100%)."""
+    return min(256, int(rating / COEFF50["加速"] * 1024) + bonus) + unlimited
+
+
+def healer_gcd_thresholds():
+    """Minimum equipment ratings for each reachable, unmodified 24-frame GCD."""
+    result = [(0, 24)]
+    for frames in range(23, 18, -1):
+        units = (24 * 1024) // (frames + 1) + 1 - 1024
+        result.append((ceil(units * COEFF50["加速"] / 1024), frames))
+    return result
 
 def calculFramesAfterHaste(haste, origin):
     '''
@@ -13,10 +28,7 @@ def calculFramesAfterHaste(haste, origin):
     returns:
     - res: 加速过后的帧数
     '''
-    #tmp = int(haste / 188.309 * 10.24)   # 100赛季数值
-    #tmp = int(haste / 438.5625 * 10.24)   # 110赛季数值
-    tmp = int(haste / getCoefficient("加速") * 1024)
-    res = int(origin * 1024 / (tmp + 1024))
+    res = int(origin * 1024 / (haste_coefficient(haste) + 1024))
     return res
 
 def getLength(length, haste):

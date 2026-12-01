@@ -1,0 +1,191 @@
+"""Ranking cohorts for recorded healing models and the official timing parameters."""
+import math
+import os
+from decimal import Decimal
+from functools import lru_cache
+
+from replayer.RaidHealing import RHPS_MODEL_REVISION
+from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
+from tools.RecordQuality import parse_statistics, rhps_absorb_only
+
+
+def axis_group(map_name, boss):
+    params = get_thps_config(map_name, boss)
+    if params:
+        b, q = (format(Decimal(str(params[k])).normalize(), "f") for k in ("halfLifeSeconds", "share"))
+        return f"healerTiming{THPS_MODEL_REVISION}B{b}Q{q}"
+    return None
+
+
+def window_group(group="healer", revision=RHPS_MODEL_REVISION):
+    return group if revision == 1 else group + "Window" + str(revision)
+
+
+PANEL_HPS_REVISION = 2
+
+
+def _fields(value):
+    return value if isinstance(value, dict) else {}
+
+
+def panel_revision(data):
+    if "act" in data:
+        revision = _fields(_fields(data["act"]).get("hps")).get("modelRevision", 1)
+    else:
+        revision = _fields(data.get("overall")).get("panelHpsRevision", 1)
+    return revision if type(revision) is int and revision >= 1 else 0
+
+
+def panel_group(group, revision):
+    return group if revision == 1 else group + "Panel" + str(revision)
+
+
+def healing_group(group, metric, data):
+    if metric == "rhps":
+        return window_group(group, rhps_revision(data))
+    if group in ("stat", "healer") and metric in ("hps", "healEff"):
+        return panel_group(group, panel_revision(data))
+    return group
+
+
+def is_standard_axis(axis, map_name, boss):
+    expected = get_thps_config(map_name, boss)
+    if not isinstance(axis, dict) or not expected or axis.get("modelRevision") != THPS_MODEL_REVISION:
+        return False
+    return all(type(axis.get(k)) in (int, float) and axis[k] == v for k, v in expected.items())
+
+
+def standard_thps(data, map_name, boss):
+    """Only the personal standard calculation can supply a ranked score."""
+    axis = _fields(data.get("healer")).get("thps")
+    if not is_standard_axis(axis, map_name, boss):
+        return None
+    value = axis.get("hps")
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return None
+    return value
+
+
+def personal_healing(tracker, player):
+    """Keep the same measured healing models in specialist and generic healer reports."""
+    report = {}
+    if revision := tracker.rhps.get("modelRevision"):
+        report["rhpsModelRevision"] = revision
+    if revision := tracker.rhps.get("swordAnalysisRevision"):
+        report["swordAnalysisRevision"] = revision
+    for field in ("rhps", "thps", "thpsCustom"):
+        metric = getattr(tracker, field, {})
+        row = metric.get("player", {}).get(player)
+        if row is not None:
+            report[field] = {
+                **{k: metric[k] for k in ("halfLifeSeconds", "share", "effectiveTime", "modelRevision", "healthCoverage") if k in metric},
+                **{k: row[k] for k in ("hps", "sum", "channels", "rawChannels", "skill", "namedSkill") if k in row},
+            }
+    return report
+
+
+def sword_healer_rows(tracker, info, player=None):
+    """Compact rows for a personal report's treatment table, without creating rankable players."""
+    rows = {}
+    for metric in ("rhps", "thps"):
+        for key, source in getattr(tracker, metric, {}).get("displayPlayers", {}).items():
+            caster = source["sourcePlayer"]
+            if player is None or caster == player:
+                if key not in rows:
+                    rows[key] = {"name": source["name"], "occ": source["occ"], "sourceName": info.getName(caster)}
+                rows[key][metric] = int(source["hps"])
+    return list(rows.values())
+
+
+def sword_healing_encounter(map_name, boss):
+    return boss == "田承嗣" and get_thps_config(map_name, boss) is not None
+
+
+def _has_sword_analysis(data, map_name, boss):
+    if not sword_healing_encounter(map_name, boss):
+        return False
+    metric = (_fields(data.get("act")).get("rhps") if "act" in data else data.get("healer"))
+    return _fields(metric).get("swordAnalysisRevision") == 1
+
+
+def rhps_revision(data):
+    if "act" in data:
+        revision = _fields(_fields(data["act"]).get("rhps")).get("modelRevision", 1)
+    else:
+        revision = _fields(data.get("overall")).get("rhpsModelRevision",
+                                                     _fields(data.get("healer")).get("rhpsModelRevision", 1))
+    return revision if type(revision) is int and revision >= 1 else 0
+
+
+def healing_capabilities(data, map_name, boss):
+    if "act" in data:
+        return is_standard_axis(_fields(data["act"]).get("thps"), map_name, boss), rhps_revision(data)
+    return standard_thps(data, map_name, boss) is not None, rhps_revision(data)
+
+
+def _marginal_values(row):
+    if not isinstance(row, dict):
+        return None, None
+    def finite(key):
+        value = row.get(key)
+        return value if type(value) in (int, float) and math.isfinite(value) else None
+    return finite("innerDps"), finite("outerDps")
+
+
+def _marginal_scores(data):
+    if "act" not in data:
+        return _marginal_values(_fields(data.get("skill")).get("general"))
+    # A team report only needs the two availability flags for upload replacement.
+    marginal = _fields(data["act"]).get("marginal")
+    players = marginal.get("players") if isinstance(marginal, dict) else None
+    if not isinstance(players, dict):
+        return None, None
+    values = [_marginal_values(row) for row in players.values()]
+    return tuple(0 if any(row[i] is not None for row in values) else None for i in (0, 1))
+
+
+@lru_cache(maxsize=4096)
+def _read_scores(path, signature, map_name, boss):
+    with open(path, encoding="utf-8-sig") as stream:
+        data = parse_statistics(stream.read())
+    if "act" in data:
+        timing, window = healing_capabilities(data, map_name, boss)
+        timing = 0 if timing else None
+    else:
+        timing, window = standard_thps(data, map_name, boss), rhps_revision(data)
+    return (timing, window, panel_revision(data), *_marginal_scores(data),
+            not rhps_absorb_only(data), _has_sword_analysis(data, map_name, boss))
+
+
+def _stored_metrics(path, map_name, boss):
+    try:
+        stat = os.stat(path)
+        return _read_scores(os.path.abspath(path), (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size),
+                            map_name, boss)
+    except (OSError, UnicodeError, ValueError, SyntaxError):
+        return None, None, None, None, None, None, False
+
+
+def stored_web_metrics(path, map_name, boss, *, include_coverage=False):
+    """Read standard tHPS, rHPS and panel revisions, and both marginal values from one replay version."""
+    values = _stored_metrics(path, map_name, boss)
+    return values[:6] if include_coverage else values[:5]
+
+
+def stored_marginal_scores(path, map_name, boss):
+    return stored_web_metrics(path, map_name, boss)[3:5]
+
+
+def healing_revision_change(path, incoming, map_name, boss):
+    old_timing, old_window, old_panel, inner, outer, complete, sword = _stored_metrics(path, map_name, boss)
+    incoming_complete = not rhps_absorb_only(incoming)
+    old = (old_timing is not None, old_window if old_window is not None else 1, old_panel or 1,
+           inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword)
+    new = (*healing_capabilities(incoming, map_name, boss), panel_revision(incoming),
+           *(v is not None for v in _marginal_scores(incoming)), incoming_complete,
+           _has_sword_analysis(incoming, map_name, boss))
+    if any(a > b for a, b in zip(old, new)):
+        return "downgrade"
+    if any(b > a for a, b in zip(old, new)):
+        return "upgrade"
+    return None

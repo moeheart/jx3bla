@@ -73,10 +73,28 @@ def finish(r, events):
 
 
 class SeasonalVictoryTests(unittest.TestCase):
+    def test_last_two_tail_cutoff_requires_damage_to_the_same_current_spawn(self):
+        for case in CASES[1:]:
+            for events, cutoff in (([damage(19000), exit_event(id="other")], 31000),
+                                   ([damage(19000), exit_event()], 20000),
+                                   ([damage(19000), exit_event(19200, fight=1), exit_event()], 31000),
+                                   ([damage(19000), event("Scene", 19200, id="boss", enter=1), exit_event()], 31000)):
+                with self.subTest(boss=case[1], events=events):
+                    r = finish(replayer(case, "25人普通"), events)
+                    self.assertEqual(r.finalTime, cutoff)
+                    self.assertEqual(r.win, 0)
+
+    def test_same_entity_respawn_keeps_the_failed_pull_end_but_cannot_confirm_victory(self):
+        for case in CASES[1:]:
+            r = finish(replayer(case, "25人普通"),
+                       [damage(19000), exit_event(19500), event("Scene", 20300, id="boss", enter=1)])
+            self.assertIsNone(r.pendingCombatEnd)
+            self.assertEqual((r.win, r.finalTime), (0, 19500))
+
     def test_three_bosses_two_difficulties_both_native_tiers(self):
         for case in CASES:
             for difficulty in DIFFICULTIES:
-                for tier, target in (('入门', 15), ('精通', 25)):
+                for tier, target in (('入门', 15), ('精通', 25), ('大师', 50)):
                     for progress in (1, target):
                         with self.subTest(boss=case[1], difficulty=difficulty, tier=tier, progress=progress):
                             message = honor(difficulty, tier=tier, target=target, progress=progress)

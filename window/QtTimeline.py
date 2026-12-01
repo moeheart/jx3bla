@@ -1,6 +1,7 @@
 """Qt timelines for boss mechanics and personal replays. Times in the view are milliseconds."""
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from html import escape
 from functools import lru_cache
@@ -136,7 +137,7 @@ def bands(replay, start, duration, occ):
 
 
 def _field(obj, key, default=None):
-    return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
+    return obj.get(key, default) if isinstance(obj, Mapping) else getattr(obj, key, default)
 
 
 def cooldown_intervals(uses, duration, icons=None):
@@ -196,27 +197,31 @@ def _observations(records):
         yield Observation(time, str(skill), name, kind, events, targets)
 
 
-def timeline_data(actor, player):
+def timeline_data(actor, player, *, mask=False):
     """Copy only display fields. The analysed actor and the upload payload stay untouched."""
     history = _field(actor, "bh", None)
     people = _field(actor, "occResult", {}) or {}
     entry = people.get(player, {})
     result = entry.get("result", {})
     overall = result.get("overall") or {}
-    config = _field(_field(actor, "config", None), "item", {}) or {}
-    masked = any(str(flag).lower() in ("1", "true") for flag in
-                 (_field(actor, "mask", None), config.get("general", {}).get("mask"), overall.get("mask")))
     roster = _field(_field(_field(actor, "bld", None), "info", None), "player", {}) or {}
     player_names = {key: _field(obj, "name") for key, obj in roster.items() if _field(obj, "name", None)}
     player_names.update(_field(actor, "playerNames", {}) or {})
     names = {str(name).strip('"') for name in player_names.values()}
-    names.update(str(row["name"]).strip('"') for row in (_field(actor, "statDict", []) or [])
-                 if isinstance(row, dict) and row.get("name"))
+    for row in _field(actor, "statDict", []) or []:
+        if isinstance(row, Mapping) and row.get("name"):
+            names.add(str(row["name"]).strip('"'))
+        elif isinstance(row, (list, tuple)) and row:
+            names.add(str(row[0]).strip('"'))
     names.update(str(name).strip('"') for name in people)
+    for section in ("healer", "dps"):
+        for row in (result.get(section) or {}).get("table", ()):
+            if isinstance(row, Mapping):
+                names.add(str(row.get("sourceName") or row.get("name") or "").strip('"'))
     if overall.get("playerID"):
         names.add(str(overall["playerID"]).strip('"'))
     personal_names = sorted((n for n in names if n), key=len, reverse=True)
-    pattern = re.compile("|".join(map(re.escape, personal_names))) if masked and personal_names else None
+    pattern = re.compile("|".join(map(re.escape, personal_names))) if mask and personal_names else None
 
     def display(value):
         value = str(value or "").strip('"')
@@ -230,9 +235,10 @@ def timeline_data(actor, player):
     else:
         replay = result.get("replay") or {}
         if not replay:
-            if not hasattr(actor, "personalTimelines") and hasattr(actor, "bld"):
-                actor.personalTimelines = build_personal_timelines(actor)
-            saved = (_field(actor, "personalTimelines", {}) or {}).get(player, [])
+            timelines = _field(actor, "personalTimelines", None)
+            if timelines is None and hasattr(actor, "bld"):
+                timelines = build_personal_timelines(actor)
+            saved = (timelines or {}).get(player, [])
             observations = list(_observations(saved))
             if observations and history is not None:
                 log = _field(history, "log", {})
@@ -312,7 +318,7 @@ def timeline_data(actor, player):
             detail.append(display(row["description"]))
         target = target or row.get("targetName")
         if target:
-            detail.append("目标 " + ("队员" if masked else display(target)))
+            detail.append("目标 " + ("队员" if mask else display(target)))
         for field, caption in (("healeff", "有效治疗"), ("damageeff", "有效伤害")):
             if row.get(field):
                 detail.append(f"{caption} {number(row[field]):,.0f}")
@@ -1076,8 +1082,8 @@ class PersonalCanvas(TimelineCanvas):
 
 class TimelineView(QWidget):
     @classmethod
-    def from_actor(cls, actor, player=None, parent=None, *, compact=False):
-        view = cls(*timeline_data(actor, player), team=player is None, parent=parent, compact=compact)
+    def from_actor(cls, actor, player=None, parent=None, *, compact=False, mask=False):
+        view = cls(*timeline_data(actor, player, mask=mask), team=player is None, parent=parent, compact=compact)
         boss = _field(actor, "bossAnalyseName") or (_field(actor, "detail", {}) or {}).get("boss")
         if boss:
             view.title = f"{boss} · {view.title}"

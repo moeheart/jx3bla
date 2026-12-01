@@ -5,6 +5,7 @@ from replayer.boss.luoyangzhizhan.WinEvidence import LuoyangWinEvidence
 from replayer.boss.luoyangzhizhan.FirstThreeDowntime import FirstThreeDowntime
 from replayer.boss.luoyangzhizhan.LuoyangEvidence import (
     npc_matches, record_target_damage, record_reflected_target_damage, record_call_buff, set_confirmed_win,
+    is_ten_player, boss_chest,
     record_environment, record_hit, record_phase, record_shout, finalize_evidence, render_boss_window,
 )
 
@@ -53,6 +54,11 @@ class TuliHeshunReplayer(GeneralReplayer):
     def initBattle(self):
         super().initBattle()
         self.activeBoss = "突利和顺"
+        self.tenPlayer = is_ten_player(self)
+        if self.tenPlayer:
+            self.MAIN = ("137976",)
+            self.SOURCES = self.MAIN + self.SOURCES
+        self.lastMainDamage = None
         self.detail["heroic"] = any(npc_matches(self, npc_id, ("139360",)) for npc_id in self.bld.info.npc)
         self.victoryEvidence = LuoyangWinEvidence(self, self.activeBoss, self.MAIN)
         self.initPhase(4, 1)
@@ -68,7 +74,7 @@ class TuliHeshunReplayer(GeneralReplayer):
     def analyseSecondStage(self, event):
         self.victoryEvidence.observe(event)
         if event.dataType in ("Scene", "Death"):
-            if npc_matches(self, event.id, ("140044", "140085")) and (event.dataType == "Death" or event.enter):
+            if boss_chest(self, event, "140026", ("140044", "140085")):
                 set_confirmed_win(self, event.time, "突利和顺专属宝箱")
             elif event.dataType == "Death" and npc_matches(self, event.id, self.MAIN):
                 set_confirmed_win(self, event.time, "突利和顺本体重伤")
@@ -87,6 +93,8 @@ class TuliHeshunReplayer(GeneralReplayer):
             record_reflected_target_damage(self, event, {"bossDamage": self.MAIN})
             if npc_matches(self, event.target, self.MAIN):
                 record_target_damage(self, event, "bossDamage")
+                if event.caster in self.statDict and event.damageEff > 0:
+                    self.lastMainDamage = event.time
             if npc_matches(self, event.caster, self.SOURCES):
                 record_environment(self, event, self.ENVIRONMENT)
                 hits = {"45493": ("surgeHits", "玄溟奔涌"), "46024": ("fireHits", "玄溟之火"),

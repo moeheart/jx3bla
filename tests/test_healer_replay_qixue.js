@@ -8,6 +8,30 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../static/HealerReplay.js'), 'utf8');
 const talentBlock = source.split('//part 4')[1].split('//part 5')[0];
 
+test('Xiangzhi skill cards use the coverage population recorded by the replay', () => {
+    const start = source.indexOf('var skillPanel =');
+    const block = source.slice(start, source.indexOf("$('.stat-rank').on", start));
+    for (const [meihua, general, expected] of [
+        [{raidCover: 0}, {}, ['raidCover']],
+        [{cover: 0.42}, {ZhuangzhouDPS: 123}, ['cover', 'ZhuangzhouDPS']],
+        [{}, {}, []],
+    ]) {
+        const fields = [];
+        class Card {
+            setSingle(type, title, group, field) {
+                if (['cover','raidCover','ZhuangzhouDPS'].includes(field) && ['meihua','general'].includes(group))
+                    fields.push(field);
+            }
+            setImage() {}
+            setDouble() {}
+            export() {}
+        }
+        vm.runInNewContext(block, {occ: 'xiangzhi', resObj: {skill: {meihua, general}},
+                                  rankObj: {}, $: () => ({}), SingleSkillDisplayer: Card});
+        assert.deepEqual(fields, expected);
+    }
+});
+
 test('downloaded channel cards join cast counts and ranks without changing older reports', () => {
     const skill = {zhi: {ticks: 79, HPS: 1000}, zhiCast: {num: 22}, dgsn: {num: 41}};
     const embedded = {zhi: {HPS: {percent: 42}}, zhiCast: {num: {percent: 59}}};
@@ -40,6 +64,59 @@ test('a missing population has no ranking tooltip while a genuine zero percentil
     }
     assert.deepEqual(renderRank('num'), {});
     assert.deepEqual(renderRank('delay'), {color: '#aaaaaa', class: 'stat-rank', percent: 0, num: 12});
+});
+
+test('online healer table shows standard parameters and ranks only the active player', () => {
+    const labels = [];
+    const ranked = [];
+    const radios = [];
+    const detailVisibility = [];
+    const guideHidden = [];
+    function element(selector) {
+        return {
+            text(value) { labels.push(value); return this; },
+            find() { return this; }, first() { return this; },
+            addClass() { return this; }, appendTo() { return this; },
+            prependTo() { return this; }, empty() { return this; },
+            prop(name, value) {
+                if (selector === '#healing-guide' && name === 'hidden') guideHidden.push(value);
+                return this;
+            },
+            toggle(value) { detailVisibility.push(value); return this; },
+            on(event, callback) { radios.push(callback); return this; }
+        };
+    }
+    const resObj = {overall: {playerID: '我', boss: '田承嗣'}, healer: {
+        thps: {halfLifeSeconds: 50, share: .2, namedSkill: {'春泥护花（减伤）': {sum: 15, num: 1, percent: 1}}}, thpsCustom: {halfLifeSeconds: 3, share: 1},
+        rhpsModelRevision: 2, table: [
+            {name: '我', thps: 321, rhps: 222, hps: 30, ohps: 87, healEff: 23, heal: 70},
+            {name: '另一人', thps: 113, rhps: 88, healEff: 20, heal: 50},
+            {name: '*我（剑2）', occ: '2h', rhps: 415, thps: 456, sourceName: '我'},
+        ]
+    }};
+    vm.runInNewContext(source.split('//part 3')[1].split('//part 4')[0], {
+        $: element, resObj, getSkillPercent: (_, key) => key, applySkillRank: (_, key) => ranked.push(key)
+    });
+    assert.ok(labels.includes('标准 tHPS（半衰期 50 秒，q=0.2）'));
+    assert.ok(labels.includes(321) && labels.includes(113));
+    assert.ok(!labels.includes(415) && !labels.includes('*我（剑2）'));
+    assert.ok(labels.includes('查看全程') && labels.includes('查看剑2') && !labels.includes('查看剑1'));
+    assert.deepEqual(ranked, ['rhps', 'thps', 'hps', 'ohps']);
+    assert.ok(labels.includes('春泥护花（减伤）') && labels.includes('100.0%'));
+    assert.ok(labels.includes(30) && labels.includes(20) && !labels.includes(23));
+    labels.length = 0;
+    radios[1]();
+    assert.deepEqual(labels, ['玩家名', 'rHPS', 'tHPS', '我', 415, 456]);
+    assert.deepEqual(ranked, ['rhps', 'thps', 'hps', 'ohps']);
+    assert.deepEqual(detailVisibility, [true, false]);
+    assert.deepEqual(guideHidden, [false, false]);
+    for (const [healer, hidden] of [[{}, true], [{rhpsModelRevision: 2}, false],
+                                    [{thps: {halfLifeSeconds: 20, share: .2}}, false]]) {
+        vm.runInNewContext(source.split('//part 3')[1].split('//part 4')[0], {
+            $: element, resObj: {overall: {}, healer}
+        });
+        assert.equal(guideHidden.at(-1), hidden);
+    }
 });
 
 function render(qixue, elements) {

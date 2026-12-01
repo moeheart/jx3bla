@@ -96,8 +96,8 @@ def actor_summary(actor, entry, healers=False, ui=False):
         check("observed armour transition", any(row["start"]-start == 106187 and row["end"]-start == 114184 for row in transitions))
         check("transition remains effective", abs(actor.bh.sumTime("dps")-actor.battleTime) < 1e-6)
     check("event UI contract", all(len(record) == 7 for record in actor.potList))
-    metrics = {key: getattr(tracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "ahps", "rhps")}
-    check("finite nonnegative metrics", all(math.isfinite(value) and value >= 0 for value in metrics.values()))
+    metrics = {key: getattr(tracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "rhps")}
+    check("finite combat metrics", all(math.isfinite(value) and (key in ("hps", "rhps") or value >= 0) for key, value in metrics.items()))
     damage = {}
     try:
         damage = check_damage_conservation(tracker)

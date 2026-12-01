@@ -1,20 +1,21 @@
 """Heroic replay receipt through the real client and Flask protocol, offline.
 
 Set JX3BLA_HEROIC_LOG_DIR to exercise the optional 2026-11-13 local logs.
-SQL and replay files are isolated in memory; no player data leaves the machine.
+SQL is simulated and replay files use a private temporary directory.
 """
 import copy
 import csv
 import ast
+import gzip
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
-from urllib.parse import parse_qs
 
 import test_server_collection as fixtures
 
@@ -76,22 +77,32 @@ class HeroicUploadTests(unittest.TestCase):
     validation_results = []
 
     def setUp(self):
+        from tools.HealingRank import healing_revision_change
+        from tools.RecordQuality import load_record_quality
+
         fixtures.ServerCollectionTests.setUp(self)
         self.cursor = HeroicReceiptCursor()
         self.db.cursor.return_value = self.cursor
+        storage = Path(self.stack.enter_context(TemporaryDirectory()))
+        for directory in ("ActorStat", "ReplayProStat"):
+            (storage / "database" / directory).mkdir(parents=True)
         self.files = {}
 
         def read_file(path, mode="r", **kwargs):
-            if path not in self.files:
-                raise FileNotFoundError(path)
-            data = self.files[path]
-            return io.BytesIO(data) if "b" in mode else io.StringIO(data.decode("utf-8"))
+            return open(storage / path, mode, **kwargs)
 
+        def write_file(path, contents):
+            self.real_atomic_writer(storage / path, contents)
+            self.files[path] = contents
+
+        # Both duplicate checks use file metadata as well as bytes. Let the
+        # real readers see the same stored file even when the process cwd is the repository.
         self.stack.enter_context(patch.object(self.server, "open", side_effect=read_file, create=True))
-        self.stack.enter_context(patch.object(self.server, "_atomic_write_statistics",
-                                             side_effect=self.files.__setitem__))
+        self.stack.enter_context(patch.object(self.server, "_atomic_write_statistics", side_effect=write_file))
         self.stack.enter_context(patch.object(self.server, "load_record_quality",
-            side_effect=lambda path: self.server.get_record_quality(json.loads(self.files[path]))))
+            side_effect=lambda path, *args: load_record_quality(storage / path, *args)))
+        self.stack.enter_context(patch.object(self.server, "healing_revision_change",
+            side_effect=lambda path, *args: healing_revision_change(storage / path, *args)))
 
     def _upload(self, window):
         from MainWindow import get_upload_timeout
@@ -99,14 +110,13 @@ class HeroicUploadTests(unittest.TestCase):
         received = []
         sizes = []
 
-        def local_upload(url, *, data, timeout):
-            self.assertEqual(url, "offline://heroic/uploadCombinedData")
-            self.assertEqual(timeout, get_upload_timeout(len(data)))
-            form = parse_qs(data.decode("utf-8"))
-            response = self.client.post("/uploadCombinedData", data={"jdata": form["jdata"][0]})
+        def local_upload(request, *, timeout):
+            self.assertEqual(request.full_url, "offline://heroic/uploadCombinedData")
+            self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(request.data))))
+            response = self.client.post("/uploadCombinedData", data=request.data, headers=dict(request.header_items()))
             self.assertEqual(response.status_code, 200)
             received.append(response.get_json())
-            sizes.append(len(data))
+            sizes.append(len(request.data))
             return io.BytesIO(response.data)
 
         pending_ids = [row["id"] for row in window.uploadData]
@@ -146,7 +156,7 @@ class HeroicUploadTests(unittest.TestCase):
         expected = json.loads(json.dumps(replay["statistics"]))
         expected["overall"]["shortID"] = row[8]
         self.assertEqual(raw, expected)
-        self.assertEqual(result["quality"], self.server.get_record_quality(expected))
+        self.assertEqual(result["quality"], self.server.ranking_quality(expected, MAP, "161", battle_id=battle["hash"]))
         self.assertEqual(ast.literal_eval(result["teammate"]), dict(peers))
 
     def test_heroic_receipt_preserves_quality_and_public_replay_ids(self):
@@ -158,10 +168,11 @@ class HeroicUploadTests(unittest.TestCase):
         for index, (_, boss) in enumerate(LOGS):
             battle = self.battle(MAP, 1794576000)
             battle.update(boss=boss, hash="heroic-battle-%d" % index)
-            battle["statistics"]["act"] = {"rdpsStatus": {"status": "incomplete", "staticAttributes": "available"}}
+            battle["statistics"]["act"] = {"rdpsStatus": {"status": "incomplete", "staticAttributes": "available"},
+                                          "rhps": {"modelRevision": 2}}
             record = self.replay(MAP, 1794576000)
             record.update(boss=boss, hash="heroic-replay-%d" % index, battleID=battle["hash"])
-            record["statistics"]["overall"].update(map=MAP, boss=boss,
+            record["statistics"]["overall"].update(map=MAP, boss=boss, rhpsModelRevision=2,
                 attributeStatus={"status": "incomplete", "staticAttributes": "available"})
             window.addUploadData({"type": "replay", "data": record, "anchor": copy.deepcopy(record["statistics"])})
             window.addUploadData({"type": "battle", "data": battle, "anchor": None})
@@ -181,12 +192,18 @@ class HeroicUploadTests(unittest.TestCase):
         self.assertEqual(bosses["available"], 1)
         self.assertEqual(set(bosses["result"]), {boss for _, boss in LOGS})
         for map_name, map_id in ((MAP, "836"), (fixtures.MAPS["835"], "835")):
-            with self.subTest(map=map_name), patch.object(self.cursor, "fetchall", return_value=[]):
+            with self.subTest(map=map_name), patch.object(self.cursor, "fetchall", return_value=[]), \
+                    patch.object(self.cursor, "execute", wraps=self.cursor.execute) as execute:
                 result = self.client.get("/getRank", query_string={
                     "map": map_name, "boss": "史朝义", "occ": "lingsu", "gameEdition": "161"}).get_json()
                 self.assertEqual(result["available"], 1)
-                self.assertIn('mapdetail = "%s"' % map_name, self.cursor.last)
-                self.assertIn('gameEdition = "161"', self.cursor.last)
+                sql, (aliases, boss, occ, edition) = execute.call_args.args
+                self.assertIn("mapdetail IN %s", sql)
+                self.assertIn("gameEdition=%s", sql)
+                self.assertIn(map_name, aliases)
+                self.assertIn(map_id, aliases)
+                self.assertNotIn("835" if map_id == "836" else "836", aliases)
+                self.assertEqual((boss, occ, edition), ("史朝义", "lingsu", "161"))
                 result = self.client.get("/getHoFRank", query_string={
                     "map": map_name, "boss": "史朝义", "orderby": "speedrun"}).get_json()
                 self.assertEqual(result["available"], 1)

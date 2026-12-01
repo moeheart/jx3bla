@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 import os
 import re
+from Constants import HEALING_GUIDE_URL
 from tools.Functions import *
 import threading
 from tkinter import messagebox
@@ -12,6 +13,7 @@ from tools.StaticJson import *
 from functools import partial
 from replayer.TableConstructor import ToolTip
 from window.Window import Window
+from window.SwordHealingView import healer_name, healing_players, sword_number, sword_numbers
 from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
 from tools.RecordQuality import is_effect_warning_only
 import webbrowser
@@ -29,14 +31,24 @@ class CombatTrackerWindow(Window):
         self.setPlayer(id, stat)
 
     def show_right_help(self):
-        if self.stat in ["rhps", "hps", "ahps", "ohps"]:
-            url = "https://www.jx3box.com/bps/43357"
-            webbrowser.open(url)
+        explanations = {
+            "thps": "按同一目标的掉血与治疗时间匹配，使用首领和难度指定的标准半衰期和份额。",
+            "hps": "按游戏治疗面板统计有效治疗。",
+            "ohps": "统计含溢出的总治疗。",
+        }
+        if self.stat == "rhps":
+            revision = self.data.get("modelRevision", 1)
+            if revision >= 5:
+                detail = "按每名受击队员的承伤确定窗口。窗内的普通治疗按各治疗者的治疗原量占比分配贡献，包括过量治疗。"
+            elif revision >= 2:
+                detail = "按每名受击队员的承伤确定窗口。各治疗者分别按虚拟血条能补的缺口计算治疗量，再按比例分配贡献。"
+            else:
+                detail = "本场采用早期 rHPS 算法，按队员的掉血与回满状态结算团队治疗贡献。"
+            messagebox.showinfo(title=self.rightTitle.cget("text"), message=detail)
+        elif self.stat in explanations:
+            messagebox.showinfo(title=self.rightTitle.cget("text"), message=explanations[self.stat])
         elif self.stat in ["rdps", "ndps", "mrdps", "mndps"]:
             url = "https://www.jx3box.com/bps/48857"
-            webbrowser.open(url)
-        elif self.stat in ["chps"]:
-            url = "https://www.jx3box.com/bps/77102"
             webbrowser.open(url)
         else:
             messagebox.showinfo(title='注意', message="暂时没有详细说明！")
@@ -46,35 +58,30 @@ class CombatTrackerWindow(Window):
         使左半部分显示指定的统计类型.
         '''
         self.stat = stat
-        assert stat in ["rhps", "hps", "ahps", "ohps", "chps", "rdps", "ndps", "mrdps", "mndps"]
-        if stat == "rhps":
-            data = self.act.rhps
-            self.rightTitle.configure(text="rHPS")
-        elif stat == "hps":
-            data = self.act.hps
-            self.rightTitle.configure(text="HPS")
-        elif stat == "ahps":
-            data = self.act.ahps
-            self.rightTitle.configure(text="aHPS")
-        elif stat == "ohps":
-            data = self.act.ohps
-            self.rightTitle.configure(text="oHPS")
-        elif stat == "chps":
-            data = self.act.chps
-            self.rightTitle.configure(text="cHPS")
-        elif stat == "rdps":
-            data = self.act.rdps
-            self.rightTitle.configure(text="rDPS")
-        elif stat == "ndps":
-            data = self.act.ndps
-            self.rightTitle.configure(text="nDPS")
-        elif stat == "mrdps":
-            data = self.act.mrdps
-            self.rightTitle.configure(text="mrDPS")
-        elif stat == "mndps":
-            data = self.act.mndps
-            self.rightTitle.configure(text="mnDPS")
-        self.data = data
+        titles = {"rhps": "rHPS", "thps": "tHPS", "hps": "面板HPS", "ohps": "oHPS",
+                  "rdps": "rDPS", "ndps": "nDPS", "mrdps": "mrDPS", "mndps": "mnDPS"}
+        self.rightTitle.configure(text=titles[stat])
+        data = getattr(self.act, stat, {}) or {}
+        is_healing = stat in ("rhps", "thps")
+        if is_healing:
+            self.healingGuideButton.place(x=275, y=10)
+        else:
+            self.healingGuideButton.place_forget()
+        players = healing_players(data) if is_healing else data.get("player", {})
+        boss = getattr(getattr(self.act, "info", None), "boss", None)
+        is_tian = boss == "田承嗣" or getattr(self.act, "rhps", {}).get("swordAnalysisRevision")
+        numbers = sword_numbers(players.values()) if is_healing and is_tian else set()
+        sword = self.swordView.get() if numbers else 0
+        if sword and sword not in numbers:
+            sword = 0
+            self.swordView.set(0)
+        for n, button in getattr(self, "swordButtons", {}).items():
+            if numbers and (n == 0 or n in numbers):
+                button.grid(row=0, column=n)
+            else:
+                button.grid_remove()
+        self.data = dict(data, player={pid: row for pid, row in players.items()
+                                     if not is_healing or sword_number(row) == sword})
         estimated = data.get("status") == "estimated" or bool(data.get("estimatedPlayers"))
         if estimated or is_effect_warning_only(data):
             self.rightTitle.configure(text="%s：仅供参考" % self.rightTitle.cget("text"))
@@ -87,17 +94,17 @@ class CombatTrackerWindow(Window):
             self.table[0][0].configure(text="50级属性待校准")
             self.highlightPlayer = ""
         dataT = []
-        for key in data["player"]:
-            dataT.append([key, data["player"][key]])
-        dataT.sort(key=lambda x:-x[1]["sumPerSec"])
+        for key, row in self.data.get("player", {}).items():
+            dataT.append([key, row])
+        dataT.sort(key=lambda x: -x[1].get("sumPerSec", x[1].get("hps", 0)))
 
         max = 0
         maxID = ""
         highlightAppear = 0
 
-        for i in range(30):
+        for i in range(len(self.bars)):
             if i < len(dataT):
-                name = dataT[i][1]["name"]
+                name = healer_name(dataT[i][1]) if sword else dataT[i][1]["name"]
                 self.bars[i][0].configure(text=name)
                 if "hps" in dataT[i][1]:
                     value = dataT[i][1]["hps"]
@@ -107,7 +114,7 @@ class CombatTrackerWindow(Window):
                 if max == 0:
                     max = value
                     maxID = dataT[i][0]
-                rate = value / max
+                rate = value / max if max else 0
                 self.bars[i][1]['value'] = rate
                 occ = dataT[i][1]["occ"]
 
@@ -138,8 +145,10 @@ class CombatTrackerWindow(Window):
         data = self.data
         if id not in data["player"]:
             return
+        player = data["player"][id]
+        duration = player.get("adjustedTime", self.act.time) if sword_number(player) else self.act.time
         dataT = []
-        for key in data["player"][id]["namedSkill"]:
+        for key in data["player"][id].get("namedSkill", {}):
             dataT.append([key, data["player"][id]["namedSkill"][key]])
         dataT.sort(key=lambda x: -x[1]["sum"])
         for i in range(50):
@@ -150,7 +159,7 @@ class CombatTrackerWindow(Window):
                 self.table[i][1].configure(text="%d" % num)
                 sum = dataT[i][1]["sum"]
                 self.table[i][2].configure(text="%d" % sum)
-                sumPerSec = int(sum / self.act.time * 1000)
+                sumPerSec = int(sum / duration * 1000) if duration else 0
                 self.table[i][3].configure(text="%d" % sumPerSec)
                 percent = dataT[i][1]["percent"]
                 self.table[i][4].configure(text=parseCent(percent) + '%')
@@ -171,7 +180,7 @@ class CombatTrackerWindow(Window):
 
 
         # print(data["player"][id][show])
-        for key in data["player"][id][show]:
+        for key in data["player"][id].get(show, {}):
             dataT.append([key, data["player"][id][show][key]])
         dataT.sort(key=lambda x: -x[1]["sum"])
         for i in range(50):
@@ -196,7 +205,7 @@ class CombatTrackerWindow(Window):
                     self.table2[i][3].configure(text="N/A")
                 else:
                     self.table2[i][2].configure(text="%d" % sum)
-                    sumPerSec = int(sum / self.act.time * 1000)
+                    sumPerSec = int(sum / duration * 1000) if duration else 0
                     self.table2[i][3].configure(text="%d" % sumPerSec)
 
                 percent = dataT[i][1].get("percent", -1)
@@ -211,7 +220,7 @@ class CombatTrackerWindow(Window):
                 self.table2[i][3].configure(text="")
                 self.table2[i][4].configure(text="")
 
-        for i in range(30):
+        for i in range(len(self.bars)):
             if self.bars[i][3] == id:
                 self.bars[i][0].configure(bg='#777777')
                 self.bars[i][2].configure(bg='#777777')
@@ -220,9 +229,10 @@ class CombatTrackerWindow(Window):
                 self.bars[i][2].configure(bg='#f0f0f0')
         self.highlightPlayer = id
 
-        sumTime = parseTime(data["player"][id]["sumTime"] / 1000)
-        effectiveTime = parseTime(data["player"][id]["effectiveTime"] / 1000)
-        adjustedTime = parseTime(data["player"][id]["adjustedTime"] / 1000)
+        effective = data.get("effectiveTime", self.act.time)
+        sumTime = parseTime(player.get("sumTime", self.act.time) / 1000)
+        effectiveTime = parseTime(player.get("effectiveTime", effective) / 1000)
+        adjustedTime = parseTime(player.get("adjustedTime", effective) / 1000)
         self.middleLabel.configure(text="总时间：%s  有效时间：%s  调整时间：%s" % (sumTime, effectiveTime, adjustedTime))
 
     def loadWindow(self):
@@ -241,7 +251,7 @@ class CombatTrackerWindow(Window):
         if estimated:
             warnings.append(status.get("warning", EQUIPMENT_FALLBACK_WARNING))
         if is_effect_warning_only(status):
-            warnings.append("部分装备特效尚未核验；rDPS 与表现分按现有模型计算，仅供参考。")
+            warnings.append("部分装备特效尚未核验，rDPS 按现有模型估算。")
         elif status.get("status") == "incomplete" and status.get("reason"):
             warnings.append(status["reason"])
         self.attributeWarningLabel = tk.Label(window, text="\n".join(warnings), fg="#995500",
@@ -257,27 +267,23 @@ class CombatTrackerWindow(Window):
 
         frameButtons = tk.Frame(frameUp, width=560, height=50)
         frameButtons.place(x=0, y=0)
+        choices = tk.Frame(frameButtons)
+        choices.place(x=30, y=0)
+        self.swordView = tk.IntVar(master=window)
+        self.swordButtons = {
+            n: tk.Radiobutton(choices, text=title, variable=self.swordView, value=n,
+                              command=lambda: self.setStat(self.stat))
+            for n, title in enumerate(("查看全程", "查看剑1", "查看剑2"))
+        }
 
-        f = partial(self.setStat, "rhps")
-        b = tk.Button(frameButtons, text='rHPS', height=1, command=f, bg='#00ff77')
-        ToolTip(b, "全称raid HPS，是综合考虑有效治疗量、化解、减伤、以及安全范围内的溢出治疗量后得到的值。\nrHPS与对团血的贡献程度完全成正比。在承伤与配置不变的情况下，使rHPS更高的手法就能使团血更稳。")
-        b.place(x=30, y=20)
-        f = partial(self.setStat, "hps")
-        b2 = tk.Button(frameButtons, text='HPS', height=1, command=f, bg='#00ff77')
-        ToolTip(b2, "与游戏中[有效HPS]接近的值。相比于插件的统计，其考虑了吸血、蛊惑等隐藏数值，因此与游戏中会有细微的不同。")
-        b2.place(x=80, y=20)
-        f = partial(self.setStat, "ahps")
-        b3 = tk.Button(frameButtons, text='aHPS', height=1, command=f, bg='#00ff77')
-        ToolTip(b3, "全称absorb HPS，包括化解、减伤、响应式治疗。游戏中的APS漏洞百出，而aHPS可以更准确地反应这些被抵消的伤害。")
-        b3.place(x=130, y=20)
-        f = partial(self.setStat, "ohps")
-        b4 = tk.Button(frameButtons, text='oHPS', height=1, command=f, bg='#00ff77')
-        ToolTip(b4, "全称over HPS，指包含溢出的治疗量，也即游戏中的虚条。oHPS与aHPS之和决定了承伤的上限。")
-        b4.place(x=180, y=20)
-        f = partial(self.setStat, "chps")
-        b9 = tk.Button(frameButtons, text='cHPS', height=1, command=f, bg='#00ff77')
-        ToolTip(b9, "全称critical HPS，指BOSS可能有血量压力期间的治疗量。cHPS决定了团队是否能平稳度过关键阶段。\n每个BOSS的cHPS区间有所不同，详见治疗心法复盘板块。")
-        b9.place(x=230, y=20)
+        for x, stat, title, description in (
+                (30, "rhps", "rHPS", "团队治疗贡献。点击右侧标题可查看本场采用的计分规则。"),
+                (80, "thps", "tHPS", "使用当前首领和难度的标准参数计算个人轴疗。"),
+                (130, "hps", "面板HPS", "游戏面板口径的有效治疗。"),
+                (180, "ohps", "oHPS", "包含溢出的总治疗。")):
+            button = tk.Button(frameButtons, text=title, height=1, command=partial(self.setStat, stat), bg='#00ff77')
+            ToolTip(button, description)
+            button.place(x=x, y=20)
         f = partial(self.setStat, "rdps")
         b5 = tk.Button(frameButtons, text='rDPS', height=1, command=f, bg='#ff7777')
         ToolTip(b5, "全称raid DPS，是将伤害值中的增益部分转移给增益来源后得到的值。\nrDPS可以反映各种增益的强度，并且适用于对比不同战斗中的表现。")
@@ -295,7 +301,9 @@ class CombatTrackerWindow(Window):
         ToolTip(b8, "全称main-target natrual DPS，是只考虑主目标的nDPS。\n如果有些阶段只能转火、打分身、打双目标，则这个阶段没有主目标。\n用于衡量单体与群攻的差别。")
         b8.place(x=440, y=20)
 
-        canvas = tk.Canvas(frameUp, width=560, height=650, scrollregion=(0, 0, 540, 25*30)) #创建canvas
+        rhps = getattr(self.act, "rhps", {}) or {}
+        row_count = max(30, len(rhps.get("player", {})))
+        canvas = tk.Canvas(frameUp, width=560, height=650)
         canvas.place(x=0, y=50)  # 放置canvas的位置
         frameBar = tk.Frame(canvas)  # 把frame放在canvas里
         frameBar.place(width=540, height=650) #frame的长宽，和canvas差不多的
@@ -303,7 +311,8 @@ class CombatTrackerWindow(Window):
         vbar.place(x=540, width=20, height=650)
         vbar.configure(command=canvas.yview)
         canvas.config(yscrollcommand=vbar.set)  # 设置
-        canvas.create_window((270, 25*30*0.5), window=frameBar)  #create_window
+        canvas.create_window((0, 0), window=frameBar, anchor="nw")
+        frameBar.bind("<Configure>", lambda event, area=canvas: area.configure(scrollregion=area.bbox("all")))
 
         s = ttk.Style()
         s.theme_use('clam')
@@ -315,7 +324,7 @@ class CombatTrackerWindow(Window):
 
         self.frameBar = frameBar
         self.bars = []
-        for i in range(30):
+        for i in range(row_count):
             frameSingleBar = tk.Frame(frameBar)
             name = tk.Label(frameSingleBar, text="placeholder", width=20)
             name.grid(row=0, column=0)
@@ -348,6 +357,8 @@ class CombatTrackerWindow(Window):
 
         b = tk.Button(frameDown, text='详细介绍', height=1, command=self.show_right_help)
         b.place(x=430, y=10)
+        self.healingGuideButton = tk.Button(frameDown, text='rHPS 与 tHPS 说明',
+                                           command=lambda: webbrowser.open(HEALING_GUIDE_URL))
 
         canvas = tk.Canvas(frameDown, width=560, height=350, scrollregion=(0, 0, 540, 24*50)) #创建canvas
         canvas.place(x=0, y=50)  # 放置canvas的位置

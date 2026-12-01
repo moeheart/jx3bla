@@ -8,7 +8,6 @@ from replayer.TableConstructorMeta import TableConstructorMeta
 from tools.Functions import *
 
 import tkinter as tk
-import os
 
 def parseBigNum(number):
     if int(number) == 0:
@@ -87,14 +86,6 @@ class AsaxinWindow(SpecificBossWindow):
 
 class AsaxinReplayer(SpecificReplayerPro):
 
-    def triviaWrite(self, type, id, time, content):
-        '''
-        向文件中写内容
-        '''
-        if self.config.item["general"]["trivia"]:
-            eventTime = (time - self.startTime + self.timeDelay) / 1000
-            self.triviaFile.write("%s %s %.1f %s\n" % (type, self.bld.info.getName(id), eventTime, content))
-
     def countFinal(self):
         '''
         战斗结束时需要处理的流程。包括BOSS的通关喊话和全团脱战。
@@ -114,18 +105,6 @@ class AsaxinReplayer(SpecificReplayerPro):
         for player in self.p2info:
             for npc in self.p2info[player]["damage"]:
                 self.statDict[player]["battle"]["P2AddEffective"] += self.p2info[player]["damage"][npc]
-
-        # 第一部分：战斗时间和死亡事件
-        # totalTime = (self.finalTime - self.startTime + self.timeDelay) / 1000
-        # self.triviaFile.write("Totaltime %.1f\n" % totalTime)
-        self.triviaWrite("Totaltime", "0", self.finalTime, "")
-
-        for player in self.statDict:
-            damageStr = str(self.statDict[player]["battle"])
-            self.triviaWrite("Statistics", player, self.finalTime, damageStr)
-
-        if self.config.item["general"]["trivia"]:
-            self.triviaFile.close()
 
     def getResult(self):
         '''
@@ -167,15 +146,6 @@ class AsaxinReplayer(SpecificReplayerPro):
         '''
 
         self.checkTimer(event.time)
-
-        # 检查血泉渡
-        toRemove = []
-        for player in self.drujRecord:
-            if event.time - self.drujRecord[player] > 10000:
-                self.triviaWrite("DrujFail", player, event.time, "")
-                toRemove.append(player)
-        for line in toRemove:
-            del self.drujRecord[line]
 
         # 检查巴赫曼誓约
         if (self.p2Bahman != 0 and event.time - self.p2Bahman > 1500) or (self.phase == 3 and self.p3check == 0):
@@ -288,33 +258,6 @@ class AsaxinReplayer(SpecificReplayerPro):
                     elif self.bld.info.getName(event.caster) in ["阴阵", "陰陣"]:
                         self.sexCal[event.target] -= 1
 
-                if event.id == "42602":  # 真理圣炎斩
-                    # eventTime = (event.time - self.startTime + self.timeDelay) / 1000
-                    # self.triviaFile.write("Semicircle %s %.1f\n" % (self.bld.info.getName(event.target), eventTime))
-                    self.triviaWrite("Semicircle", event.target, event.time, "")
-
-                if event.id == "42633":  # 原罪缚穴术
-                    # eventTime = (event.time - self.startTime + self.timeDelay) / 1000
-                    # self.triviaFile.write("Jump %s %.1f\n" % (self.bld.info.getName(event.target), eventTime))
-                    self.triviaWrite("Jump", event.target, event.time, "")
-
-                if event.id == "42961":  # 血泉渡单体击飞
-                    self.triviaWrite("Druj", event.target, event.time, "")
-                    self.drujRecord[event.target] = event.time
-
-                if event.id == "42963":  # 倾泻之欲
-                    if self.aesmaPlayer != "":
-                        self.triviaWrite("AesmaFail", self.aesmaPlayer, event.time, "")
-                        self.aesmaPlayer = ""
-
-                if event.id == "42964":  # 狂放之气
-                    if self.tarumatPlayer != "":
-                        self.triviaWrite("TarumatFail", self.tarumatPlayer, event.time, "")
-                        self.tarumatPlayer = ""
-
-                if event.id == "42975":  # 狂妄之击
-                    self.tarumatHit = 1
-
             else:
                 if event.caster in self.bld.info.player and event.caster in self.statDict:
                     # self.stat[event.caster][2] += event.damageEff
@@ -374,29 +317,6 @@ class AsaxinReplayer(SpecificReplayerPro):
                         if key in self.bhInfo or self.debug:
                             self.bh.setEnvironment(event.id, skillName, "341", event.time, 0, 1, "玩家获得气劲", "buff")
 
-            if event.id == "32181" and event.stack == 1:  # 达埃瓦献祭
-                # eventTime = (event.time - self.startTime + self.timeDelay) / 1000
-                # self.triviaFile.write("Semicircle %s %.1f\n" % (self.bld.info.getName(event.target), eventTime))
-                self.triviaWrite("Daeva", event.target, event.time, "")
-
-            if event.id == "32636" and event.stack == 1 and self.killAppear == 0:  # 戮影注视
-                self.killAppear = 1
-                self.triviaWrite("AkaManah", event.target, event.time, "")
-
-            if event.id == "32103" and event.stack == 0:  # 血凝
-                if event.target in self.drujRecord:
-                    del self.drujRecord[event.target]
-
-            if event.id == "32104" and event.stack == 10 and self.aesmaAppear == 0:  # 倾泻之欲
-                self.aesmaAppear = 1
-                self.aesmaPlayer = event.target
-                self.triviaWrite("Aesma", event.target, event.time, "")
-
-            if event.id == "32263" and event.stack == 1 and self.tarumatAppear == 0:  # 傲气
-                self.tarumatAppear = 1
-                self.tarumatPlayer = event.target
-                self.triviaWrite("Tarumat", event.target, event.time, "")
-
             # if event.id == "28050":  # 红宝石
             #     if event.stack == 1:
             #         self.bh.setCall("28050", "红宝石", "2654", event.time, 5000, event.target, "红宝石点名")
@@ -412,7 +332,6 @@ class AsaxinReplayer(SpecificReplayerPro):
         elif event.dataType == "Shout":
             if event.content in ['"迷途的羔羊……摆脱伪神的蛊惑吧！"', '"迷途的羔羊……擺脫偽神的蠱惑吧！"']:
                 self.bh.setBadPeriod(self.startTime, event.time - 1000, True, True)
-                self.timeDelay = 0 - (event.time - self.startTime)
             elif event.content in ['"不……不想死……叫……叫太医……"', '"不……不想死……叫……叫太醫……"']:
                 self.win = 1
                 self.bh.setBadPeriod(event.time, self.finalTime, True, True)
@@ -429,7 +348,6 @@ class AsaxinReplayer(SpecificReplayerPro):
                 self.changePhase(event.time,0)
                 self.changePhase(event.time + 19000, 2)
                 self.bh.setBadPeriod(event.time, event.time + 19000, True, False)
-                self.timeDelay = 190000 - (event.time - self.startTime)
             elif event.content in ['"尔等可知，灵魂本无阴阳！"', '"爾等可知，靈魂本無陰陽！"']:
                 pass
             elif event.content in ['"吾神最忠实的信徒啊，在此浮现尔等的身影吧！"', '"吾神最忠實的信徒啊，在此浮現爾等的身影吧！"']:
@@ -444,7 +362,6 @@ class AsaxinReplayer(SpecificReplayerPro):
                 self.changePhase(event.time,0)
                 self.changePhase(event.time + 17000, 3)
                 self.bh.setBadPeriod(event.time, event.time + 17000, True, False)
-                self.timeDelay = 452000 - (event.time - self.startTime)
             elif event.content in ['"黑暗之神安哥拉……借汝神力供我驱策。"', '"黑暗之神安哥拉……藉汝神力供我驅策。"']:
                 if event.time - self.eyeActiveTime > 10000:
                     self.eyeActiveTime = event.time
@@ -463,15 +380,6 @@ class AsaxinReplayer(SpecificReplayerPro):
                 pass
             elif event.content in ['"以黑暗主宰之名！逐其傲气纵横！塔鲁马特！"', '"以黑暗主宰之名！逐其傲氣縱橫！塔魯馬特！"']:
                 pass
-            elif event.content in ['"这令人憎恶的光芒！"', '"這令人憎噁的光芒！"']:
-                if self.tarumatHit == 0:
-                    self.triviaWrite("TarumatPerfect", self.tarumatPlayer, event.time, "")
-                self.aesmaAppear = 0
-                self.tarumatAppear = 0
-                self.aesmaPlayer = ""
-                self.tarumatPlayer = ""
-                self.tarumatHit = 0
-
             elif event.content in ['"黑暗君临……"', '"黑暗君臨……"']:
                 pass
             elif event.content in ['"以黑暗主宰之名！浊其阴阳两极！图里兹！"', '"以黑暗主宰之名！濁其陰陽兩極！圖裡茲！"']:
@@ -529,10 +437,6 @@ class AsaxinReplayer(SpecificReplayerPro):
             if event.id in self.bld.info.npc and self.bld.info.getName(event.id) in ["阿萨辛"]:
                 self.win = 1
                 self.bh.setBadPeriod(event.time, self.finalTime, True, True)
-            if event.id in self.bld.info.player:
-                # deathTime = (event.time - self.startTime + self.timeDelay) / 1000
-                # self.triviaFile.write("Dead %s %.1f\n" % (self.bld.info.getName(event.id), deathTime))
-                self.triviaWrite("Dead", event.id, event.time, "")
             # if event.id in self.p2npc and self.p2npc[event.id]["status"] == 1:
             #     print("npcSuccess", event.id)
             #     # NPC成功处理
@@ -731,22 +635,6 @@ class AsaxinReplayer(SpecificReplayerPro):
             self.sexCal[line] = 0
             self.p2info[line] = {"history": {}, "damage": {}}
 
-        self.startTimeStamp = self.bld.info.battleTime
-
-        if self.config.item["general"]["trivia"]:
-            if not os.path.exists("triviaResult"):
-                os.makedirs("triviaResult")
-            self.triviaFileName = "triviaResult/%s.txt" % self.startTimeStamp
-            self.triviaFile = open(self.triviaFileName, "w", encoding="utf-8")
-
-        self.timeDelay = 0
-        self.killAppear = 0
-        self.drujRecord = {}
-        self.aesmaAppear = 0
-        self.tarumatAppear = 0
-        self.tarumatHit = 0
-        self.aesmaPlayer = ""
-        self.tarumatPlayer = ""
         self.p3check = 0
 
     def __init__(self, bld, occDetailList, startTime, finalTime, battleTime, bossNamePrint, config):

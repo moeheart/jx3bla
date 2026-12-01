@@ -74,6 +74,7 @@ class ServerCollectionTests(unittest.TestCase):
         self.stack.enter_context(patch.object(self.server.app, 'dbname', 'mock-user', create=True))
         self.stack.enter_context(patch.object(self.server.app, 'dbpwd', 'mock-password', create=True))
         self.stack.enter_context(patch.object(self.server.app, 'percent_data', self.server._Percentiles('0')))
+        self.stack.enter_context(patch.object(self.server, '_published_percentiles', lambda: self.server.app.percent_data))
         self.cursor = RecordingCursor()
         self.db = MagicMock()
         self.db.cursor.return_value = self.cursor
@@ -237,6 +238,7 @@ class ServerCollectionTests(unittest.TestCase):
                 response = self.client.get("/showReplayPro.html", query_string={"id": identifier})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.mimetype, "text/html")
+            self.assertIn('href="https://jx3healingcodex.moeheart.cn/chapters/rhps-and-thps"', response.get_data(as_text=True))
             self.assertEqual(query.call_args.args[1], params)
             page = response.get_data(as_text=True)
             data = json.loads(re.search(r"const resObj = (.*);", page)[1])
@@ -290,6 +292,7 @@ class ServerCollectionTests(unittest.TestCase):
                 row[0:4] = ['测试服', '测试侠士', 'lingsu', 95]
                 row[5:9] = [MAPS[map_id], '史朝义', 'rank-hash', 101]
                 row[10:12] = ['8.16.0', self.server.parseEdition('8.16.0')]
+                row[22] = data['skill']['general']['rdps']
                 row[31] = edition
                 records.append(row)
         with patch.object(self.rank, 'open', mock_open(read_data=json.dumps(data)), create=True):
