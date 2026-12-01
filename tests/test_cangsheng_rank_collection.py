@@ -94,7 +94,8 @@ class CangshengRankCollectionTests(unittest.TestCase):
                 updatePercent(table, cursor, self.captured_candidates(records, stage), stage)
                 staged = cursor.executemany.call_args.args[1]
                 self.assertEqual([(row[0], row[-4]) for row in staged], [("calibrated", 50)])
-                self.assertIn("UPDATE ReplayProStat r JOIN", cursor.execute.call_args.args[0])
+                self.assertIn("STRAIGHT_JOIN ReplayProStat r FORCE INDEX(PRIMARY) ON r.hash = p.hash",
+                              cursor.execute.call_args.args[0])
 
     def test_daily_updates_freeze_other_raids_and_legacy_stages(self):
         cursor = Mock()
