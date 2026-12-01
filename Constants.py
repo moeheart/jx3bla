@@ -3,8 +3,8 @@
 
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
-EDITION = "8.16.8"
-ANNOUNCEMENT = "蓝奏云下载密码：1234。8.16.8 更新：完善英雄洛阳五首领技能轴、统计与转阶段无效时间，修复二、四、五号通关漏判；补齐已核验套装、武器及附魔特效，恢复完整装备记录的表现分与rDPS排名，未核验特效保留提示并继续复盘；修复战斗主表居中及人数显示、奇穴加载、治疗时间轴滚动和关闭窗口时崩溃。旧记录需重新分析上传。仅适用于10月29日后的50级正式服数据。"
+EDITION = "9.0.0"
+ANNOUNCEMENT = "剑三警长 9.0 正式版已发布。新版桌面支持批量与实时复盘、历史记录和本地名称打码。团队复盘更新了 rDPS 和 rHPS，并可查看衡量治疗时机的 tHPS。可在设置中开启茗伊战斗统计回写，也可在主界面一键补齐各角色的茗伊日志选项。左下角新增掉率推算，确认贡献有效掉落后可查看七天洛阳之战统计。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

@@ -19,6 +19,7 @@ from data.ReplayLibrary import ReplayLibrary, discover_recorder_profiles, finger
 from data.ReplaySession import AnalysisCancelled, REPLAY_STAGES, ReplaySession, display_result
 from data.RecountWriteback import RecountWriteback, encounter_identity, scope_allowed
 from tools.ResourcePath import get_resource_path, get_writable_path
+from window.QtMingyiSettings import MingyiSettingsRow
 
 
 STYLE = """
@@ -122,13 +123,16 @@ def _saved_recorder(profiles, general):
 
 class StableLogs:
     """Report every changed file once, after its size and timestamp settle."""
-    def __init__(self, folder, suffix):
+    def __init__(self, folder, suffix, *, wait_for_folder=False):
         self.folder, self.suffix = Path(folder), suffix
-        self.previous = self.scan()
+        self.wait_for_folder = wait_for_folder
+        self.previous = {} if wait_for_folder else self.scan()
         self.delivered = self.previous.copy()
 
     def scan(self):
         entries = {}
+        if self.wait_for_folder and not self.folder.exists():
+            return entries
         for path in self.folder.iterdir():
             if path.name.lower().endswith(self.suffix) and path.is_file():
                 try:
@@ -261,7 +265,7 @@ class DesktopWindow(QMainWindow):
         brand = QLabel('剑三警长')
         brand.setObjectName('brand')
         sidebar.addWidget(brand)
-        version = QLabel('9.0 界面预览')
+        version = QLabel(EDITION)
         version.setObjectName('version')
         sidebar.addWidget(version)
         sidebar.addSpacing(25)
@@ -274,13 +278,17 @@ class DesktopWindow(QMainWindow):
         sidebar.addStretch()
         sidebar.addWidget(self._button('按 ID 查看复盘', self.open_online_replay, 'nav'))
         self.settings_btn = self._button('设置', self.settings, 'nav')
-        sidebar.addWidget(self.settings_btn)
+        settings_row = QHBoxLayout()
+        settings_row.setSpacing(3)
+        settings_row.addWidget(self.settings_btn)
+        self.loot_btn = self._button('掉率推算', self.open_loot_rates, 'nav')
+        settings_row.addWidget(self.loot_btn)
+        sidebar.addLayout(settings_row)
         sidebar.addWidget(self._button('公告与更新', self.announce, 'nav'))
         sidebar.addWidget(self._button('在线排行榜 ↗', self.open_logs, 'nav'))
         columns.addWidget(rail)
         content = QVBoxLayout()
-        content.setContentsMargins(22, 18, 22, 14)
-        content.setSpacing(12)
+        self.content_layout = content
         columns.addLayout(content, 1)
         self.title = QLabel()
         self.title.setObjectName('heading')
@@ -289,6 +297,7 @@ class DesktopWindow(QMainWindow):
         content.addWidget(self.pages, 1)
         history = QWidget()
         hist = QVBoxLayout(history)
+        self.history_layout = hist
         hist.setContentsMargins(0, 0, 0, 0)
         source = QHBoxLayout()
         source.addWidget(QLabel('记录角色'))
@@ -307,7 +316,10 @@ class DesktopWindow(QMainWindow):
         self.folder_label.setObjectName('muted')
         self.folder_label.setTextFormat(Qt.TextFormat.PlainText)
         self.folder_label.setWordWrap(True)
+        self.folder_label.setMinimumWidth(1)
         hist.addWidget(self.folder_label)
+        self.mingyi = MingyiSettingsRow(self.config, self)
+        hist.addWidget(self.mingyi)
         self.toolbar = QGridLayout()
         self.detail_btn = self._button('解析选中战斗', self.open_selected, 'primary')
         self.detail_btn.setEnabled(False)
@@ -404,6 +416,12 @@ class DesktopWindow(QMainWindow):
         if self.compact == compact:
             return
         self.compact = compact
+        if compact:
+            self.content_layout.setContentsMargins(12, 8, 12, 8)
+        else:
+            self.content_layout.setContentsMargins(22, 18, 22, 14)
+        self.content_layout.setSpacing(4 if compact else 10)
+        self.history_layout.setSpacing(3 if compact else 6)
         buttons = (self.detail_btn, self.refresh_btn, self.watch_controls, self.cancel_btn)
         for button in buttons:
             self.toolbar.removeWidget(button)
@@ -431,6 +449,7 @@ class DesktopWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, '选择战斗日志目录', str(self.folder or ''))
         if folder:
             self.config.saveSettings({'general': {'basepath':folder, 'playername':'', 'recorderuid':''}})
+            self.mingyi.set_role(None)
             self.discover_library()
 
     def select_recorder(self, index):
@@ -439,6 +458,7 @@ class DesktopWindow(QMainWindow):
             return
         self.config.saveSettings({'general': {'playername':choice.name, 'basepath':str(choice.folder),
                                                'recorderuid':choice.uid}})
+        self.mingyi.set_role(choice)
         self.discover_library()
 
     def discover_library(self):
@@ -452,13 +472,14 @@ class DesktopWindow(QMainWindow):
         generation = self.catalog_generation
         general = self.config.item['general'].copy()
         current, version, library = self.folder, self.library_version, self.library
+        current_role = self.recorder.currentData()
         signal = self.signals.catalog
         def scan():
             try:
                 roles = None
                 folder = current
                 if discover or folder is None:
-                    roles = discover_recorder_profiles(general.get('jx3path',''))
+                    roles = discover_recorder_profiles(general.get('jx3path',''), include_missing=True)
                     explicit = general.get('basepath', '')
                     selected = _saved_recorder(roles, general)
                     if explicit and Path(explicit).is_dir() and not (general.get('recorderuid') and selected):
@@ -468,7 +489,14 @@ class DesktopWindow(QMainWindow):
                     else:
                         folder = roles[0].folder if roles else Path.cwd()
                 folder = folder.resolve()
-                files = list_logs(folder)
+                try:
+                    files = list_logs(folder)
+                except FileNotFoundError:
+                    # Before the first recording, a known role may not have a log directory yet.
+                    profiles = roles if roles is not None else [current_role]
+                    if not any(role and role.uid and role.folder == folder for role in profiles):
+                        raise
+                    files = {}
                 warning = None
                 try:
                     saved = library.summaries(folder, files, version) if library else {}
@@ -487,15 +515,18 @@ class DesktopWindow(QMainWindow):
         if error:
             self._error('读取战斗目录' if folder is None else '读取已存复盘', error)
             if folder is None:
+                self.mingyi.set_role(None)
                 return
         previous = self.row_path(self.history.currentRow())
         selected_paths = self.selected_paths()
         initial_selection = folder != self.folder or not self.catalog_rows
         if folder != self.folder:
             self._stop_watch()
+        watch_folder = next((p for p in (folder, folder.parent, folder.parent.parent) if p.is_dir()), None)
+        if watch_folder and watch_folder not in map(Path, self.folder_watch.directories()):
             if self.folder_watch.directories():
                 self.folder_watch.removePaths(self.folder_watch.directories())
-            self.folder_watch.addPath(str(folder))
+            self.folder_watch.addPath(str(watch_folder))
         self.folder = folder
         if roles is not None:
             general = self.config.item['general']
@@ -518,6 +549,7 @@ class DesktopWindow(QMainWindow):
             if visible is None:
                 self.recorder.addItem('当前目录')
             self.recorder.setCurrentIndex(roles.index(visible) if visible is not None else self.recorder.count() - 1)
+            self.mingyi.set_role(visible)
             if selected is not None and (selected.name != general.get('playername') or
                     selected.uid != general.get('recorderuid', '') or str(selected.folder) != general.get('basepath')):
                 try:
@@ -526,7 +558,10 @@ class DesktopWindow(QMainWindow):
                 except (OSError, ValueError) as exc:
                     self._error('保存记录角色', str(exc))
         self.files, self.saved = files, saved
-        self.folder_label.setText(f'{folder}   ·   {len(files)} 份日志')
+        # Windows paths otherwise become one unbreakable word and force the main window wider.
+        display_path = str(folder).replace('\\', '\\\u200b').replace('/', '/\u200b')
+        self.folder_label.setText(f'{display_path}   ·   {len(files)} 份日志')
+        self.folder_label.setToolTip(str(folder))
         self.history.setUpdatesEnabled(False)
         try:
             self.history.setRowCount(0)
@@ -972,6 +1007,7 @@ class DesktopWindow(QMainWindow):
             self.status_label.setText('请先选择有日志的角色或目录。')
             return
         folder = self.folder
+        waiting = not folder.is_dir() and self.recorder.currentData() is not None
         stop = self.watch_stop = threading.Event()
         self.watch_generation += 1
         generation = self.watch_generation
@@ -981,7 +1017,7 @@ class DesktopWindow(QMainWindow):
         self.status_label.setText('正在监听新战斗记录…')
         def listen():
             try:
-                watcher = StableLogs(folder, '.jcl')
+                watcher = StableLogs(folder, '.jcl', wait_for_folder=waiting)
                 while not stop.wait(1.5):
                     files = watcher.ready()
                     if files:
@@ -1114,8 +1150,10 @@ class DesktopWindow(QMainWindow):
         dialog = SettingsDialog(self.config, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             version = signature(self.config)
-            if version != self.library_version or installation != self.config.item['general'].get('jx3path', ''):
+            installation_changed = installation != self.config.item['general'].get('jx3path', '')
+            if version != self.library_version or installation_changed:
                 self._stop_watch()
+            self.mingyi.set_role(None if installation_changed else self.recorder.currentData())
             self.library_version = version
             new_mask = bool(self.config.item['general'].get('mask'))
             if new_mask != masked:
@@ -1124,6 +1162,12 @@ class DesktopWindow(QMainWindow):
             if dialog.saved_changes != {'general': {'mask': int(new_mask)}}:
                 self.discover_library()
             self._upload_state()
+
+    def open_loot_rates(self):
+        from window.QtLootRates import LootDialog
+        if not hasattr(self, 'loot_dialog'):
+            self.loot_dialog = LootDialog(self.config, self)
+        self.loot_dialog.exec()
 
     def open_online_replay(self):
         from window.QtOnlineReplay import OnlineReplayDialog
@@ -1192,6 +1236,10 @@ class DesktopWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl(url))
 
     def closeEvent(self, event):
+        if self.mingyi.applying:
+            self.status_label.setText('正在写入茗伊配置，请在设置完成后退出。')
+            event.ignore()
+            return
         if self.busy:
             if not self.closing and QMessageBox.question(self, '退出剑三警长',
                     '当前任务结束后退出？后续排队的战斗将停止分析。') == QMessageBox.StandardButton.Yes:
@@ -1223,4 +1271,6 @@ def run():
     offer_recount_writeback(config, None)
     window = DesktopWindow(config)
     window.show()
+    from window.QtLootRates import offer_loot
+    QTimer.singleShot(0, window, lambda: offer_loot(window))
     return app.exec()

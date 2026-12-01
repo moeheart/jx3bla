@@ -199,11 +199,19 @@ class ServerCollectionTests(unittest.TestCase):
                     self.assertEqual(data['timezone'], 'UTC+08:00')
 
     def test_announcement_returns_current_release_metadata(self):
-        self.assertEqual(self.server.EDITION, '8.16.8')
-        response = self.client.get('/getAnnouncement', query_string={'edition': '8.16.0'}).get_json()
-        self.assertEqual(response['version'], '8.16.0')
-        self.assertEqual(response['url'], 'https://example.invalid/j3jz.exe')
-        self.db.close.assert_called_once_with()
+        from Constants import ANNOUNCEMENT, EDITION
+
+        download = 'https://example.invalid/j3jz.exe'
+        published = [('version', EDITION), ('announcement', ANNOUNCEMENT),
+                     ('updateurl', download), ('rateEdition', '0')]
+        with patch.object(self.cursor, 'fetchall', return_value=published):
+            for client_version in ('8.16.8', EDITION):
+                with self.subTest(client_version=client_version):
+                    self.db.close.reset_mock()
+                    response = self.client.get('/getAnnouncement', query_string={'edition': client_version}).get_json()
+                    self.assertEqual((response['version'], response['announcement'], response['url']),
+                                     (EDITION, ANNOUNCEMENT, download))
+                    self.db.close.assert_called_once_with()
 
     def test_discovery_and_download_recover_after_missed_cache_refresh(self):
         announcement = [('version', '8.16.8'), ('updateurl', 'url'), ('rateEdition', '42')]

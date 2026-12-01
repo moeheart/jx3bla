@@ -1,0 +1,206 @@
+import copy
+import hashlib
+import json
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from flask import Flask, request
+
+from ConfigTools import Config
+from data import LootClient
+from data.LootCatalog import SEASON_START, battle_id
+from data.LootScanner import damaged_boss, scan
+from serverFunc.LootRates import WEEK, api
+
+
+TIME = SEASON_START + 86400
+SECRET = 'a' * 64
+HOST = '本地测试主持'
+ITEMS = ['闪踪链', '闪踪链', '定尘血石·御·腕', '镇渊石·腰坠（化劲）']
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_unnamed_combat_requires_player_damage_to_a_boss():
+    markers = b'\t4\t{10,"local"}\n\t8\t{20,"boss",139312,0}\n'
+    assert damaged_boss(markers + b'\t21\t{99,20,0,[13]=250}', 835) == 0
+    assert damaged_boss(markers + b'\t21\t{10,20,0,[13]=250}', 835) == 5
+
+
+def make_logs(root):
+    db = root / '角色目录@测试区/userdata/chat_log/chatlog.db'
+    db.parent.mkdir(parents=True)
+    with sqlite3.connect(db) as conn:
+        conn.execute('CREATE TABLE ChatLog(time,hash,type,talker,text,msg)')
+        def event(delta, channel, author, text, rich=''):
+            conn.execute('INSERT INTO ChatLog VALUES(?,?,?,?,?,?)',
+                         (TIME + delta, conn.total_changes + 1, channel, author, text, rich))
+        event(-1, 'MSG_ITEM', '', '玩家获得：[秘境宝藏·洛阳之战]。')
+        for handle, name in enumerate(ITEMS, 100):
+            event(0, 'MSG_ROOM', HOST, f'[房间][{HOST}]：[{name}]开始拍卖',
+                  f'<text>name="itemlink" text="[{name}]" userdata={handle}</text>')
+        event(15, 'MSG_ROOM', HOST, f'[房间][{HOST}]：[闪踪链]开始拍卖')
+        event(18, 'MSG_ROOM', HOST, f'[房间][{HOST}]：玩家对[闪踪链]出价')
+        event(19, 'MSG_WHISPER', HOST, '只留在本机的悄悄话')
+    return db
+
+
+def app_for(path):
+    app = Flask(__name__, template_folder=str(ROOT / 'templates'),
+                static_folder=str(ROOT / 'static'))
+    app.config.update(TESTING=True, LOOT_DATABASE=str(path), LOOT_LOCAL_HTTP=True)
+    app.register_blueprint(api)
+    return app
+
+
+def headers(token=SECRET):
+    return {'Authorization': 'Bearer ' + token}
+
+
+def upload(client, rows, token=SECRET):
+    return client.post('/loot/upload', json={'battles': rows}, headers=headers(token))
+
+
+@pytest.fixture
+def record(tmp_path):
+    make_logs(tmp_path)
+    return scan(tmp_path, until=TIME + 900)['battles'][0]
+
+
+def test_local_scan_checkpoint_and_privacy(tmp_path):
+    db = make_logs(tmp_path)
+    digest = hashlib.sha256(db.read_bytes()).digest()
+    pending = scan(tmp_path, until=TIME + 200)
+    assert pending['battles'] == [] and pending['checkpoint'] < TIME
+    ready = scan(tmp_path, pending['checkpoint'], until=TIME + 900)
+    assert len(ready['battles']) == 1 and ready['incomplete'] == []
+    rec = ready['battles'][0]
+    assert rec['map'] == 828 and rec['boss'] == 1
+    assert rec['items'] == {ITEMS[0]: 2, ITEMS[2]: 1, ITEMS[3]: 1}
+    assert scan(tmp_path, ready['checkpoint'], until=TIME + 1800)['battles'] == []
+    body = LootClient.prepare(ready['battles'])[0].decode()
+    assert all(s not in body for s in (HOST, '悄悄话', '角色目录', '玩家', 'userdata'))
+    assert LootClient.prepare([dict(rec, player=HOST, battle=HOST, chat='悄悄话')])[0].decode() == body
+    with pytest.raises(ValueError):
+        LootClient.prepare([dict(rec, items={HOST:1})])
+    assert hashlib.sha256(db.read_bytes()).digest() == digest
+    with sqlite3.connect(db) as conn:
+        conn.execute('DELETE FROM ChatLog WHERE hash=2')
+    partial = scan(tmp_path, until=TIME + 900)
+    assert partial['battles'] == [] and partial['incomplete'] == ['突利和顺']
+
+
+def test_gate_stats_quantity_retries_and_expiry(tmp_path, record):
+    client = app_for(tmp_path / 'stats.db').test_client()
+    endpoint = '/loot/stats?map=828&boss=1'
+    assert client.get(endpoint).status_code == 401
+    with patch('serverFunc.LootRates.now', return_value=TIME + 1000):
+        assert client.post('/loot/ticket', headers=headers()).status_code == 403
+        assert upload(client, []).status_code == 400
+        assert upload(client, [record, dict(record, player=HOST)]).status_code == 400
+        assert client.post('/loot/ticket', headers=headers()).status_code == 403
+        first = upload(client, [record]).get_json()
+        assert (first['newBattles'], first['newContributions']) == (1, 1)
+        expires = first['expires']
+        ticket = client.post('/loot/ticket', headers=headers()).get_json()
+        assert client.post('/loot/session', json=ticket).status_code == 200
+        assert client.post('/loot/session', json=ticket).status_code == 401
+    with patch('serverFunc.LootRates.now', return_value=TIME + 2000):
+        second = upload(client, [record]).get_json()
+        assert second['newContributions'] == 0 and second['expires'] == expires
+        other = copy.deepcopy(record)
+        other['opened'] += 4
+        other['battle'] = battle_id(other['map'], other['boss'], other['opened'], other['items'])
+        response = upload(client, [other], 'b' * 64).get_json()
+        assert response['newBattles'] == 0 and response['newContributions'] == 1
+        stats = client.get(endpoint).get_json()
+        item = next(x for x in stats['items'] if x['name'] == ITEMS[0])
+        assert (stats['total'], item['hits'], item['quantity']) == (1, 1, 2)
+        detail = client.get('/loot/item',query_string={'map':836,'name':'万里逐'}).get_json()
+        assert any('219点会心等级和破防等级' in e for v in detail['variants'] for e in v['effects'])
+    assert expires == TIME + 1000 + WEEK
+    with patch('serverFunc.LootRates.now', return_value=expires):
+        assert client.get(endpoint).status_code == 403
+        assert client.get('/loot/item?map=828&name=x').status_code == 403
+        assert upload(client, [record]).get_json()['expires'] == expires
+        assert client.post('/loot/ticket', headers=headers()).status_code == 403
+        assert client.post('/loot/ticket', headers=headers('b' * 64)).status_code == 200
+        fresh = dict(record, opened=expires - 600)
+        fresh['battle'] = battle_id(fresh['map'], fresh['boss'], fresh['opened'], fresh['items'])
+        assert upload(client, [fresh]).get_json()['expires'] == expires + WEEK
+        stale = client.post('/loot/ticket', headers=headers()).get_json()
+    with patch('serverFunc.LootRates.now', return_value=expires + 91):
+        assert client.post('/loot/session', json=stale).status_code == 401
+
+
+def test_other_observer_confirms_a_material_estimate(tmp_path, record):
+    client = app_for(tmp_path / 'promoted.db').test_client()
+    material = '泽天陨铁'
+    initial = dict(record, inferred={material: 1})
+    assert upload(client, [initial]).get_json()['newBattles'] == 1
+    confirmed = dict(record, items={**record['items'], material: 1})
+    assert upload(client, [confirmed], 'b' * 64).get_json()['newBattles'] == 0
+    token = client.post('/loot/ticket', headers=headers()).get_json()
+    client.post('/loot/session', json=token)
+    stats = client.get('/loot/stats?map=828&boss=1').get_json()
+    item = next(i for i in stats['items'] if i['name'] == material)
+    assert stats['total'] == 1 and (item['hits'], item['inferred']) == (1, 0)
+
+
+def test_valid_contribution_renews_the_open_browser(tmp_path, record):
+    client = app_for(tmp_path / 'renew.db').test_client()
+    with patch('serverFunc.LootRates.now', return_value=TIME + 900):
+        original = upload(client, [record]).get_json()['expires']
+        ticket = client.post('/loot/ticket', headers=headers()).get_json()
+        client.post('/loot/session', json=ticket)
+    with patch('serverFunc.LootRates.now', return_value=original - 86400):
+        new_time = original - 87000
+        fresh = dict(record, opened=new_time, battle=battle_id(828,1,new_time,record['items']))
+        renewed = upload(client, [fresh]).get_json()['expires']
+    with patch('serverFunc.LootRates.now', return_value=original + 1):
+        assert client.get('/loot/stats').get_json()['expires'] == renewed
+
+
+def test_concurrent_dedup_and_public_fields(tmp_path, record):
+    app = app_for(tmp_path / 'concurrent.db')
+    with ThreadPoolExecutor(4) as workers:
+        results = list(workers.map(lambda t: upload(app.test_client(), [record], t * 64).get_json(), 'abcd'))
+    assert sum(r['newBattles'] for r in results) == 1
+    assert sum(r['newContributions'] for r in results) == 4
+    database = sqlite3.connect(app.config['LOOT_DATABASE'])
+    try:
+        saved = '\n'.join(database.iterdump())
+        assert HOST not in saved and SECRET not in saved
+    finally:
+        database.close()
+
+
+def test_transport_preview_and_persistent_identity(tmp_path, record, monkeypatch):
+    from threading import Thread
+    from werkzeug.serving import make_server
+
+    app = app_for(tmp_path / 'transport.db')
+    received = []
+    @app.before_request
+    def capture():
+        if request.path == '/loot/upload':
+            received.append(request.get_data())
+    http = make_server('127.0.0.1', 0, app)
+    worker = Thread(target=http.serve_forever, daemon=True)
+    worker.start()
+    try:
+        monkeypatch.setenv('JX3BLA_LOOT_ORIGIN', f'http://127.0.0.1:{http.server_port}')
+        config = Config(tmp_path / 'config.ini', offline=True)
+        payload = LootClient.prepare([record])
+        assert LootClient.upload(config, payload, lambda t: None)[:2] == (1, 1)
+        assert received == payload
+        assert LootClient.identity(config) == LootClient.identity(Config(config.filename, offline=True))
+        assert '/loot/#' in LootClient.statistics_url(config)
+        assert LootClient.prepare([record] * 257)[0] == LootClient.prepare([record] * 256)[0]
+        assert len(json.loads(LootClient.prepare([record] * 257)[1])['battles']) == 1
+    finally:
+        http.shutdown()
+        worker.join()
+        http.server_close()

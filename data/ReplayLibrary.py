@@ -40,12 +40,21 @@ def _version_keys(version):
     return version, version, version
 
 
-def discover_recorder_profiles(installation):
+def find_recorder_root(installation):
     from FileLookUp import FileLookUp
     lookup = FileLookUp()
     lookup.jx3path = installation
     root = lookup.getDataFolder()
-    return recorder_profiles(root) if root else []
+    return Path(root).resolve() if root else None
+
+
+def discover_recorder_profiles(installation, *, include_missing=False):
+    root = find_recorder_root(installation)
+    if root is None:
+        return []
+    roles = recorder_profiles(root, include_missing=include_missing)
+    return [role for role in roles if role.folder.is_dir() or
+            (role.uid and role.folder.parent.parent.name.partition('@')[0] == role.uid)]
 
 
 def discover_recorders(installation):

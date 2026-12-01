@@ -202,6 +202,8 @@ class Config():
                     self.item[group].pop(key, None)
             self.item["general"]["playername"] = self.item["general"].get("playername", "")
             self.item["general"].setdefault("recorderuid", "")
+            self.item["general"]["lootintro90"] = int(str(self.item["general"].get("lootintro90",0))=="1")
+            self.item["general"]["lootscanneduntil"] = max(0,int(self.item["general"].get("lootscanneduntil",0)))
             self.item["general"]["basepath"] = self.item["general"].get("basepath", "")
             self.item["general"]["jx3path"] = self.item["general"].get("jx3path", "")
             self.item["general"]["mask"] = int(self.item["general"].get("mask", 0))

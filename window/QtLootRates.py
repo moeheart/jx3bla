@@ -1,0 +1,174 @@
+"""Opt-in, local-first loot collection and inspection of the actual upload payload."""
+from datetime import datetime
+import hashlib
+
+from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox,
+                               QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget)
+
+from data import LootClient
+from data.LootCatalog import BOSSES, MAPS
+from data.LootScanner import scan
+from data.ReplayLibrary import find_recorder_root
+from window.QtSettings import RequestJob
+
+INTRO='本功能是为了通过大数据收集，反推出游戏中的物品掉率。用户在贡献自己的掉落数据之后，就可以看到统计结果。'
+PRIVACY='注意：本功能会自动解析聊天记录得到掉落，但上传的内容只包含掉落列表与战斗唯一标识，不会上传和保存任何涉及隐私的部分。相关逻辑可以在开源代码中确认。'
+
+
+def local_report(sessions,combat_only):
+    def counts(items):
+        return '、'.join(name if qty==1 else f'{name} ×{qty}' for name,qty in items.items())
+    lines=[]
+    for session in sorted(sessions,key=lambda s:s['start'],reverse=True):
+        date=datetime.fromtimestamp(session['start']).strftime('%Y-%m-%d %H:%M')
+        lines.append(f"{date}　{MAPS[session['map']]}")
+        for record in session['records']:
+            lines.append(f"  {BOSSES[record['boss']-1]}　{counts(record['items'])}")
+            if record['bonus']:
+                lines.append('    额外掉落　'+counts(record['bonus']))
+            if record['inferred']:
+                lines.append('    来源推定　'+counts(record['inferred']))
+        if session['incomplete']:
+            lines.append('  常规件数不足　'+'、'.join(session['incomplete']))
+        for name,seconds in session['ranged']:
+            timing=f'（垂天浮屠宝箱出现后 {seconds} 秒，来源推定）' if seconds is not None and 0<=seconds<=90 else '（箱来源待核）'
+            lines.append(f'  同场暗器　{name}{timing}')
+        if session['unassigned']:
+            lines.append('  同场另见（开拍或分配线索）　'+counts(session['unassigned']))
+        lines.append('')
+    for entry in sorted(combat_only,key=lambda s:s['start'],reverse=True):
+        date=datetime.fromtimestamp(entry['start']).strftime('%Y-%m-%d %H:%M')
+        bosses='、'.join(BOSSES[b-1] for b in entry['bosses'])
+        lines.append(f"{date}　{MAPS[entry['map']]}　仅见战斗记录　{bosses}")
+    return '\n'.join(lines) or '本次没有找到可核对的场次。'
+
+
+def offer_loot(window):
+    config=window.config
+    if config.item['general'].get('lootintro90'):return
+    msg=QMessageBox(window)
+    msg.setOption(QMessageBox.Option.DontUseNativeDialog)
+    msg.setWindowTitle('9.0 新功能 · 掉率推算')
+    msg.setTextFormat(Qt.TextFormat.RichText)
+    msg.setText(f'<p>{INTRO}</p><p style="color:#b21e22">{PRIVACY}</p>')
+    open_button=msg.addButton('打开掉率推算',QMessageBox.ButtonRole.AcceptRole)
+    msg.addButton('稍后',QMessageBox.ButtonRole.RejectRole)
+    msg.exec()
+    try:config.saveSettings({'general':{'lootintro90':1}})
+    except OSError as exc:QMessageBox.warning(window,'提示状态未保存',str(exc))
+    if msg.clickedButton()==open_button:window.open_loot_rates()
+
+
+class LootDialog(QDialog):
+    progress=Signal(str)
+
+    def __init__(self,config,parent=None):
+        super().__init__(parent)
+        self.config=config
+        self.records=None
+        self.batches=[]
+        self.scope=''
+        self.job=None
+        self.setWindowTitle('掉率推算')
+        self.resize(790,610)
+        layout=QVBoxLayout(self)
+        for caption,color in ((INTRO,''),(PRIVACY,'#b21e22'),
+                              ('请求头另带掉率专用匿名用户标识，用于核对贡献和七天查看权限。','')):
+            label=QLabel(caption);label.setWordWrap(True)
+            if color:label.setStyleSheet(f'color:{color};font-weight:bold')
+            layout.addWidget(label)
+        buttons=QHBoxLayout()
+        self.scan_button=QPushButton('解析本机掉落'); self.scan_button.clicked.connect(self.start_scan)
+        self.send_button=QPushButton('确认上传');self.send_button.clicked.connect(self.send)
+        self.stats_button=QPushButton('打开统计列表');self.stats_button.clicked.connect(self.stats)
+        for b in (self.scan_button,self.send_button,self.stats_button):buttons.addWidget(b)
+        self.send_button.setEnabled(False)
+        layout.addLayout(buttons)
+        self.status=QLabel('解析完成后，可先核对将要上传的 JSON。')
+        self.status.setWordWrap(True);layout.addWidget(self.status)
+        self.progress.connect(self.status.setText,Qt.ConnectionType.QueuedConnection)
+        self.tabs=QTabWidget()
+        page=QWidget(); body=QVBoxLayout(page)
+        self.batch=QComboBox();self.batch.currentIndexChanged.connect(self.show_batch)
+        self.batch.hide();body.addWidget(self.batch)
+        self.json=QPlainTextEdit();self.json.setReadOnly(True);body.addWidget(self.json)
+        self.local=QPlainTextEdit();self.local.setReadOnly(True)
+        self.tabs.addTab(page,'上传正文');self.tabs.addTab(self.local,'本地核对')
+        layout.addWidget(self.tabs)
+
+    def run_job(self,name,fn):
+        if self.job:return
+        self.job=RequestJob(name,fn)
+        self.job.signals.completed.connect(self.done,Qt.ConnectionType.QueuedConnection)
+        for button in (self.scan_button,self.send_button,self.stats_button):button.setEnabled(False)
+        QThreadPool.globalInstance().start(self.job)
+
+    def start_scan(self):
+        self.status.setText('正在查找本机茗伊聊天库…')
+        self.records=None;self.batches=[];self.batch.clear();self.json.clear();self.local.clear()
+        general=self.config.item['general'].copy()
+        def work():
+            root=find_recorder_root(general.get('jx3path',''))
+            if root is None:raise ValueError('未找到茗伊数据目录，请在设置中选择游戏安装位置。')
+            scope=hashlib.sha256((str(root).casefold()+'\n'+LootClient.origin()).encode()).hexdigest()
+            cursor=general.get('lootscanneduntil',0) if general.get('lootscanscope')==scope else 0
+            return scope,scan(root,cursor,progress=self.progress.emit)
+        self.run_job('scan',work)
+
+    def send(self):
+        if self.records and self.batches:
+            self.run_job('upload',lambda:LootClient.upload(self.config,self.batches,self.progress.emit))
+
+    def stats(self):
+        self.status.setText('正在核对查看权限…')
+        self.run_job('stats',lambda:LootClient.statistics_url(self.config))
+
+    def save_checkpoint(self):
+        self.config.saveSettings({'general':{'lootscanneduntil':self.records['checkpoint'],'lootscanscope':self.scope}})
+
+    @Slot(int)
+    def show_batch(self,index):
+        if 0<=index<len(self.batches):self.json.setPlainText(self.batches[index].decode('utf8'))
+
+    @Slot(str,object,str)
+    def done(self,name,value,error):
+        self.job=None
+        self.scan_button.setEnabled(True);self.stats_button.setEnabled(True)
+        self.send_button.setEnabled(bool(self.batches) and self.records is not None)
+        if error:
+            self.status.setText(error);return
+        try:
+            if name=='scan':
+                self.scope,self.records=value
+                self.batches=LootClient.prepare(self.records['battles'])
+                self.batch.addItems([f'第 {i+1} 批' for i in range(len(self.batches))])
+                self.batch.setVisible(len(self.batches)>1);self.show_batch(0)
+                self.local.setPlainText(local_report(self.records['sessions'],self.records['combat_only']))
+                self.tabs.setCurrentIndex(0)
+                if self.batches:
+                    self.status.setText(f"可上传 {len(self.records['battles'])} 场首领。下方是将原样发送的 JSON。")
+                    self.send_button.setEnabled(True)
+                else:
+                    self.save_checkpoint()
+                    self.status.setText('没有新的完整首领清单。最近十分钟仍有分配的场次会在下次检查。')
+            elif name=='upload':
+                new,credit,expires=value
+                self.save_checkpoint()
+                self.records=None;self.send_button.setEnabled(False)
+                expiry=datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M') if expires else '未开通'
+                self.status.setText(f'上传完成。全服新增 {new} 场，本人首次贡献 {credit} 场。查看期限至 {expiry}。下方保留实际上传正文。')
+                self.tabs.setCurrentIndex(0)
+            else:
+                opened=QDesktopServices.openUrl(QUrl(value))
+                self.status.setText('已打开掉率统计列表。' if opened else '无法启动浏览器，请重试。')
+        except (OSError,ValueError) as exc:
+            self.status.setText(f'进度未保存，下次可安全重试。{exc}')
+
+    def reject(self):
+        if self.job is None:super().reject()
+
+    def closeEvent(self,event):
+        if self.job:event.ignore()
+        else:super().closeEvent(event)

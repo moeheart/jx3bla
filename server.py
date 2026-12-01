@@ -29,6 +29,7 @@ from tools.painter import XiangZhiPainter
 from replayer.ReplayerBase import RankCalculator
 from serverFunc.UpdateReplayRank import MIN_RANK_CLIENT_BY_GAME_EDITION, isReplayRankEligible
 from serverFunc.CombinedUpload import read_combined_upload
+from serverFunc.LootRates import api as loot_rates
 from tools.RecordQuality import (get_record_quality, is_metric_rank_eligible, quality_level,
                                 load_record_quality, invalidate_quality_cache, is_valid_rank, parse_statistics)
 from tools.OfficialRdps import missing_healer_rdps, official_rdps_map, ranking_quality, recover_healer_rdps
@@ -52,6 +53,7 @@ class BattleLogRequest(Request):
 
 
 app = Flask(__name__)
+app.register_blueprint(loot_rates)
 app.request_class = BattleLogRequest
 CORS(app)
 app.config['JSON_AS_ASCII'] = False

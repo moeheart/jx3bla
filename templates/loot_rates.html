@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>洛阳之战掉率统计 · 剑三警长</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='loot-rates.css') }}"></head>
+<body><header><div class="frame brand">剑三警长 <span>／ 掉率推算</span></div></header>
+<main class="frame">
+  <h1>洛阳之战掉率统计</h1>
+  <div class="filters"><label>副本难度<select id="difficulty">{% for id,label in maps.items() %}<option value="{{ id }}" {% if id==835 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>首领<select id="boss">{% for name in bosses %}<option value="{{ loop.index }}">{{ name }}</option>{% endfor %}</select></label>
+  <label>物品类别<select id="kind"><option value="">全部物品</option><option>装备</option><option>套装牌</option><option>大附魔</option><option>材料</option><option>额外掉落</option></select></label>
+  <label>查找物品<input id="search" type="search" placeholder="输入物品名称"></label></div>
+  <div class="summary"><div><span>有效首领场次</span><strong id="sample">—</strong></div><div id="status" role="status">正在核对查看权限…</div></div>
+  <p class="method">同场多件计一次出现，总件数另列。材料和特殊掉落受聊天可见范围影响。悬停或轻点物品可查看属性，悬停或轻点掉率可查看 95% 置信区间。</p>
+  <div class="tablewrap"><table id="list" aria-label="按类别排列的首领掉落"><thead><tr>
+    <th scope="col">掉落物品</th><th scope="col">观测掉率</th><th scope="col">出现场次</th>
+    <th scope="col">总件数</th><th scope="col">另有推定场次</th>
+  </tr></thead></table></div>
+  <p id="empty" hidden></p>
+</main>
+<aside id="loot-tip" role="tooltip" hidden></aside>
+<script src="{{ url_for('static',filename='loot-rates.js') }}"></script></body></html>

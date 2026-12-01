@@ -15,7 +15,7 @@ CANGSHENG_FILES = tuple(
         "attrib.tab", "enchant.tab", "item.txt", "other.tab", "Set.tab",
         "StrengthableAttrib.tab", "xinfa50.json", "global_parameters.json",
         "luoyang_npc_defense.json", "luoyang_heroic_npc_defense.json",
-        "average_equipment.json", "equipment_effects.json",
+        "average_equipment.json", "equipment_effects.json", "luoyang_loot.json",
     )
 )
 

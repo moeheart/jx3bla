@@ -38,8 +38,9 @@ def load_desktop_config(path):
     return config
 
 
-def _confirm_recount_write(parent, question, description="", accept="确认开启", decline="取消"):
-    box = QMessageBox(QMessageBox.Icon.Warning, "在游戏内查看警长复盘", question, parent=parent)
+def _confirm_recount_write(parent, question, description="", accept="确认开启", decline="取消",
+                           *, title="在游戏内查看警长复盘"):
+    box = QMessageBox(QMessageBox.Icon.Warning, title, question, parent=parent)
     box.setOption(QMessageBox.Option.DontUseNativeDialog)
     box.setTextFormat(Qt.TextFormat.RichText)
     box.setInformativeText(description + RECOUNT_WRITE_WARNING)
