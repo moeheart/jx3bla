@@ -6,8 +6,8 @@ from dataclasses import replace
 from replayer import Name
 from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS, absorb_capacity
 from replayer.HealingPenetration import raid_penetration
-from replayer.Longkui import shield_evidence
-from replayer.RaidHealing import BoostedHeal, HpLossEvent, NeedlePayment, RaidHealing
+from replayer.Longkui import debt_levels, shield_evidence
+from replayer.RaidHealing import BoostedHeal, DebtPacket, HpLossEvent, NeedlePayment, RaidHealing
 from replayer.ReceivedHealing import ReceivedHealing
 from replayer.RaidProtection import RaidShield, meihua_capacity, shield_capacity
 from replayer.TemporaryLife import TemporaryLife, CAP_EFFECTS
@@ -88,6 +88,7 @@ class JclTimingHps:
         self.tongmeng_sources = set()
         self.longkui_starts, self.longkui_hits, self.shield_closures, self.longkui_fractions = {}, {}, {}, {}
         self.longkui_talents = {}
+        self.ziku_blocked_forms = {}
         if hasattr(players, 'items'):
             for player, data in players.items():
                 talents = (getattr(data, 'qx', None) or {}).values()
@@ -132,6 +133,7 @@ class JclTimingHps:
             'raidMitigationUnattributed', 'raidMitigationUnresolvedHits',
             'raidAbsorbPressureGrants', 'raidAbsorbPressureAmount', 'raidAbsorbPressureUnknown',
             'raidAbsorbPressureFromPayments', 'raidZikuGrants', 'raidZikuNominal', 'raidZikuExpiry',
+            'raidZikuUnmatchedPaymentRaw',
             'earlyZikuPaid', 'earlyZikuPartialLayer',
             'longkuiInconsistentHits', 'longkuiObservedGrants',
             'maxHpObservedGrants', 'maxHpEstimatedGrants', 'maxHpUnknownCuts',
@@ -155,23 +157,32 @@ class JclTimingHps:
         memo = {id(index): index for index in shared}
         memo[id(self.early_ziku_credits)] = {}
         raid = RaidHealing()
+        raid.ziku_pricing.levels = self.raid.ziku_pricing.levels
+        raid.ziku_pricing.cast_frames = self.raid.ziku_pricing.cast_frames
+        for states in self.shields.values():
+            raid.ziku_pricing.uncertain.update(b['raidShield'].order for b in states.values())
         memo[id(self.raid)] = raid
         if self.scorer is not None:
             memo[id(self.scorer)] = TimingHps(self.scorer.half_life_seconds, self.scorer.share)
         # A pre-existing 大针/禅语 still determines the target's HP ceiling and any
         # cut on expiry. Its still-live needle participates in overlapping rHPS
         # windows, but no earlier physical funding or damage enters the new budget.
-        needles = self.temporary.active_needles(target, time, frame)
-        for windows in self.temporary.live.get(target, {}).values():
-            for original in windows:
-                fresh = replace(original, filled=0, clipped=0, payments=list(needles), damage=[], cuts=[])
-                memo[id(original)] = fresh
-                if fresh.eligible:
-                    raid.life_windows.append(fresh)
         live = self.temporary.live
-        memo[id(live)] = defaultdict(dict, {target: deepcopy(live.get(target, {}), memo)})
         active = self.temporary.live_needles
-        memo[id(active)] = defaultdict(dict, {target: dict(active.get(target, {}))})
+        targets = {target}
+        if '28704' in self.longkui_talents.get(target, ()):
+            targets.update(live)
+            targets.update(active)
+        for recipient in targets:
+            needles = self.temporary.active_needles(recipient, time, frame)
+            for windows in live.get(recipient, {}).values():
+                for original in windows:
+                    fresh = replace(original, filled=0, clipped=0, payments=list(needles), damage=[], cuts=[])
+                    memo[id(original)] = fresh
+                    if fresh.eligible:
+                        raid.life_windows.append(fresh)
+        memo[id(live)] = defaultdict(dict, {t: deepcopy(live.get(t, {}), memo) for t in targets})
+        memo[id(active)] = defaultdict(dict, {t: dict(active.get(t, {})) for t in targets})
         return deepcopy(self, memo)
 
     def index_health(self, events):
@@ -184,9 +195,10 @@ class JclTimingHps:
         self.tongmeng_sources.clear()
         self.absorbed_gu_huo.clear()
         if self.game_edition >= 161:
+            self.raid.ziku_pricing.levels = debt_levels(events)
             self.early_ziku = payments_before_snapshot(events, self.absorb_buffs)
             (self.longkui_starts, self.longkui_hits, self.shield_closures,
-             self.longkui_fractions) = shield_evidence(events, self.longkui_talents)
+             self.longkui_fractions) = shield_evidence(events, self.longkui_talents, self.raid.ziku_pricing.cast_frames)
         needle_terms = ReceivedHealing(self.players, self.summon_owners, self.game_edition)
         needle_targets = set()
         if self.game_edition >= 160:
@@ -234,6 +246,7 @@ class JclTimingHps:
             return
         self.deficit_caps[event.id] = event.hpMax
         self.temporary.state(event)
+        self.raid.ziku_pricing.observe_health(event.id, event.hpMax)
         self.deficits[event.id] = min(event.hpMax, max(0, event.hpMax - event.hp))
         current = self.raid.active.get(event.id)
         if current and current[0] != self.temporary.base_cap(event.id, event.hpMax) and id(event) not in self.temporary.deferred:
@@ -306,6 +319,10 @@ class JclTimingHps:
                 if self.scorer is not None:
                     self.scorer.reset()
                 self.raid.reset()
+                for states in self.shields.values():
+                    self.raid.ziku_pricing.continued.update((self.raid.ziku_pricing.phase + 1, b['raidShield'].order)
+                                                           for b in states.values() if b['closed'] is None)
+                self.raid.ziku_pricing.phase += 1
                 self.early_ziku_credits.clear()
                 self.temporary.exclude()
                 # Retain stack counts: a reduction after the gap is not a new
@@ -322,6 +339,9 @@ class JclTimingHps:
             if self.scorer is not None:
                 self.scorer.reset(target)
             self.raid.reset(target)
+            self.raid.ziku_pricing.end_life(target)
+            self.raid.ziku_pricing.death_lives[target] += 1
+            self.ziku_blocked_forms.pop(target, None)
             self.temporary.reset(target)
             self.received.reset(target)
             self.deficits.pop(target, None)
@@ -334,6 +354,17 @@ class JclTimingHps:
         if event.target not in self.players:
             return
         full_id = event.full_id.strip('"')
+        self.advance(event.time)
+        if not self.excluded:
+            pricing = self.raid.ziku_pricing
+            pricing.latest_frame[pricing.phase] = getattr(event, 'frame', event.time)
+        if event.id == '7913':
+            if event.stack and event.delete not in (True, 'true', '1', 1) and getattr(event, 'isValid', True):
+                self.ziku_blocked_forms[event.target] = getattr(event, 'end', 0) or float('inf')
+                self.raid.ziku_pricing.uncertain.update(b['raidShield'].order for b in self.shields.get(event.target, {}).values()
+                                                        if b['closed'] is None)
+            else:
+                self.ziku_blocked_forms.pop(event.target, None)
         if self.game_edition >= 160:
             self.received.buff(event)
         self._parent(event)
@@ -343,6 +374,7 @@ class JclTimingHps:
             cap, _ = self.health_at(event.target, event.time, self.source_order)
             enabled = not self.excluded and (self.combat_start is None or event.time >= self.combat_start)
             self.temporary.buff(event, cap, enabled)
+            self.raid.ziku_pricing.observe_health(event.target, self.temporary.cap.get(event.target))
         elif id(event) in self.temporary.needle_stops:
             # A different, unrelated buff can reuse the same JCL instance slot.
             self.temporary.stop_needle(event)
@@ -449,6 +481,14 @@ class JclTimingHps:
             grant = ziku.update(event, source, unit, event.time if in_fight else None, active, remainder,
                                 observed_grant)
             added = grant.layers if grant else 0
+            if grant is not None:
+                self.raid.ziku_pricing.slot_groups[grant] = self.raid.ziku_pricing.phase, ziku
+            if grant is not None and previous:
+                inferred = added - max(0, event.stack - previous.get('stack', 0))
+                if inferred > 0:
+                    self.raid.ziku_pricing.inferred_layers[grant] = inferred
+                    if getattr(event, 'end', 0) == previous.get('end'):
+                        self.raid.ziku_pricing.previous_reports[grant] = previous['frame']
         state['pressureActive'] = previous.get('pressureActive', bool(added and in_fight))
         # Once two grants coexist an undifferentiated [8] cannot establish either
         # grant's size. Ziku's FIFO ledger retains any individually evidenced parts.
@@ -471,8 +511,29 @@ class JclTimingHps:
                     self.audit['raidZikuGrants'] += 1
                     if self.scorer is not None:
                         self.scorer.ziku(event.time, event.target, grant)
-                    self.raid.ziku(event.time, event.target, grant, absorb_active=True)
+                    self._raid_ziku(event, grant, unit, previous=previous)
         return state
+
+    def _raid_ziku(self, event, grant, unit, frame=None, previous=None):
+        talents = self.longkui_talents.get(grant.owner)
+        transfer = ('28704' in talents) if talents and event.id == '20399' else None
+        report = getattr(event, 'frame', event.time)
+        latest = report if frame is None else frame
+        evidence_frame = latest
+        if not event.stack or event.delete in (True, 'true', '1', 1):
+            self.raid.ziku_pricing.deletion_evidence[grant] = report
+        earliest = latest - 160
+        if previous:
+            earliest = max(earliest, previous['frame'])
+        elif 0 < getattr(event, 'end', 0) - report <= 160:
+            # A new slot lasts 8 or 10 seconds on PC, always 10 on 悟.
+            # Refreshed stacks may retain the old expiry; only use it for
+            # the first report. A preceding [8] is a further upper bound.
+            shortest = 128 if event.id == '20399' else 160
+            earliest = max(earliest, event.end - 160)
+            latest = min(latest, event.end - shortest + 1)
+        self.raid.ziku(grant.time, event.target, grant, absorb_active=True,
+                       frame=latest, unit=unit, transfer=transfer, earliest=earliest, evidence_frame=evidence_frame)
 
     def _update(self, table, event, full_id, profile):
         instances = table.setdefault(event.target, {})
@@ -486,6 +547,10 @@ class JclTimingHps:
         in_fight = not getattr(event, 'isInitial', False)
         debt_state = {}
         if table is self.debts:
+            if event.id in ZIKU_IDS:
+                unresolved = (getattr(event, 'isInitial', False) or
+                              not event.stack and not live and id(event) not in self.early_ziku_credits)
+                self.raid.ziku_pricing.reports[self.raid.ziku_pricing.phase, source, event.target, event.id].append((frame, unresolved, event.stack, getattr(event, 'end', frame), key))
             live = live and (not previous['end'] or frame <= previous['end'])
             in_fight = in_fight and not self.excluded and (self.combat_start is None or event.time >= self.combat_start)
             if (same and previous['closed'] is None and 'ziku' in previous and in_fight and
@@ -493,7 +558,7 @@ class JclTimingHps:
                     (not event.stack or event.delete in (True, 'true', '1', 1))):
                 for grant, amount in previous['ziku'].expired(frame):
                     if grant.owner in self.players:
-                        self.raid.adjustment(event.time, event.target, grant.owner, 'zikuExpiry', grant.skill, amount)
+                        self.raid.adjustment(event.time, event.target, grant.owner, 'zikuExpiry', grant.skill, amount, grant)
                         if self.scorer is not None:
                             self.scorer.adjustment(event.time, event.target, grant.owner, 'zikuExpiry', grant.skill, amount)
                         self.audit['raidZikuExpiry'] += amount
@@ -502,6 +567,11 @@ class JclTimingHps:
             if same:
                 # 盾破/清债会先写同帧的 BUFF 删除，再写结算；只宽限这一帧。
                 previous['closed'] = getattr(event, 'frame', None)
+                if table is self.shields and full_id.startswith(('2,20398,', '2,70173,')):
+                    order = previous['raidShield'].order
+                    self.raid.ziku_pricing.shield_ends[order] = frame
+                    if not self.excluded and getattr(event, 'isValid', True):
+                        self.raid.ziku_pricing.closed.add(order)
                 if previous['closed'] is None:
                     instances.pop(key)
             return
@@ -522,7 +592,7 @@ class JclTimingHps:
                 and not self._parent_ids(parent_key, slot)):
             parent_key = previous['parent']
         instances[key] = dict(id=full_id, source=source, profile=profile, stack=event.stack, parent=parent_key, slot=slot,
-                              opened=opened, end=end, closed=None, **debt_state)
+                              opened=opened, end=end, closed=None, frame=frame, **debt_state)
         if table is self.shields or table is self.resists:
             state = instances[key]
             continuous = live and (not previous['end'] or frame <= previous['end'])
@@ -532,6 +602,24 @@ class JclTimingHps:
                 state['raidOrder'] = self.protection_sequence if reactivated else previous['raidOrder']
             else:
                 self._update_raid_shield(state, previous if continuous else None, event)
+                if full_id.startswith(('2,20398,', '2,70173,')):
+                    order = state['raidShield'].order
+                    family = '20399' if event.id == '20398' else '71160'
+                    self.raid.ziku_pricing.cycles[source, family].setdefault(order, (event.target, frame))
+                    cast_frame = self.raid.ziku_pricing.cast_frames.get((event.target, source, slot, end))
+                    if cast_frame is not None:
+                        self.raid.ziku_pricing.cast_starts[order] = cast_frame
+                    self.raid.ziku_pricing.shield_ends[order] = end or frame
+                    self.raid.ziku_pricing.nominal_ends[order] = end or frame
+                    if end:
+                        # 7 s, extended to 9 s in the PC script. Include a
+                        # clock frame on either side of the nominal application.
+                        self.raid.ziku_pricing.shield_starts.setdefault(order, min(frame, end - 144) - 1)
+                    if not end:
+                        self.raid.ziku_pricing.unknown_expiry.add(order)
+                    if (not in_fight or self.excluded or self.ziku_blocked_forms.get(event.target, -1) >= frame
+                            or self.combat_start is not None and event.time < self.combat_start):
+                        self.raid.ziku_pricing.uncertain.add(order)
 
     def _update_raid_shield(self, state, previous, event):
         full_id, source = state['id'], state['source']
@@ -583,12 +671,22 @@ class JclTimingHps:
         if full_id == '2,20398,1' and self.game_edition >= 160:
             state['raidShield'].max_health = min(snapshot, maximum) if snapshot and maximum else maximum
 
-    def _raid_shield(self, event, absorb, schools, record=True):
+    def _raid_shield(self, event, absorb, schools, record=True, longkui_spends=None):
         """Allocate observed damage absorption in activation order, spending each shield once."""
         credited = {}
         observed = [b for _, b in self._active(self.shields, event)
                     if not b['profile'] or not schools or any(s in b['profile'] for s in schools)]
+        if record and observed and all(not b['id'].startswith(('2,20398,', '2,70173,')) for b in observed):
+            # These actual [9]s occurred with only other shield types visible.
+            # They cannot enlarge a later shield whose cast and slot are paired.
+            pricing = self.raid.ziku_pricing
+            key = pricing.phase, event.target, pricing.death_lives[event.target]
+            pricing.other_shield_hits[key].add(len(pricing.observed_hits[key]))
         buffs = [b for b in observed if b['raidShield'].remaining != 0]
+        if len(observed) > 1:
+            self.raid.ziku_pricing.estimated.update(b['raidShield'].order for b in observed)
+        if not record:
+            self.raid.ziku_pricing.uncertain.update(b['raidShield'].order for b in observed)
         constrained = [(b, self.longkui_hits[id(event), b['slot'], b['source']]) for b in observed
                        if b['id'] == '2,20398,1' and (id(event), b['slot'], b['source']) in self.longkui_hits]
         fixed = set()
@@ -628,12 +726,15 @@ class JclTimingHps:
                 shield.observe(reserved)
                 if b['source'] in self.players:
                     credited[b['source'], b['id']] = reserved
+                    if longkui_spends is not None:
+                        longkui_spends.append((b, reserved))
                     if record and len(observed) > 1:
                         self.raid_shield_estimates.add((b['source'], b['id']))
         if record:
             self.audit['raidShieldObserved'] += absorb
             self.audit['raidShieldOverlappingHits'] += int(len(buffs) > 1)
         remaining = absorb - reserved
+        fixed_used = 0
         if reserved:
             buffs = [b for b in buffs if b['raidShield'].remaining != 0]
         for index, buff in enumerate(sorted(buffs, key=lambda b: (b['raidShield'].order not in fixed, b['raidShield'].order))):
@@ -646,6 +747,8 @@ class JclTimingHps:
                     self.audit['shieldAmbiguous'] += remaining
                 break
             used, amount = shield.consume(remaining)
+            if shield.order in fixed:
+                fixed_used += used
             if shield.meihua and record:
                 field = 'raidShieldPreexistingMeihua' if shield.initial_snapshot else 'raidShieldMeihuaFillExcluded'
                 self.audit[field] += used - amount
@@ -656,6 +759,8 @@ class JclTimingHps:
                     skill = next(iter(parents))
             if owner in self.players and amount > 0:
                 credited[owner, skill] = credited.get((owner, skill), 0) + amount
+                if longkui_spends is not None and skill.startswith(('2,20398,', '2,70546,')):
+                    longkui_spends.append((buff, amount))
                 if record and (shield.meihua or len(buffs) > 1):
                     self.raid_shield_estimates.add((owner, skill))
             elif record and amount:
@@ -673,6 +778,11 @@ class JclTimingHps:
             self.audit['shieldObserved'] += absorb
             self.audit['shieldAttributed'] += attributed
             self.audit['shieldExcluded'] += absorb - remaining - attributed
+        if longkui_spends is not None and len(observed) > 1 and fixed_used < absorb:
+            positive = {b['raidShield'].order for b, _ in longkui_spends}
+            for b in observed:
+                if b['id'].startswith(('2,20398,', '2,70173,')) and b['raidShield'].order not in positive:
+                    longkui_spends.append((b, 0))
         return credited
 
     def _fill_meihua(self, event, effective):
@@ -793,7 +903,8 @@ class JclTimingHps:
             return
         portions = [(school, amount) for i, school in enumerate(SCHOOLS)
                     if (amount := int(result.get(str(i), 0))) > 0]
-        shields = self._raid_shield(event, absorb, [s for s, _ in portions]) if absorb else {}
+        longkui_spends = []
+        shields = self._raid_shield(event, absorb, [s for s, _ in portions], longkui_spends=longkui_spends) if absorb else {}
         if nominal and nominal != baseline:
             portions = [(s, amount*baseline/nominal) for s, amount in portions]
         unknown_school = baseline if not portions else 0
@@ -805,6 +916,23 @@ class JclTimingHps:
         after_shield = baseline + absorb
         total = after_shield + saved
         full_cap = self.temporary.cap.get(event.target, cap)
+        if absorb:
+            pricing = self.raid.ziku_pricing
+            reliable_hp = None
+            if quality == 'healthKnownHits':
+                if cap == full_cap:
+                    reliable_hp = full_cap
+                elif cap is not None and full_cap is not None:
+                    # The last absolute HP snapshot may precede an observed
+                    # flat HP buff. Its table delta is exact per stack. Reject
+                    # estimates from percentages and unexplained differences.
+                    bars = [w for group in self.temporary.live.get(event.target, {}).values() for w in group]
+                    if (bars and all(CAP_EFFECTS[w.skill] == ('flat', w.size // w.stacks)
+                                     and w.size % w.stacks == 0 and w.eligible for w in bars)
+                            and cap + sum(w.size for w in bars) == full_cap):
+                        reliable_hp = full_cap
+            pricing.observed_hits[pricing.phase, event.target, pricing.death_lives[event.target]].append(
+                (getattr(event, 'frame', event.time), absorb, reliable_hp))
         # A fully absorbed hit or matching nominal and effective HP loss supports
         # an over-cap reconstruction. A truncated hit may actually have killed
         # its target; do not present its overkill as a rescue.
@@ -840,6 +968,18 @@ class JclTimingHps:
         hit = self.raid.hit(event.time, event.target, base_cap, net, total if saved_over_cap else gross,
                             raid_shields, raid_mitigations,
                             full_cap=full_cap, needles=needles)
+        for buff, raw in longkui_spends:
+            fraction = 1 if saved_over_cap else shield_eligible / absorb
+            family = '20399' if buff['id'].startswith('2,20398,') else '71160'
+            talents = self.longkui_talents.get(buff['source'])
+            if family == '20399' and (not talents or '34943' in talents):
+                self.raid.ziku_pricing.nonphysical_start.add(buff['raidShield'].order)
+            if family == '20399' and event.target != buff['source'] and (not talents or '28704' in talents):
+                self.raid.ziku_pricing.possible_transfer.add(buff['raidShield'].order)
+            if buff['raidShield'].initial_snapshot or hit is None or hit.lethal:
+                self.raid.ziku_pricing.uncertain.add(buff['raidShield'].order)
+            self.raid.ziku_pricing.spend(getattr(event, 'frame', event.time), event.target, buff['source'],
+                                         family, buff['raidShield'].order, buff['end'], hit, raw, fraction, full_cap, absorb)
         if self.scorer is not None:
             if hit is not None and self.temporary.live.get(event.target):
                 self.scorer.hit(event.time, event.target, gross, shields, mitigations, life_hit=hit)
@@ -866,7 +1006,10 @@ class JclTimingHps:
                 grant = ZikuGrant(event.time, witness.caster, witness.full_id.strip('"'), 0)
                 self.early_ziku_credits[key] = grant
                 self.audit['raidZikuGrants'] += 1
-                self.raid.ziku(event.time, event.target, grant, absorb_active=True)
+                maximum, _ = self.health_at(event.target, event.time, self.source_order)
+                maximum = self.temporary.cap.get(event.target, maximum)
+                unit = absorb_capacity(grant.skill, maximum, 1, self.game_edition)
+                self._raid_ziku(witness, grant, unit, getattr(event, 'frame', event.time))
                 if self.scorer is not None:
                     self.scorer.ziku(event.time, event.target, grant)
             grant.paid += amount
@@ -881,7 +1024,7 @@ class JclTimingHps:
                     self.audit['debt20399Identified'] += amount
                     who = 'debt20399PaidByCreator' if event.caster == grant.owner else 'debt20399PaidByOther'
                     self.audit[who] += amount
-            return amount, 'playerApplied', 'unknown'
+            return amount, 'playerApplied', 'unknown', [(grant, amount)]
         ziku = [state['ziku'] for state in states if 'ziku' in state]
         frame = getattr(event, 'frame', event.time)
         all_ziku = bool(ziku) and len(ziku) == len(states)
@@ -948,11 +1091,14 @@ class JclTimingHps:
             self.audit['debtUnknownOpening'] += amount - timed
         # A live 自苦 icon cannot identify the excess over its balance or decide
         # which simultaneous debuff intercepted a heal. [8] is still real supply.
-        return direct, origin, "unknown" if ziku else origin
+        return direct, origin, "unknown" if ziku else origin, parts if ziku else None
 
     def skill(self, event, penetration):
         self.advance(event.time)
         target, caster = event.target, event.caster
+        if not self.excluded:
+            pricing = self.raid.ziku_pricing
+            pricing.latest_frame[pricing.phase] = getattr(event, 'frame', event.time)
         result = event.fullResult
         if id(event) in self.longkui_starts:
             self.buff(self.longkui_starts[id(event)])
@@ -1026,7 +1172,22 @@ class JclTimingHps:
                 self.audit['debtObserved'] += debt
                 direct = 0
                 if debt:
-                    direct, direct_origin, wound_origin = self._settle_absorbed_healing(event, debt)
+                    direct, direct_origin, wound_origin, parts = self._settle_absorbed_healing(event, debt)
+                remaining_debt = debt - direct
+                active_debts = ()
+                recoverable = remaining_debt > 0 and target in self.raid.ziku_pricing.shield_targets
+                if recoverable:
+                    active_debts = [s for _, s in self._active(self.debts, event)]
+                    recoverable = not active_debts or (len(active_debts) == 1 and 'ziku' in active_debts[0])
+                raid_debt = DebtPacket(debt_skill, debt) if direct or recoverable else debt_skill
+                if recoverable:
+                    pricing = self.raid.ziku_pricing
+                    key = pricing.phase, target, pricing.death_lives[target]
+                    identity = (active_debts[0]['source'], active_debts[0]['id']) if active_debts else None
+                    payment = (event.time, target, caster if caster in self.players else None, raid_debt, remaining_debt)
+                    pricing.receipts[key].append((getattr(event, 'frame', event.time), payment, identity))
+                if direct and parts and caster not in self.players:
+                    self.raid.ziku_clearances.append((None, parts))
                 if caster in self.players:
                     axis_heal = event.heal - reserved
                     wound_debt = debt - direct
@@ -1042,12 +1203,19 @@ class JclTimingHps:
                         elif effective and caster in self.gu_huo_hosts:
                             transfer = self._transfer(event)
                     if direct:
-                        self.raid.pay(event.time, target, caster, "debt", debt_skill, direct, direct_origin,
-                                      absorb_active=direct)
+                        if parts is None:
+                            self.raid.pay(event.time, target, caster, "debt", raid_debt, direct, direct_origin,
+                                          absorb_active=direct)
+                        else:
+                            matched = [(g, value) for g, value in parts if self.raid.ziku_pricing.knows(g)]
+                            self.raid.clear_ziku(event.time, target, caster, raid_debt, direct_origin, matched)
+                            unresolved = direct - sum(value for _, value in matched)
+                            self.audit['raidZikuUnmatchedPaymentRaw'] += unresolved
+                            self.raid.unlocated_ziku(event.time, target, caster, raid_debt, direct_origin, unresolved)
                         if self.scorer is not None:
                             self.scorer.settle_debt(event.time, target, caster, direct, debt_skill)
                     if wound_debt:
-                        self.raid.pay(event.time, target, caster, "debt", debt_skill, wound_debt, wound_origin)
+                        self.raid.pay(event.time, target, caster, "debt", raid_debt, wound_debt, wound_origin)
                         if self.scorer is not None:
                             if axis_heal > 0:
                                 # Both parts of one hit share a single axis allocation.

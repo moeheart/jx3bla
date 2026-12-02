@@ -76,7 +76,8 @@ class JclTimingHpsTests(unittest.TestCase):
         self.adapter.buff(buff('2,71160,1', 'healer', '1', 2))
         self.adapter.skill(action(3, {'8': 30}, caster='other'), False)
         _, audit = self.adapter.raid.score()
-        self.assertEqual((audit['debt'], audit['ziku']), (30, -50))
+        self.assertEqual((audit['debt'], audit['ziku'], audit['budget']), (0, 0, 0))
+        self.assertEqual(self.adapter.audit['zikuCharged'], 30)
         self.scorer.absorb.assert_not_called()
         self.assertEqual(self.scorer.ziku.call_args.args[2].pressure.capacity, 50)
 
@@ -89,8 +90,9 @@ class JclTimingHpsTests(unittest.TestCase):
         self.adapter.skill(action(5, {'8': 8}, caster='other'), False)
         self.assertEqual((self.scorer.absorb.call_count, self.adapter.audit['zikuCharged']), (1, 0))
         _, audit = self.adapter.raid.score()
-        # The initial in-fight two-layer cost was already incurred before the gap.
-        self.assertEqual((audit['ziku'], audit['debt'], audit['budget']), (-200, 0, 0))
+        # The two-layer raw cost preceded the gap; no scoreable window covered it.
+        self.assertEqual((audit['ziku'], audit['debt'], audit['budget']), (0, 0, 0))
+        self.assertEqual(self.scorer.ziku.call_args.args[2].pressure.capacity, 200)
 
     def test_consumed_shield_same_frame_school_and_pet_owner(self):
         physical = next(k for k,v in Name.RESTRICTED_SHIELD_SCHOOLS.items() if v == ('Physics',))
@@ -248,8 +250,14 @@ class JclTimingHpsTests(unittest.TestCase):
         self.scorer.heal_packet.assert_called_once_with(189, 'target', 'healer', (
             (40, '"1,1,1"', 'ordinary'), (60, '"1,1,1"', 'debt')))
         _, audit = self.adapter.raid.score()
-        self.assertEqual((audit['ordinary'], audit['debt'], audit['ziku']), (704, 1156, -100))
-        self.assertEqual(audit['debtByOrigin'], dict(playerApplied=100, nonPlayerApplied=0, unknown=1056))
+        # 40 HP and 60 unassigned absorption share the 1,760 budget. The 100
+        # known cost/clear use that same 17.6-point price and cancel each other.
+        self.assertEqual(audit['ordinary'], 704)
+        self.assertAlmostEqual(audit['debt'], 2816)
+        self.assertAlmostEqual(audit['ziku'], -1760)
+        self.assertAlmostEqual(audit['debtByOrigin']['playerApplied'], 1760)
+        self.assertEqual(audit['debtByOrigin']['unknown'], 1056)
+        self.assertEqual(audit['debtByOrigin']['nonPlayerApplied'], 0)
         self.assertEqual(self.adapter.audit['debt20399Identified'], 100)
 
     def test_kumu_overlap_preserves_only_later_provable_ziku_settlement(self):
@@ -264,7 +272,7 @@ class JclTimingHpsTests(unittest.TestCase):
         self.scorer.settle_debt.assert_called_once_with(315, 'target', 'healer', 60, '"1,1,1"')
         self.assertEqual([call.args[3] for call in self.scorer.heal.call_args_list], [40, 60])
         _, audit = self.adapter.raid.score()
-        self.assertEqual((audit['debt'], audit['ziku']), (60, -100))
+        self.assertEqual((audit['debt'], audit['ziku'], audit['budget']), (0, 0, 0))
         self.assertEqual(self.adapter.audit['debtObserved'], 160)
         self.assertEqual(self.adapter.audit['debt20399Identified'], 60)
 
@@ -284,7 +292,7 @@ class JclTimingHpsTests(unittest.TestCase):
         self.scorer.settle_debt.assert_called_once_with(189, 'target', 'healer', 200, '"1,1,1"')
         self.scorer.heal.assert_called_once_with(189, 'target', 'healer', 50, '"1,1,1"', channel='debt')
         _, audit = self.adapter.raid.score()
-        self.assertEqual((audit['debt'], audit['ziku']), (200, -200))
+        self.assertEqual((audit['debt'], audit['ziku'], audit['budget']), (0, 0, 0))
         self.assertEqual(self.adapter.audit['debt20399SourceUnknown'], 200)
 
     def test_baiye_coverage_does_not_grant_an_unobserved_transfer(self):

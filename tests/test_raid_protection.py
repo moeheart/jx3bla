@@ -4,12 +4,27 @@ from unittest.mock import Mock
 
 from data.DataContent import SingleDataSkill
 from replayer.JclTimingHps import JclTimingHps
-from replayer.Longkui import shield_evidence
+from replayer.Longkui import debt_levels, shield_evidence
 from replayer.RaidProtection import meihua_capacity, shield_capacity
 from test_jcl_timing_hps import action, buff
 
 
 class RaidProtectionTests(unittest.TestCase):
+    def test_inferred_debt_rank_requires_one_observed_rank_per_caster_and_platform(self):
+        events = [
+            buff('2,20399,4', 'pc', 1, dataType='Buff', delete=True, stack=0),
+            buff('2,20399,2', 'pc', 2, dataType='Buff', isValid=False),
+            buff('2,20399,1', 'pc', 3, dataType='Buff', isInitial=True),
+            buff('2,71160,2', 'mobile', 4, dataType='Buff'),
+            buff('2,20399,2', 'other', 5, dataType='Buff'),
+            buff('2,20399,4', 'other', 5, dataType='Buff'),
+            buff('2,71160,7', 'unknown', 6, dataType='Buff'),
+        ]
+        self.assertEqual(debt_levels(events), {
+            ('pc', '20399'): '2,20399,4',
+            ('mobile', '71160'): '2,71160,2',
+        })
+
     def skill_event(self, frame, raw, skill='1'):
         e = action(frame, raw)
         e.dataType, e.id = 'Skill', skill

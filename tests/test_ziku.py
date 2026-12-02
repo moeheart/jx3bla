@@ -26,6 +26,9 @@ class ZikuTests(unittest.TestCase):
 
     def test_fifo_paid_only_refreshed_partial_and_signed_interval(self):
         self.skill(1, {"0": 6000, "13": 6000})
+        # The two hits create 1,760 budget. Give the interval equally much
+        # regular healing so its grant price is one throughout this FIFO test.
+        self.adapter.raid.pay(150, 'target', 'other', 'ordinary', 'heal', 1760)
         self.buff(2, 2)
         self.skill(3, {"8": 40})
         self.buff(4, 3)
@@ -59,6 +62,7 @@ class ZikuTests(unittest.TestCase):
 
     def test_open_absorb_keeps_payment_eligible_after_the_physical_window(self):
         self.skill(1, {"0": 6000, "13": 6000})
+        self.adapter.raid.pay(150, 'target', 'other', 'ordinary', 'heal', 1760)
         self.buff(2, 2)
         self.skill(3, {"0": 6000, "13": 6000})
         self.skill(4, {"8": 70})
@@ -129,9 +133,12 @@ class ZikuTests(unittest.TestCase):
         first, last = paid(3, 150), paid(10, 150)
         state = NS(dataType='Battle', id='target', isPlayerState=True, hpMax=10240, time=0)
         self.adapter.index_health([state, first, buff, last])
+        self.skill(1, {"0": 6000, "13": 6000})
+        self.adapter.raid.pay(150, 'target', 'other', 'ordinary', 'heal', 1760)
         self.adapter.skill(first, False)
         self.adapter.buff(buff)
         self.adapter.skill(last, False)
+        self.skill(12, {"0": 6000, "13": 6000})
         _, audit = self.adapter.raid.score()
         self.assertEqual((audit['ziku'], audit['debt']), (-300, 300))
         self.assertEqual(self.adapter.audit['earlyZikuPartialLayer'], 50)

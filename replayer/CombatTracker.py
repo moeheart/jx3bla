@@ -1131,12 +1131,12 @@ class CombatTracker():
         result = {"sum": 0., "player": {}, "audit": audit, "modelRevision": RHPS_MODEL_REVISION,
                   "effectiveTime": self.timeHealer, "status": "available"}
         for caster, credits in totals.items():
-            row = self.raidHealingRow(timing, caster, credits, self.time, self.timeHealer)
+            row = self.raidHealingRow(timing, caster, credits, self.time, self.timeHealer, audit)
             result["player"][caster] = row
             result["sum"] += row["hps"]
         return result
 
-    def raidHealingRow(self, timing, caster, credits, elapsed, effective):
+    def raidHealingRow(self, timing, caster, credits, elapsed, effective, audit=None):
         channels = dict.fromkeys(("ordinary", "shield", "mitigation", "debt", "ziku", "zikuExpiry", "maxHpLoss",
                                   "healBoost", "directHpLoss"), 0.)
         for (_, _, channel), (points, _) in credits.items():
@@ -1145,8 +1145,10 @@ class CombatTracker():
         formatter = StatRecorder()
         details = skill_details(credits, self.info, total, lambda skill: formatter.getSkillName(skill, self.info))
         estimates = getattr(timing, "raid_shield_estimates", ())
+        debt_estimates = (audit or {}).get("zikuEstimatedSkills", {}).get(caster, {})
         for key, item in details["skill"].items():
-            if key.startswith("shield,") and (caster, key[7:]) in estimates:
+            if ((key.startswith("shield,") and (caster, key[7:]) in estimates)
+                    or (key.startswith("ziku,") and key[5:] in debt_estimates)):
                 item["includesEstimate"] = True
                 details["namedSkill"][item["name"]]["includesEstimate"] = True
         hps = total * 1000 / effective if effective else 0.
@@ -1176,10 +1178,10 @@ class CombatTracker():
         healers = [pid for pid in self.info.player
                    if getOccType(self.occDetailList.get(pid) or self.info.getOcc(pid)) == "healer"]
         elapsed = window.end - window.start
-        totals, _ = timing.raid.score(only_target=window.target)
+        totals, audit = timing.raid.score(only_target=window.target)
         metrics = {}
         if window.target in timing.health_snapshots or totals:
-            metrics["rhps"] = {pid: self.raidHealingRow(timing, pid, totals.get(pid, {}), elapsed, effective)
+            metrics["rhps"] = {pid: self.raidHealingRow(timing, pid, totals.get(pid, {}), elapsed, effective, audit)
                                for pid in healers}
         if timing.scorer is not None:
             formatter = StatRecorder()

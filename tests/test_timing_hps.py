@@ -185,12 +185,14 @@ class TimingHpsTest(unittest.TestCase):
             self.assertAlmostEqual(thps['healer']['channels']['ordinary'], 0)
             self.assertAlmostEqual(thps[provider]['rawChannels']['healBoost'], 205)
 
-            # rHPS uses the lethal window for the same 100 HP, and the same split.
+            # rHPS has 17,600 budget and 100 ordinary supply. The signed
+            # account uses this grant's 176-point price; the booster still
+            # owns 105 of the 1,129 clear and the entire 100 HP heal.
             rhps, audit = adapter.raid.score()
-            self.assertEqual(audit['debt'], 1024)
-            self.assertAlmostEqual(audit['healBoostByChannel']['debt'], 105)
+            self.assertEqual(audit['debt'], 1024 * 176)
+            self.assertAlmostEqual(audit['healBoostByChannel']['debt'], 105 * 176)
             self.assertAlmostEqual(audit['healBoostByChannel']['ordinary'], 17600)
-            self.assertAlmostEqual(rhps[provider]['target', '2,31886,1', 'healBoost'][0], 17705)
+            self.assertAlmostEqual(rhps[provider]['target', '2,31886,1', 'healBoost'][0], 205 * 176)
 
     def test_temporary_fill_spent_and_cut_use_the_same_source_and_capacity_once(self):
         hit = Hit(60, 90, 90, [])

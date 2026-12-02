@@ -4,6 +4,7 @@ from collections import defaultdict
 from types import SimpleNamespace
 
 from replayer.RaidHealing import RaidHealing, damage_layers
+from replayer.Ziku import ZikuGrant
 
 
 def enumerate_windows(damages, max_hp):
@@ -164,24 +165,26 @@ class RaidHealingTest(unittest.TestCase):
         self.assertNotIn('b', totals)
         self.assertEqual([(w['start'], w['end']) for w in windows], [(0, 2)])
 
-    def test_absorbs_define_wounds_at_known_hp_and_preserve_direct_self_settlement(self):
+    def test_absorb_wound_prices_the_known_grant_and_leaves_an_unknown_hp_target_unscored(self):
         raid = RaidHealing()
         for cap, target in ((100, 'p'), (None, 'q')):
             raid.absorb(10, target, cap, 80)
-            raid.ziku(10, target, SimpleNamespace(owner='s', skill='自苦', paid=4), absorb_active=True)
-            raid.pay(11, target, 'a', 'debt', '清除', 19, 'nonPlayerApplied', absorb_active=6)
+            grant = ZikuGrant(10, 's', '2,20399,4', 1, paid=6)
+            raid.ziku(10, target, grant, absorb_active=True, frame=10, unit=6)
+            raid.clear_ziku(11, target, 'a', '清除', 'playerApplied', [(grant, 6)])
+            raid.pay(11, target, 'a', 'debt', '清除', 13, 'unknown')
             raid.pay(12, target, 'a', 'ordinary', 'unused', 9000)
             raid.absorb(13, target, cap, 1000)
             raid.pay(14, target, 'b', 'debt', 'unknown', 20)
         credits = []
         totals, audit = raid.score(on_credit=credits.append)
-        # 6 of each [8] is direct self-absorb. The remaining 13 and ordinary 9000
-        # split one 80-point wound on the target with known maximum HP.
-        self.assertAlmostEqual(audit['debt'], 12 + 80 * 13 / 9013)
+        # 6 of each [8] pays the witnessed cost. Only the other 13 and
+        # the regular 9,000 supply the 80-point window on the known-HP target.
+        self.assertAlmostEqual(audit['debt'], 80 * 19 / 9013)
         self.assertAlmostEqual(audit['ordinary'], 80 * 9000 / 9013)
-        self.assertEqual((audit['ziku'], audit['budget'], audit['windows'], audit['lethalSingleHits']),
-                         (-8, 80, 1, 0))
-        self.assertEqual([r['time'] for r in credits if r['channel'] == 'ziku'], [10, 10])
+        self.assertAlmostEqual(audit['ziku'], -80 * 6 / 9013)
+        self.assertEqual((audit['budget'], audit['windows'], audit['lethalSingleHits']), (80, 1, 0))
+        self.assertEqual([(r['target'], r['time']) for r in credits if r['channel'] == 'ziku'], [('p', 10)])
         self.assertNotIn('b', totals)
 
     def test_physical_and_absorb_activation_settle_one_payment_once(self):

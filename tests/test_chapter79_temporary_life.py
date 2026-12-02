@@ -452,8 +452,11 @@ class TemporaryLifeTests(unittest.TestCase):
                              self.buff(6, '2,20399,1', 0, end=5)])
         events = []
         _, audit = model.raid.score(on_credit=events.append)
-        self.assertEqual((audit['ziku'], audit['debt'], audit['zikuExpiry'], audit['windows']), (-100, 30, 70, 0))
-        self.assertEqual(sorted((e['time'],e['points']) for e in events), [(62,-100), (124,30), (372,70)])
+        self.assertEqual((audit['ziku'], audit['debt'], audit['zikuExpiry'], audit['windows']), (0, 0, 0, 0))
+        self.assertEqual(events, [])
+        self.assertEqual(model.scorer.ziku.call_args.args[0], 62)
+        self.assertEqual(model.scorer.settle_debt.call_args.args[:4], (124, 'p', 'b', 30))
+        self.assertEqual(model.scorer.adjustment.call_args.args, (372, 'p', 'a', 'zikuExpiry', '2,20399,1', 70))
         self.assertEqual(model.audit['raidAbsorbPressureByBuff'], {})
 
     def test_unrelated_mobile_self_heal_is_not_relabelled(self):

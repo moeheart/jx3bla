@@ -4,6 +4,8 @@ from collections import defaultdict
 from copy import copy
 from dataclasses import dataclass
 
+from replayer.HealingAbsorb import ZIKU_IDS
+from replayer.Name import THERAPY_ABSORB_BUFFS
 from replayer.TemporaryLife import CAP_EFFECTS
 
 
@@ -23,7 +25,29 @@ class ShieldHit:
     breaks: bool
 
 
-def shield_evidence(events, talents):
+def debt_levels(events):
+    """Use the caster's observed rank for missing reports of the same buff in this fight.
+
+    PC talent 28700 alone cannot distinguish ranks 2 and 4. The PC and 悟
+    conversion scripts also consult recipes not included in JCL player records.
+    A zero-stack report still identifies the actual buff and rank.
+    """
+    observed = defaultdict(set)
+    for event in events:
+        if (event.dataType == 'Buff' and event.id in ZIKU_IDS
+                and event.caster not in (None, '', '0', 0) and getattr(event, 'isValid', True)
+                and not getattr(event, 'isInitial', False)):
+            observed[event.caster, event.id].add(event.full_id.strip('"'))
+    levels = {}
+    for key, ranks in observed.items():
+        if len(ranks) == 1:
+            rank, = ranks
+            if rank in THERAPY_ABSORB_BUFFS:
+                levels[key] = rank
+    return levels
+
+
+def shield_evidence(events, talents, cast_frames=None):
     """The start/stop and stack reports may arrive after the corresponding Skill."""
     casts, segments, hits, debts, changes = (defaultdict(list) for _ in range(5))
     deaths, hp_changes, last_hp = defaultdict(int), defaultdict(list), {}
@@ -109,6 +133,8 @@ def shield_evidence(events, talents):
             previous_end = stop
             if getattr(e, 'isInitial', False):
                 continue
+            if cast_frames is not None and len(matching) == 1:
+                cast_frames[life[0], owner, e.instanceID, e.end] = matching[0].frame
             if len(matching) == 1 and matching[0].id == '39919':
                 fractions[life[0], owner, e.instanceID, e.end] = field[id(matching[0])]
             if len(matching) == 1 and (not e.stack or matching[0].frame < seg.start):
