@@ -1,3 +1,4 @@
+import hashlib
 import time
 from threading import Event
 from unittest.mock import patch
@@ -7,7 +8,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox, QWidget
 
 from ConfigTools import Config
-from window.QtLootRates import LootDialog, PRIVACY, offer_loot
+from data import LootClient
+from window.QtLootRates import LootDialog, PRIVACY, local_report, offer_loot
 from test_loot_rates import TIME, app_for, make_logs
 
 
@@ -17,6 +19,12 @@ def await_job(app, dialog):
         app.processEvents()
         time.sleep(0.005)
     assert dialog.job is None
+
+
+def test_local_estimate_shows_total_including_confirmed_copy():
+    record = {'boss': 5, 'items': {'铸天玄晶': 1}, 'bonus': {}, 'inferred': {'铸天玄晶': 2}}
+    session = {'start': TIME, 'map': 835, 'records': [record], 'incomplete': [], 'ranged': [], 'unassigned': {}}
+    assert '铸天玄晶 ×2（含已确认 1 件）' in local_report([session], [])
 
 
 def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
@@ -36,6 +44,10 @@ def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
     offer_loot(parent)
     assert opened == [True] and config.item['general']['lootintro90'] == 1
     make_logs(tmp_path)
+    # An existing 9.0.2 install already scanned past these battles.
+    legacy_scope = hashlib.sha256((str(tmp_path).casefold() + '\n' + LootClient.origin()).encode()).hexdigest()
+    old_checkpoint = TIME + 86400
+    config.saveSettings({'general': {'lootscanscope': legacy_scope, 'lootscanneduntil': old_checkpoint}})
     http = app_for(tmp_path / 'stats.db').test_client()
     sent = []
     def deliver(path, data, key):
@@ -49,18 +61,20 @@ def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
         window.scan_button.click()
         await_job(app, window)
         preview = window.json.toPlainText().encode('utf8')
-        assert window.send_button.isEnabled() and config.item['general']['lootscanneduntil'] == 0
+        assert window.send_button.isEnabled() and config.item['general']['lootscanneduntil'] == old_checkpoint
         assert '突利和顺' in window.local.toPlainText() and '镇渊石' in window.local.toPlainText()
         with patch('data.LootClient.post', side_effect=OSError('暂时断网')):
             window.send_button.click()
             await_job(app, window)
         assert '断网' in window.status.text() and window.send_button.isEnabled()
-        assert config.item['general']['lootscanneduntil'] == 0
+        assert config.item['general']['lootscanscope'] == legacy_scope
+        assert config.item['general']['lootscanneduntil'] == old_checkpoint
         with patch('data.LootClient.post', side_effect=deliver):
             window.send_button.click()
             await_job(app, window)
         assert sent == [preview] and window.json.toPlainText().encode('utf8') == preview
         assert config.item['general']['lootscanneduntil'] > TIME and not window.send_button.isEnabled()
+        assert Config(config.filename, offline=True).item['general']['lootscanscope'] != legacy_scope
         window.scan_button.click()
         await_job(app, window)
         assert not window.send_button.isEnabled() and '没有新的' in window.status.text()

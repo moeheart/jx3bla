@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QHBoxLayout
                                QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 
 from data import LootClient
-from data.LootCatalog import BOSSES, MAPS
+from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS
 from data.LootScanner import scan
 from data.ReplayLibrary import find_recorder_root
 from window.QtSettings import RequestJob
@@ -29,7 +29,14 @@ def local_report(sessions,combat_only):
             if record['bonus']:
                 lines.append('    额外掉落　'+counts(record['bonus']))
             if record['inferred']:
-                lines.append('    来源推定　'+counts(record['inferred']))
+                estimates = []
+                for name, total in record['inferred'].items():
+                    amount = counts({name: total})
+                    confirmed = max(record['items'].get(name, 0), record['bonus'].get(name, 0))
+                    if confirmed:
+                        amount += f'（含已确认 {confirmed} 件）'
+                    estimates.append(amount)
+                lines.append('    来源推定　'+'、'.join(estimates))
         if session['incomplete']:
             lines.append('  常规件数不足　'+'、'.join(session['incomplete']))
         for name,seconds in session['ranged']:
@@ -127,7 +134,7 @@ class LootDialog(QDialog):
         def work():
             root=find_recorder_root(general.get('jx3path',''))
             if root is None:raise ValueError('未找到茗伊数据目录，请在设置中选择游戏安装位置。')
-            scope=hashlib.sha256((str(root).casefold()+'\n'+LootClient.origin()).encode()).hexdigest()
+            scope=hashlib.sha256(f'{str(root).casefold()}\n{LootClient.origin()}\n{LOOT_REVISION}'.encode()).hexdigest()
             cursor=general.get('lootscanneduntil',0) if general.get('lootscanscope')==scope else 0
             return scope,scan(root,cursor,progress=self.progress.emit)
         self.run_job('scan',work)

@@ -7,6 +7,7 @@ import json
 from tools.ResourcePath import get_resource_path
 
 SEASON_START = 1793203200  # 2026-10-29 00:00 Asia/Shanghai
+LOOT_REVISION = 2  # 9.0.3 attribution rules. Unversioned uploads use revision 1.
 MAPS = {828:'10人普通洛阳之战', 835:'25人普通洛阳之战', 836:'25人英雄洛阳之战'}
 BOSSES = ('突利和顺', '田承嗣', '伊曼双子', '阿史那承庆', '史朝义')
 REGULAR = ('装备','套装牌','大附魔')

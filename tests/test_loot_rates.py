@@ -12,7 +12,7 @@ from flask import Flask, request
 from ConfigTools import Config
 from data import LootClient
 from data.LootCatalog import SEASON_START, battle_id
-from data.LootScanner import damaged_boss, scan
+from data.LootScanner import damaged_boss, read_chat, scan
 from serverFunc.LootRates import WEEK, api
 
 
@@ -53,6 +53,34 @@ def app_for(path):
     app.config.update(TESTING=True, LOOT_DATABASE=str(path), LOOT_LOCAL_HTTP=True)
     app.register_blueprint(api)
     return app
+
+
+def test_mixed_legacy_and_current_my_chat_shards(tmp_path):
+    current = make_logs(tmp_path)
+    legacy = current.with_name('chatlog_old.db')
+    with sqlite3.connect(current) as db:
+        rows = db.execute('SELECT hash,type,time,talker,text,msg FROM ChatLog').fetchall()
+    with sqlite3.connect(legacy) as db:
+        db.execute('CREATE TABLE ChatLog(hash INTEGER,channel INTEGER,time INTEGER,talker TEXT,'
+                   'text TEXT NOT NULL,msg TEXT NOT NULL,PRIMARY KEY(time,hash))')
+        # The same auction can be present in both shards during migration.
+        db.executemany('INSERT INTO ChatLog VALUES(?,?,?,?,?,?)', [
+            (key, {'MSG_ROOM': 1, 'MSG_ITEM': 13, 'MSG_WHISPER': 4}[channel], ts, who, plain, rich)
+            for key, channel, ts, who, plain, rich in rows
+        ])
+        db.executemany('INSERT INTO ChatLog VALUES(?,?,?,?,?,?)', [
+            (20, 3, TIME+20, HOST, f'[团队][{HOST}]：[泽天陨铁]开始拍卖', ''),
+            (21, 13, TIME+21, '', '分配者将：[泽天陨铁]分配给团员。', ''),
+            (22, 13, TIME+22, '', '团员获得：[泽天陨铁]。', ''),
+            (23, 4, TIME+23, '', '分配者将：[泽天陨铁]分配给团员。', ''),
+        ])
+    old_events = read_chat([legacy], TIME-10, TIME+90)
+    mixed_events = read_chat([current, legacy], TIME-10, TIME+90)
+    assert mixed_events == old_events
+    assert [(e.kind, e.name) for e in old_events if e.ts >= TIME+20] == [
+        ('open', '泽天陨铁'), ('assign', '泽天陨铁'), ('pickup', '泽天陨铁')]
+    assert sum(e.kind == 'open' and e.ts == TIME for e in old_events) == len(ITEMS)
+    assert len(scan(tmp_path, until=TIME+900)['battles']) == 1
 
 
 def headers(token=SECRET):
@@ -135,18 +163,22 @@ def test_gate_stats_quantity_retries_and_expiry(tmp_path, record):
         assert client.post('/loot/session', json=stale).status_code == 401
 
 
-def test_other_observer_confirms_a_material_estimate(tmp_path, record):
+def test_material_estimates_and_confirmations_count_once_per_fight(tmp_path, record):
     client = app_for(tmp_path / 'promoted.db').test_client()
     material = '泽天陨铁'
-    initial = dict(record, inferred={material: 1})
-    assert upload(client, [initial]).get_json()['newBattles'] == 1
+    initial = dict(record, inferred={material: 2})
+    estimated_only = dict(record, inferred={material: 3}, opened=TIME + 90)
+    confirmed_only = dict(record, items={**record['items'], material: 4}, opened=TIME + 180)
+    for rec in (estimated_only, confirmed_only):
+        rec['battle'] = battle_id(rec['map'], rec['boss'], rec['opened'], rec['items'])
+    assert upload(client, [initial, estimated_only, confirmed_only]).get_json()['newBattles'] == 3
     confirmed = dict(record, items={**record['items'], material: 1})
     assert upload(client, [confirmed], 'b' * 64).get_json()['newBattles'] == 0
     token = client.post('/loot/ticket', headers=headers()).get_json()
     client.post('/loot/session', json=token)
     stats = client.get('/loot/stats?map=828&boss=1').get_json()
     item = next(i for i in stats['items'] if i['name'] == material)
-    assert stats['total'] == 1 and (item['hits'], item['inferred']) == (1, 0)
+    assert (stats['total'], item['hits'], item['quantity']) == (3, 3, 9)
 
 
 def test_valid_contribution_renews_the_open_browser(tmp_path, record):

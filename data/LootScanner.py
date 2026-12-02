@@ -31,9 +31,21 @@ ASSIGN=re.compile(r'分配者将：\[([^\]]+)\](?:\s*×\s*(\d+))?分配给(.+?)�
 OBTAIN=re.compile(r'(.+?)获得：\[([^\]]+)\](?:\s*×\s*(\d+))?。')
 FREE=re.compile(r'\[(?:房间|团队)\]\[([^\]]+)\][：:]\s*\[[^\]]+\]将\[([^\]]+)\]以\[0金\]记录给了\[([^\]]+)\]')
 MARK=re.compile(rb'\t(\d{10})\t\d+\t1\t\{(?:true|false|0|1),"[^"\r\n]+::(\d{10})::[^":]*::[^":]*::U(\d+)/\d+",\d+,(\d+)\}')
-QUERY="""SELECT time,hash,type,talker,text,msg,rowid FROM ChatLog WHERE time BETWEEN ? AND ?
- AND ((type IN ('MSG_TEAM','MSG_ROOM') AND (instr(text,'开始拍卖')>0 OR instr(text,'以[0金]记录给了')>0))
- OR (type='MSG_ITEM' AND (instr(text,'分配给')>0 OR instr(text,'获得：')>0))) ORDER BY time,rowid"""
+CHAT_QUERY="""WITH messages AS (
+ SELECT time,hash,{channel} AS chat_type,talker,text,msg,rowid AS seq
+ FROM ChatLog WHERE time BETWEEN ? AND ?
+)
+SELECT time,hash,chat_type,talker,text,msg,seq FROM messages
+WHERE (chat_type IN ('MSG_TEAM','MSG_ROOM') AND (instr(text,'开始拍卖')>0 OR instr(text,'以[0金]记录给了')>0))
+ OR (chat_type='MSG_ITEM' AND (instr(text,'分配给')>0 OR instr(text,'获得：')>0)) ORDER BY time,seq"""
+
+# Older MY shards store numeric channels. Channel 1 includes both team and room
+# messages, whose logged prefixes identify the original channel.
+LEGACY_CHANNEL="""CASE
+ WHEN channel=13 THEN 'MSG_ITEM'
+ WHEN channel IN (1,3) AND text LIKE '[团队][%' THEN 'MSG_TEAM'
+ WHEN channel IN (1,3) AND text LIKE '[房间][%' THEN 'MSG_ROOM'
+END"""
 
 
 @dataclass(frozen=True)
@@ -52,7 +64,15 @@ def read_chat(paths,lo,hi):
     result=[]
     for path in paths:
         with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=4)) as con:
-            for ts,key,channel,who,plain,rich,seq in con.execute(QUERY,(lo,hi)):
+            columns={row[1].lower() for row in con.execute('PRAGMA table_info(ChatLog)')}
+            if 'type' in columns:
+                channel_column='type'
+            elif 'channel' in columns:
+                channel_column=LEGACY_CHANNEL
+            else:
+                raise ValueError(f'无法识别茗伊聊天库 {path.name} 的 ChatLog 频道列（需要 type 或 channel）。')
+            query=CHAT_QUERY.format(channel=channel_column)
+            for ts,key,channel,who,plain,rich,seq in con.execute(query,(lo,hi)):
                 key=(ts,key) if key not in ('',None) else (ts,channel,who,plain,rich,seq)
                 if key in seen:continue
                 seen.add(key)
@@ -166,6 +186,25 @@ def raid_sessions(events,fights):
                 nearby={f[3] for f in fights if f[2]==mid and f[0]-120<=e.ts<=f[1]+2100}
                 if len(nearby)==1:session=nearby.pop()
             groups[mid,session].append(e)
+    # Rejoin a late payout to the last raid in this character's history. A new
+    # map (even an unsupported one) or a new run takes precedence immediately.
+    anchors = [(f[0], (f[2], f[3])) for f in fights]
+    located = set()
+    for key, rows in groups.items():
+        located.update(rows)
+        anchors.extend((e.ts, key) for e in rows)
+    anchors.sort(key=lambda pair: pair[0])
+    times = [t for t, _ in anchors]
+    for e in events:
+        if e in located or e.kind not in ('open', 'assign', 'clear'):
+            continue
+        i = bisect_right(times, e.ts) - 1
+        if i >= 0:
+            key = anchors[i][1]
+            if key[0] in MAPS and sources(e.name, key[0]):
+                groups[key].append(e)
+    for rows in groups.values():
+        rows.sort(key=lambda e: (e.ts, e.seq))
     return groups
 
 
@@ -210,101 +249,191 @@ def first_displays(rows,mid):
     return selected
 
 
-def analyse_session(events,mid,pickups,clearances=(),fights=()):
-    opens=[e for e in events if e.kind=='open']
-    packs=first_displays(opens,mid)
-    counted={b:Counter(e.name for e in p) for b,p in packs.items()}
-    assigned=Counter()
+def distribution_evidence(events):
+    """Independent observations of the same loot: use the largest supported count."""
+    assigned = defaultdict(Counter)
+    cleared = defaultdict(lambda: defaultdict(Counter))
+    hosts = defaultdict(list)
     for e in events:
-        if e.kind=='assign' and any((t,e.name,e.person) in pickups for t in range(e.ts-2,e.ts+3)):
-            assigned[e.name]+=e.qty
-    used={e for p in packs.values() for e in p}
-    other=[e for e in opens if e not in used]
-    # Top up a missing regular slot only with an actual distribution and pickup,
-    # and a unique source. Auctions outside the first display may be reoffers.
-    supported=assigned-sum(counted.values(),Counter())-Counter(e.name for e in other)
-    supplements=defaultdict(Counter)
-    for n,q in supported.items():
-        bs=sources(n,mid);kind=catalog()[n]['kind']
-        if len(bs)==1 and bs[0] in packs and kind in REGULAR:
-            supplements[bs[0],kind][n]=q
-    for (b,kind),extra in supplements.items():
-        gap=expected(mid,b)[kind]-regular_counts(counted[b])[kind]
-        if sum(extra.values())<=gap:counted[b].update(extra)
-    extras=defaultdict(Counter); estimates=defaultdict(Counter); outstanding=Counter()
-    # Nearby assignment and pickup after a recorded encounter can identify materials
-    # that were never auctioned. They remain observations of uncertain origin.
-    for name, surplus in supported.items():
-        if not name.startswith(('河清砂·','镇渊石·')) and not name.endswith('陨铁'):
-            continue
-        possible=[]
-        for boss,pack in packs.items():
-            opened=pack[0].ts
-            if boss not in sources(name,mid) or name in counted[boss]:
-                continue
-            # The client may write the closing JCL marker a few seconds after chat opens the auction.
-            if not any(f[4]==boss and (-5<=opened-f[1]<=75 or any(0<=opened-t<=75 for t,_ in f[5]))
-                       for f in fights):
-                continue
-            nearby=[e for e in events if e.kind=='assign' and e.name==name and 0<=e.ts-opened<=30]
-            if len(nearby)!=1:
-                continue
-            event=nearby[0]
-            competing=any(b!=boss and abs(other_pack[0].ts-event.ts)<=90 for b,other_pack in packs.items())
-            if not competing and any((t,name,event.person) in pickups for t in range(event.ts-2,event.ts+3)):
-                possible.append(boss)
-        if len(possible)<=surplus:
-            for boss in possible:
-                estimates[boss][name]=1
-    # A separately offered ranged weapon is associated with the instance only.
-    # The boss catalogue for those weapons frequently differs from the chest actually seen.
-    local_names=sum(counted.values(),Counter())
-    stage_stamps=[t for f in fights for t,template in f[5] if template in STAGE_CHESTS]
-    ranged=[]
-    for wave in by_gap(other,1):
-        for e in wave:
-            opts=sources(e.name,mid);kind=catalog()[e.name]['kind']
-            if catalog()[e.name]['ranged']:
-                offered_before=sum(x.name==e.name and x.ts<=e.ts and x.person==e.person for x in used)
-                if not offered_before or assigned[e.name]>local_names[e.name]:
-                    distance=e.ts-min(stage_stamps,key=lambda t:abs(t-e.ts)) if stage_stamps else None
-                    ranged.append((e.name,distance))
-            if kind=='额外掉落' and len(opts)==1 and opts[0] in packs and e.name not in local_names:
-                extras[opts[0]][e.name]=max(1,min(assigned[e.name],sum(x.name==e.name for x in other)))
-            elif e.name=='地脉玄元':
-                near=[b for b,p in packs.items() if b in opts and abs(p[0].ts-e.ts)<=90]
-                if len(near)==1:estimates[near[0]][e.name]+=1
-                else:outstanding[e.name]+=1
-            elif e.name not in local_names or (catalog()[e.name]['ranged'] and assigned[e.name]>local_names[e.name]) or (
-                    mid==828 and kind=='大附魔' and 5 in packs and abs(e.ts-packs[5][0].ts)<=180):
-                outstanding[e.name]+=1
-    locations=defaultdict(set)
-    for boss,p in packs.items():
-        for e in p:locations[e.name].add(boss)
-    by_party=defaultdict(list)
-    for e in clearances:
-        by_party[e.person].append(e)
-    for group in by_party.values():
-        for wave in by_gap(group,1):
-            if wave[-1].ts-wave[0].ts>2:continue
-            peers={e.name:next(iter(locations[e.name])) for e in wave if len(locations[e.name])==1}
-            if len(peers)<2 or len(set(peers.values()))!=1 or not any(catalog()[n]['kind'] in REGULAR[:2] for n in peers):continue
-            boss=next(iter(peers.values()))
+        if e.kind == 'assign':
+            assigned[e.name][e.ts] += e.qty
+        elif e.kind == 'clear':
+            cleared[e.name][e.person[0]][e.ts] += e.qty
+        elif e.kind == 'open':
+            hosts[e.person].append(e)
+
+    # The same host can reopen a lot repeatedly. Only copies offered together
+    # prove multiplicity without a corresponding distribution.
+    waves = defaultdict(list)
+    for rows in hosts.values():
+        for wave in by_gap(rows, 1):
+            times = defaultdict(Counter)
             for e in wave:
-                if e.name not in peers and e.name not in counted[boss] and boss in sources(e.name,mid) and catalog()[e.name]['kind']=='材料':
-                    estimates[boss][e.name]=max(1,estimates[boss][e.name])
-    # Extra quantities of common materials distributed in bulk can be real without a provable boss.
-    known=local_names+sum(extras.values(),Counter())+outstanding
-    outstanding.update(assigned-known)
-    battles=[]; incomplete=[]
-    for b,p in sorted(packs.items()):
-        obs=counted[b]
-        if regular_counts(obs)!=Counter(expected(mid,b)):
-            incomplete.append(BOSSES[b-1]);continue
-        ts=p[0].ts
-        battles.append(dict(map=mid,boss=b,opened=ts,battle=battle_id(mid,b,ts,obs),items=dict(obs),
-                            bonus=dict(extras[b]),inferred=dict(estimates[b])))
-    return battles,incomplete,outstanding,ranged
+                times[e.name][e.ts] += 1
+            for name, stamps in times.items():
+                waves[name].append(stamps)
+
+    evidence = {}
+    for name in assigned.keys() | cleared.keys() | waves.keys():
+        observations = [assigned[name], *waves[name], *cleared[name].values()]
+        evidence[name] = max(observations, key=lambda stamps: sum(stamps.values())).copy()
+    return evidence
+
+
+def unmatched_times(stamps, observed):
+    """Match existing copies to the closest evidence before allocating a surplus."""
+    remaining = stamps.copy()
+    for opened, quantity in observed:
+        for ts in sorted(remaining, key=lambda t: (abs(t - opened), t)):
+            taken = min(quantity, remaining[ts])
+            quantity -= taken
+            remaining[ts] -= taken
+            if remaining[ts] == 0:
+                del remaining[ts]
+            if quantity == 0:
+                break
+    return remaining
+
+
+def clearance_sources(events, packs, mid):
+    """Use known companions in a single host's settlement batch to identify its boss."""
+    locations = defaultdict(set)
+    for boss, pack in packs.items():
+        for e in pack:
+            locations[e.name].add(boss)
+    parties = defaultdict(list)
+    for e in events:
+        if e.kind == 'clear':
+            parties[e.person].append(e)
+    stamps = defaultdict(lambda: defaultdict(list))
+    for (host, _), rows in parties.items():
+        for wave in by_gap(rows, 1):
+            if wave[-1].ts - wave[0].ts > 2:
+                continue
+            peers = {e.name for e in wave if len(locations[e.name]) == 1}
+            if len(peers) < 2 or not any(catalog()[n]['kind'] in REGULAR[:2] for n in peers):
+                continue
+            bosses = set.union(*(locations[n] for n in peers))
+            if len(bosses) == 1:
+                boss = bosses.pop()
+                for e in wave:
+                    if e.name not in peers and boss in sources(e.name, mid) and catalog()[e.name]['kind'] == '材料':
+                        stamps[boss, e.name][host].append(e.ts)
+    return {key: max(hosts.values(), key=len) for key, hosts in stamps.items()}
+
+
+def analyse_session(events, mid, fights=()):
+    opens = [e for e in events if e.kind == 'open']
+    packs = first_displays(opens, mid)
+    counted = defaultdict(Counter, {b: Counter(e.name for e in p) for b, p in packs.items()})
+    anchors = {b: p[0].ts for b, p in packs.items()}
+    # A single-source regular item can identify a boss even if there was no
+    # opening broadcast. Prefer the original display time whenever one exists.
+    for e in events:
+        if e.kind in ('open', 'assign', 'clear') and catalog()[e.name]['kind'] in REGULAR:
+            candidates = sources(e.name, mid)
+            if len(candidates) == 1:
+                anchors.setdefault(candidates[0], e.ts)
+    for f in fights:
+        if f[4] and f[5]:
+            anchors.setdefault(f[4], min(t for t, _ in f[5]))
+
+    evidence = distribution_evidence(events)
+    surplus = {}
+    for name, stamps in evidence.items():
+        observed = sorted((anchors[b], obs[name]) for b, obs in counted.items() if obs[name])
+        surplus[name] = unmatched_times(stamps, observed)
+
+    slots = {b: Counter(expected(mid, b)) - regular_counts(counted[b]) for b in anchors}
+    # Fill constrained slots first. Later opens can supply an unseen item;
+    # seeing one item reopened cannot supply a second copy.
+    def regular_priority(name):
+        possible = [anchors[b] for b in sources(name, mid) if b in anchors]
+        distance = min((abs(ts - t) for ts in surplus[name] for t in possible), default=float('inf'))
+        return len(sources(name, mid)), catalog()[name]['ranged'], distance, name
+    regular = sorted((n for n in surplus if catalog()[n]['kind'] in REGULAR), key=regular_priority)
+    for name in regular:
+        kind = catalog()[name]['kind']
+        for ts, qty in sorted(surplus[name].items()):
+            possible = sorted((b for b in sources(name, mid) if b in slots and slots[b][kind]),
+                              key=lambda b: (abs(anchors[b] - ts), b))
+            for b in possible:
+                take = min(qty, slots[b][kind])
+                counted[b][name] += take
+                slots[b][kind] -= take
+                qty -= take
+                if not qty:
+                    break
+            surplus[name][ts] = qty
+
+    complete = {b for b in slots if not any(slots[b].values())}
+    extras = defaultdict(Counter)
+    inferred = defaultdict(Counter)
+    loose = Counter()
+    resolved = defaultdict(list)
+    for (b, name), times in clearance_sources(events, packs, mid).items():
+        quantity = min(20, len(times))
+        additional = quantity - counted[b][name]
+        if b in complete and additional > 0:
+            inferred[b][name] = quantity
+            resolved[name].extend((t, 1) for t in times[:additional])
+    for name, identified in resolved.items():
+        surplus[name] = unmatched_times(surplus[name], identified)
+
+    # A separate offer shortly after one boss's display can locate an already
+    # supported copy even when the actual payout is delayed until the last boss.
+    # It is a timing hint only: reoffers cannot increase the observed quantity.
+    offers = defaultdict(dict)
+    for e in opens:
+        nearby = [b for b in sources(e.name, mid) if b in complete and -5 <= e.ts - anchors[b] <= 90]
+        if len(nearby) == 1:
+            b = nearby[0]
+            if not counted[b][e.name] and not inferred[b][e.name]:
+                offers[e.name].setdefault(b, e.ts)
+    for name, by_boss in offers.items():
+        remaining = surplus[name]
+        hints = sorted(by_boss.values())[:sum(remaining.values())]
+        if hints:
+            surplus[name] = unmatched_times(remaining, [(t, 1) for t in hints]) + Counter(hints)
+    for name, stamps in surplus.items():
+        candidates = [b for b in sources(name, mid) if b in complete]
+        unique_extra = catalog()[name]['kind'] == '额外掉落' and len(sources(name, mid)) == 1
+        for ts, qty in sorted(stamps.items()):
+            # In 25-player Luoyang each boss drops one iron. Spread actually
+            # observed copies across empty bosses before considering repeats.
+            while qty:
+                possible = [b for b in candidates if max(counted[b][name], extras[b][name], inferred[b][name]) < 20]
+                if not possible:
+                    loose[name] += qty
+                    break
+                def rank(b):
+                    filled = name == '泽天陨铁' and mid in (835, 836) and bool(counted[b][name] or inferred[b][name])
+                    return filled, abs(anchors[b] - ts), b
+                boss = min(possible, key=rank)
+                if unique_extra:
+                    target = counted[boss] if name in counted[boss] else extras[boss]
+                    target[name] += 1
+                else:
+                    # inferred includes the confirmed copies if another one of
+                    # the same name is assigned here. Consumers take the maximum.
+                    inferred[boss][name] = max(inferred[boss][name], counted[boss][name]) + 1
+                qty -= 1
+
+    used = {e for p in packs.values() for e in p}
+    stage = [t for f in fights for t, template in f[5] if template in STAGE_CHESTS]
+    ranged = []
+    for e in opens:
+        if e not in used and catalog()[e.name]['ranged'] and not any(
+                x.name == e.name and x.person == e.person and x.ts <= e.ts for x in used):
+            distance = e.ts - min(stage, key=lambda t: abs(t - e.ts)) if stage else None
+            ranged.append((e.name, distance))
+    battles = []
+    for b in sorted(complete):
+        ts = anchors[b]
+        battles.append(dict(map=mid, boss=b, opened=ts, battle=battle_id(mid,b,ts,counted[b]),
+                            items=dict(counted[b]), bonus=dict(extras[b]), inferred=dict(inferred[b])))
+    incomplete = [BOSSES[b-1] for b in sorted(set(anchors) - complete) if counted[b]]
+    return battles, incomplete, loose, ranged
 
 
 def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
@@ -312,8 +441,7 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
     paths=sorted(root.glob('*/userdata/chat_log/chatlog*.db'))
     if not paths:raise ValueError('未找到茗伊聊天库，请检查游戏路径和聊天记录设置。')
     now=int(time.time()) if until is None else until
-    # Read surrounding context for a raid crossing the previous scan. Advance only past settled sessions.
-    start=max(SEASON_START,checkpoint-12*3600);watermark=now
+    start=max(SEASON_START,checkpoint);watermark=now
     accounts=defaultdict(list)
     for path in paths:accounts[path.parents[2]].append(path)
     for directory in root.glob('*/userdata/combat_logs'):
@@ -322,31 +450,29 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
     for idx,(account,shards) in enumerate(accounts.items(),1):
         progress(f'正在检查角色目录 {idx} / {len(accounts)}')
         events=read_chat(shards,start,now)
-        fights=encounters(account/'userdata/combat_logs',account.name.split('@')[0],start,now)
-        picks={(e.ts,e.name,e.person) for e in events if e.kind=='pickup'}
+        # A new settlement can refer to a raid even before yesterday's scan.
+        # Only active characters need their earlier raid context reconstructed.
+        context_start = start
+        if start > SEASON_START and any(e.kind != 'pickup' for e in events):
+            context_start = SEASON_START
+            events = read_chat(shards,context_start,start-1) + events
+        fights=encounters(account/'userdata/combat_logs',account.name.split('@')[0],context_start,now)
         sessions=sorted(raid_sessions(events,fights).items(),key=lambda entry:entry[1][0].ts)
-        with_auctions={key for key,rows in sessions if any(e.kind=='open' for e in rows)}
+        with_auctions={key for key,rows in sessions if any(e.kind in ('open','assign','clear') for e in rows)}
         silent=defaultdict(set)
         for first,end,mid,session,boss,_ in fights:
             if mid in MAPS and boss and max(SEASON_START,checkpoint)<=end<=now-600 and (mid,session) not in with_auctions:
                 silent[mid,session].add(boss)
         for (mid,first),bosses in silent.items():
             combat_only.append({'map':mid,'start':first,'bosses':sorted(bosses)})
-        for index,((mid,session),rows) in enumerate(sessions):
-            end=rows[-1].ts+1800
-            if index+1<len(sessions):end=min(end,sessions[index+1][1][0].ts-1)
-            next_map=next((f[0] for f in fights if f[0]>rows[-1].ts and f[2]!=mid),None)
-            if next_map:end=min(end,next_map-1)
-            hosts={e.person for e in rows if e.kind=='open'}
-            clear=[e for e in events if e.kind=='clear' and rows[0].ts<=e.ts<=end
-                   and (e.ts<=rows[-1].ts or e.person[0] in hosts)]
-            last=max(rows[-1].ts,clear[-1].ts if clear else 0)
+        for (mid,session),rows in sessions:
+            last=rows[-1].ts
             if last<checkpoint:continue
             if last>now-600:
                 watermark=min(watermark,rows[0].ts-1)
                 continue
             nearby_fights=[f for f in fights if f[2]==mid and f[3]==session]
-            records,missing,loose,ranged=analyse_session(rows,mid,picks,clear,nearby_fights)
+            records,missing,loose,ranged=analyse_session(rows,mid,nearby_fights)
             incomplete.extend(missing);unassigned.update(loose)
             if records or missing or loose:
                 local_sessions.append({'map':mid,'start':rows[0].ts,'records':records,
@@ -360,8 +486,9 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
                         previous[field]=dict(Counter(previous[field]) | Counter(rec[field]))
                     for name in previous['items'].keys() & previous['bonus'].keys():
                         previous['items'][name]=max(previous['items'][name],previous['bonus'].pop(name))
-                    for name in previous['items'].keys() | previous['bonus'].keys():
-                        previous['inferred'].pop(name,None)
+                    for name, limit in (*previous['items'].items(), *previous['bonus'].items()):
+                        if previous['inferred'].get(name, 0) <= limit:
+                            previous['inferred'].pop(name, None)
     return {'battles':sorted(result.values(),key=lambda r:(r['opened'],r['boss'])),
             'checkpoint':max(checkpoint,watermark),'incomplete':incomplete,'unassigned':dict(unassigned),
             'sessions':local_sessions,'combat_only':combat_only}

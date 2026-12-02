@@ -1,5 +1,5 @@
 """Display group order and the scanner's item classifications are independent."""
-from data.LootCatalog import catalog
+from data.LootCatalog import battle_id, catalog
 from data.LootScanner import scan
 from serverFunc.LootRates import loot_groups, loot_icons
 from test_loot_rates import TIME, app_for, headers, make_logs, upload
@@ -37,9 +37,44 @@ def test_stats_lists_categories_and_slots_together_after_upload(tmp_path):
     client.post('/loot/session', json=ticket)
     stats = client.get('/loot/stats?map=828&boss=1').get_json()
     groups, order = loot_groups()
-    ranks = [(order[i['category']], groups[i['name']][2], -i['hits'], i['name']) for i in stats['items']]
+    ranks = [(order[i['category']], groups[i['name']][2]) for i in stats['items']]
     assert ranks == sorted(ranks)
+    other_drops = [(*rank, -i['hits'], i['name']) for rank, i in zip(ranks, stats['items']) if i['category'] != '装备']
+    assert other_drops == sorted(other_drops)
     necklace = next(i for i in stats['items'] if i['name'] == '闪踪链')
     assert (necklace['group'], necklace['hits'], necklace['quantity']) == ('项链', 1, 2)
+    assert necklace['summary'] == '身法 加速 无双'
     cells = stats['iconAtlas']['rows'] * stats['iconAtlas']['columns']
     assert all(0 <= i['icon'] < cells for i in stats['items'])
+
+
+def test_heroic_belts_show_both_kinds_of_jingjian_before_ordinary_gear(tmp_path):
+    client = app_for(tmp_path / 'belts.db').test_client()
+    tokens = {'元元腰带·七秀': 1, '元元腰带·万灵': 1, '元元腰带·万花': 1}
+    battles = []
+    for ts, fourth_belt in ((TIME, '临野护腰·悟'), (TIME + 3600, '倾夜护腰·悟')):
+        items = {**tokens, '伴烟腰带': 1, '凌峦腰带': 1, '劲远腰带': 1, fourth_belt: 1}
+        battles.append(dict(map=836, boss=2, opened=ts, items=items, bonus={}, inferred={},
+                            battle=battle_id(836, 2, ts, items)))
+    assert upload(client, battles).status_code == 200
+    ticket = client.post('/loot/ticket', headers=headers()).get_json()
+    client.post('/loot/session', json=ticket)
+    rows = client.get('/loot/stats?map=836&boss=2').get_json()['items']
+    belts = [r for r in rows if r['category'] == '装备' and r['group'] == '腰带']
+    yellow = [r for r in belts if '精简 特效' in r['summary']]
+    white = [r for r in belts if '精简' in r['summary'] and '特效' not in r['summary']]
+    ordinary = [r for r in belts if '精简' not in r['summary']]
+    assert yellow and white and ordinary
+    assert belts == yellow + white + ordinary
+    for tier in (yellow, white, ordinary):
+        assert tier == sorted(tier, key=lambda r: (-r['hits'], r['name']))
+    assert {r['name']: r['hits'] for r in belts if r['name'] in ('万里逐', '临野护腰·悟', '伴烟腰带')} == {
+        '万里逐': 0, '临野护腰·悟': 1, '伴烟腰带': 2}
+
+
+def test_equipment_summaries_cover_every_difficulty():
+    for name, item in catalog().items():
+        if item['kind'] == '装备':
+            for mid in item['sources']:
+                assert item.get('summary') or any(v.get('summary') and int(mid) in v['maps'] for v in item['variants']), name
+    assert catalog()['荡云天']['variants'][0]['summary'] == '内功 精简 特效 会心 会效 无双'

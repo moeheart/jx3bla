@@ -62,6 +62,29 @@ def attribute(key, value):
     return f'{name} +{value}'
 
 
+def equipment_summary(row, magic_keys):
+    """Auction-style main attribute, equipment traits and rolled secondary stats."""
+    main = '套装' if row['SetID'] not in ('', '0') else row['MagicKind']
+    labels = [main]
+    if '精简' in row['MagicType'] or row['BelongSchool'] == '精简':
+        labels.append('精简')
+    if 'atSkillEventHandler' in magic_keys or row['SkillID'] not in ('', '0'):
+        labels.append('特效')
+    secondary = []
+    for key in magic_keys:
+        stat = ATTRIB_TYPE.get(key, [''])[0]
+        if stat == '防御':
+            stat = '外防' if key == 'atPhysicsShieldBase' else '内防'
+        elif stat == '会心效果':
+            stat = '会效'
+        if stat in ('会心', '会效', '破防', '无双', '破招', '加速', '外防', '内防', '闪避', '招架', '御劲', '拆招'):
+            if stat not in secondary:
+                secondary.append(stat)
+    if not secondary and main == '治疗':
+        secondary.append('纯疗')
+    return ' '.join(labels + secondary)
+
+
 def generate(root, event_file):
     menu=root/'ui/Scheme/Case'
     sources=defaultdict(lambda:defaultdict(set))
@@ -103,7 +126,7 @@ def generate(root, event_file):
             record=result.setdefault(name,{'kind':category(name,tab,row['SubType']), 'ranged':tab==6 and row['SubType']=='1','sources':{},'variants':[]})
             for mid,bs in sources[key].items():
                 record['sources'][mid]=sorted(set(record['sources'].get(mid,[]))|bs)
-            stats=[]; special=[]
+            stats=[]; special=[]; magic_keys=[]
             for i in range(1,7):
                 k=row.get(f'Base{i}Type');val=row.get(f'Base{i}Min')
                 if k and k!='atInvalid' and val and val!='0':stats.append(attribute(k,val))
@@ -111,12 +134,15 @@ def generate(root, event_file):
                 a=attrib.get(row.get(f'Magic{i}Type'))
                 if not a or a['ModifyType']=='atInvalid':continue
                 k=a['ModifyType'];v=a['Param1Min']
+                magic_keys.append(k)
                 if k == 'atSkillEventHandler':
                     special.extend(event_text.get(v) or [f'装备触发效果（编号 {v}，客户端未给出说明）'])
                 else:stats.append(attribute(k,v))
             variant={'template':f'{tab}/{key[1]}','maps':sorted(map(int,sources[key])),
                      'level':row.get('Level',''), 'quality':row.get('Quality',''),
                      'attributes':stats,'effects':special,'description':[]}
+            if record['kind'] == '装备' and tab != 5:
+                variant['summary'] = equipment_summary(row, magic_keys)
             if row.get('SkillID','') not in ('','0'):
                 variant['effects'].append(f"使用技能 {row['SkillID']} · 等级 {row.get('SkillLevel','')}")
             record['variants'].append(variant);wanted[row['UiID']].append(variant)
@@ -133,7 +159,16 @@ def generate(root, event_file):
     for code,name in book_names.items():
         result[name]={'kind':'额外掉落','ranged':False,'sources':{mid:sorted(bs) for mid,bs in sources[5,8029,code].items()},'variants':[]}
     # This in-game display name is observed on the normal 25-player final boss.
-    result.setdefault('神兵玉匣·普通洛阳之战·招',{'kind':'装备','ranged':False,'sources':{'835':[5]},'variants':[]})
+    result.setdefault('神兵玉匣·普通洛阳之战·招',{'kind':'装备','ranged':False,'sources':{'835':[5]},'variants':[],
+                                               'summary':'武器兑换'})
+    for name, item in result.items():
+        if item['kind'] != '装备':
+            continue
+        for variant in item['variants']:
+            if variant['template'].startswith('5/'):
+                grade = re.search(r'(\d+品)(特效武器|武器)', ' '.join(variant['description']))
+                variant['summary'] = ' '.join(grade.groups()) if grade else (
+                    '藏剑 轻剑 重剑' if name.startswith('藏剑武器·') else '武器兑换')
     return result
 
 

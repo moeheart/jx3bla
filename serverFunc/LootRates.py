@@ -13,14 +13,15 @@ import time
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, Forbidden, Unauthorized
 
-from data.LootCatalog import BOSSES, MAPS, SEASON_START, battle_id, catalog, expected, fingerprint, regular_counts, sources
+from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, catalog, expected, fingerprint, regular_counts, sources
 
 api=Blueprint('loot_rates',__name__,url_prefix='/loot')
 WEEK=7*86400
 RESOURCES = Path(__file__).resolve().parent / 'resources'
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS encounter(
- id TEXT PRIMARY KEY, map INTEGER NOT NULL, boss INTEGER NOT NULL, opened INTEGER NOT NULL, core TEXT NOT NULL);
+ id TEXT PRIMARY KEY, map INTEGER NOT NULL, boss INTEGER NOT NULL, opened INTEGER NOT NULL, core TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS encounter_match ON encounter(map,boss,core,opened);
 CREATE TABLE IF NOT EXISTS drop_item(
  encounter TEXT NOT NULL, name TEXT NOT NULL, quantity INTEGER NOT NULL, inferred INTEGER NOT NULL,
@@ -68,7 +69,7 @@ def body(limit):
     return value
 
 
-def validate(row,stamp):
+def validate(row,stamp,revision):
     if not isinstance(row,dict) or set(row)!={'map','boss','opened','battle','items','bonus','inferred'}:
         raise BadRequest('战斗字段有误')
     mid,boss,ts=(row[k] for k in ('map','boss','opened'))
@@ -80,7 +81,7 @@ def validate(row,stamp):
         for name,qty in items.items():
             if type(qty) is not int or not 1<=qty<=20 or boss not in sources(name,mid):raise BadRequest('物品或数量不在该首领范围内')
             kind=catalog()[name]['kind']
-            if key=='bonus' and kind!='额外掉落' or key=='inferred' and kind not in ('材料','额外掉落'):
+            if key=='bonus' and kind!='额外掉落' or (revision==1 and key=='inferred' and kind not in ('材料','额外掉落')):
                 raise BadRequest('物品分类无效')
     if set(row['items']) & set(row['bonus']) or regular_counts(row['items'])!=Counter(expected(mid,boss)):
         raise BadRequest('常规掉落不完整或重复')
@@ -104,25 +105,36 @@ def api_error(exc):
 @api.route('/upload', methods=['POST'])
 def upload():
     user=credential(); payload=body(2*1024*1024);rows=payload.get('battles')
-    if set(payload)!={'battles'} or not isinstance(rows,list) or not 1<=len(rows)<=256:
+    revision = payload.get('revision', 1)
+    if type(revision) is not int or not 1 <= revision <= LOOT_REVISION:
+        raise BadRequest('不支持的掉落解析版本')
+    if set(payload)-{'battles','revision'} or not isinstance(rows,list) or not 1<=len(rows)<=256:
         raise BadRequest('每批需要 1 至 256 场记录')
     stamp=now()
-    for record in rows:validate(record,stamp)
+    for record in rows:validate(record,stamp,revision)
     created=credited=0
     with database() as db:
         # The approximate timestamp lookup and the insert must be one serialized operation.
         db.execute('BEGIN IMMEDIATE')
+        if 'revision' not in {col[1] for col in db.execute('PRAGMA table_info(encounter)')}:
+            db.execute('ALTER TABLE encounter ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
         for record in rows:
             mid,boss,ts=record['map'],record['boss'],record['opened']
             core=fingerprint(mid,boss,record['items'])
-            found=db.execute('SELECT id FROM encounter WHERE map=? AND boss=? AND core=? AND opened BETWEEN ? AND ? ORDER BY abs(opened-?) LIMIT 1',
+            found=db.execute('SELECT id,revision FROM encounter WHERE map=? AND boss=? AND core=? AND opened BETWEEN ? AND ? ORDER BY abs(opened-?),id LIMIT 1',
                              (mid,boss,core,ts-15,ts+15,ts)).fetchone()
             encounter=found[0] if found else record['battle']
             if not found:
-                db.execute('INSERT INTO encounter VALUES(?,?,?,?,?)',(encounter,mid,boss,ts,core)); created+=1
-            for field in ('items','bonus','inferred'):
-                db.executemany('INSERT INTO drop_item VALUES(?,?,?,?) ON CONFLICT(encounter,name,inferred) DO UPDATE SET quantity=max(quantity,excluded.quantity)',
-                               ((encounter,n,q,int(field=='inferred')) for n,q in record[field].items()))
+                db.execute('INSERT INTO encounter(id,map,boss,opened,core,revision) VALUES(?,?,?,?,?,?)',
+                           (encounter,mid,boss,ts,core,revision))
+                created+=1
+            elif revision > found[1]:
+                db.execute('DELETE FROM drop_item WHERE encounter=?', (encounter,))
+                db.execute('UPDATE encounter SET revision=? WHERE id=?', (revision,encounter))
+            if not found or revision >= found[1]:
+                for field in ('items','bonus','inferred'):
+                    db.executemany('INSERT INTO drop_item VALUES(?,?,?,?) ON CONFLICT(encounter,name,inferred) DO UPDATE SET quantity=max(quantity,excluded.quantity)',
+                                   ((encounter,n,q,int(field=='inferred')) for n,q in record[field].items()))
             credited+=db.execute('INSERT OR IGNORE INTO credit VALUES(?,?)',(user,encounter)).rowcount
         if credited:
             db.execute('INSERT INTO access VALUES(?,?) ON CONFLICT(user) DO UPDATE SET expires=max(expires,excluded.expires)',(user,stamp+WEEK))
@@ -195,6 +207,17 @@ def loot_icons():
     return json.loads((RESOURCES / 'loot-icons.json').read_text(encoding='utf8'))
 
 
+def equipment_priority(summaries):
+    priority = 2
+    for summary in summaries:
+        traits = summary.split()
+        if '精简' in traits:
+            if '特效' in traits:
+                return 0
+            priority = 1
+    return priority
+
+
 @api.route('/stats')
 def stats():
     mid=request.args.get('map',835,type=int);boss=request.args.get('boss',1,type=int)
@@ -203,29 +226,30 @@ def stats():
         db.execute('BEGIN')
         expires=require_access(db,browser_user(db))
         total=db.execute('SELECT count(*) FROM encounter WHERE map=? AND boss=?',(mid,boss)).fetchone()[0]
-        rows=db.execute('''SELECT name,inferred,count(*),sum(quantity) FROM drop_item d JOIN encounter e ON e.id=d.encounter
-                           WHERE map=? AND boss=? AND (d.inferred=0 OR NOT EXISTS
-                             (SELECT 1 FROM drop_item c WHERE c.encounter=d.encounter
-                              AND c.name=d.name AND c.inferred=0))
-                           GROUP BY name,inferred''',(mid,boss)).fetchall()
+        rows=db.execute('''SELECT name, count(*), sum(quantity) FROM (
+                               SELECT d.encounter, d.name, max(d.quantity) AS quantity
+                               FROM drop_item d JOIN encounter e ON e.id=d.encounter
+                               WHERE map=? AND boss=? GROUP BY d.encounter, d.name
+                           ) GROUP BY name''',(mid,boss)).fetchall()
     groups, category_order = loot_groups()
     atlas = loot_icons()
     items = {}
+    display_prefix = {}
     for name, item in catalog().items():
         if boss not in sources(name, mid):
             continue
-        category, group, _ = groups.get(name, (item['kind'], '其他', 0))
+        category, group, group_order = groups.get(name, (item['kind'], '其他', float('inf')))
+        summaries = dict.fromkeys(v['summary'] for v in item['variants'] if mid in v['maps'] and v.get('summary'))
+        priority = equipment_priority(summaries) if category == '装备' else 2
+        display_prefix[name] = (category_order.get(category, len(category_order)), group_order, priority)
         items[name] = dict(name=name, kind=item['kind'], category=category, group=group,
                            icon=atlas['items'].get(name, {}).get(str(mid), 0),
-                           hits=0, quantity=0, inferred=0)
-    for name,inferred,hits,quantity in rows:
+                           summary=' / '.join(summaries) or item.get('summary', ''), hits=0, quantity=0)
+    for name,hits,quantity in rows:
         if name not in items:continue
-        if inferred:items[name]['inferred']=hits
-        else:items[name].update(hits=hits,quantity=quantity)
+        items[name].update(hits=hits,quantity=quantity)
     def display_order(item):
-        group_order = groups[item['name']][2] if item['name'] in groups else float('inf')
-        return (category_order.get(item['category'], len(category_order)), group_order,
-                -item['hits'], item['name'])
+        return (*display_prefix[item['name']], -item['hits'], item['name'])
 
     return jsonify(total=total, items=sorted(items.values(), key=display_order), expires=expires,
                    iconAtlas={key:atlas[key] for key in ('columns', 'rows', 'tile')})

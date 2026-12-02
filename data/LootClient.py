@@ -9,7 +9,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 from ConfigTools import Config, _identity_lock
 from ServerAddress import FALLBACK_ADDRESS
-from data.LootCatalog import BOSSES, MAPS, SEASON_START, battle_id, sources
+from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, sources
 
 
 def origin():
@@ -67,7 +67,7 @@ def prepare(battles):
             entry[field] = dict(items)
         entry['battle'] = battle_id(mid, boss, opened, entry['items'])
         public.append(entry)
-    return [json.dumps({'battles':public[i:i+256]},ensure_ascii=False,indent=2).encode('utf8')
+    return [json.dumps({'revision':LOOT_REVISION, 'battles':public[i:i+256]},ensure_ascii=False,indent=2).encode('utf8')
             for i in range(0,len(public),256)]
 
 

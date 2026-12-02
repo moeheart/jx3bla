@@ -181,7 +181,10 @@
     name.scope = 'row';
     const button = element('button', null, 'item-trigger');
     button.type = 'button';
-    button.append(icon(item.icon), element('span', item.name));
+    const label = element('span');
+    label.append(element('span', item.name, 'item-name'));
+    if (item.summary) label.append(element('small', item.summary, 'item-summary'));
+    button.append(icon(item.icon), label);
     name.append(button);
     const rate = element('td');
     const text = data.total ? percent(item.hits / data.total) : '—';
@@ -189,8 +192,7 @@
     value.type = 'button';
     value.setAttribute('aria-label', item.name + '观测掉率 ' + text + '，查看置信区间');
     rate.append(value);
-    row.append(name, rate, element('td', item.hits + ' / ' + data.total),
-               element('td', item.quantity), element('td', item.inferred));
+    row.append(name, rate, element('td', item.hits + ' / ' + data.total), element('td', item.quantity));
     return row;
   }
 
@@ -217,7 +219,7 @@
       heading.className = 'group-heading';
       const cell = element('th');
       cell.scope = 'rowgroup';
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       const count = [...groups.values()].reduce((sum, rows) => sum + rows.length, 0);
       cell.append(element('span', category), element('span', count + ' 种', 'group-count'));
       heading.append(cell);
@@ -226,7 +228,7 @@
           const sub = body.insertRow();
           sub.className = 'subheading';
           const label = sub.insertCell();
-          label.colSpan = 5;
+          label.colSpan = 4;
           label.textContent = group;
         }
         for (const item of rows) {

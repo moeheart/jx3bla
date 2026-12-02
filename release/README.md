@@ -1,5 +1,9 @@
 # 发布构建说明
 
+## 9.0.3
+
+本版包含 rHPS 模型 14 和掉落解析修订 2。升级后可重新解析原始 JCL，在「掉率推算」预览重新扫描的清单并确认上传。[9.0.3 发布记录](../docs/9.0/9.0.3发布记录.md) · [下载 9.0.3](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.3.exe)
+
 ## 9.0.2
 
 本版包含已实测的同职能装备估算、rHPS 防护分摊和启动更新提示。Windows 正式包使用 `MainWindow.spec` 的正常启动入口。[9.0.2 发布记录](../docs/9.0/9.0.2发布记录.md) · [下载 9.0.2](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.2.exe)

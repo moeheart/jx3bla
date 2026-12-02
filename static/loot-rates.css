@@ -41,7 +41,8 @@ th:first-child { text-align: left; }
 .item-row:hover, .item-row:focus-within { background: #f3f8f4; }
 button { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .item-trigger { display: inline-flex; align-items: center; gap: 11px; max-width: 100%; text-align: left; line-height: 1.4; }
-.item-trigger:hover span:last-child, .item-trigger:focus-visible span:last-child { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+.item-trigger:hover .item-name, .item-trigger:focus-visible .item-name { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+.item-summary { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .item-icon {
   --icon-size: 36px;
   display: inline-block; flex: 0 0 var(--icon-size); width: var(--icon-size); height: var(--icon-size);
