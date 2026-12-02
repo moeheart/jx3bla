@@ -10,6 +10,7 @@ ANNOUNCEMENT = "剑三警长 9.0.1 已发布。大针和大针·悟的首跳治�
 IP = FALLBACK_ADDRESS["api"]["host"]
 CHAPTER = 50
 HEALING_GUIDE_URL = "https://jx3healingcodex.moeheart.cn/chapters/rhps-and-thps"
+CHANGELOG_URL = "https://jx3bla.moeheart.cn/changelog/"
 
 LVLTABLE = [0, 30, 100, 200, 300, 500, 700, 900, 1200, 1500, 1800, 2400, 3000, 999999]
 LVLNAME = ["二级警员", "一级警员", "三级警司", "二级警司", "一级警司", "三级警督", "二级警督", "一级警督", "三级警监", "二级警监", "一级警监", "副总警监", "总警监", "最高等级"]

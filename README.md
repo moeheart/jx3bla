@@ -14,6 +14,8 @@ JX3 **B**attle **L**og **A**nalyser v9.0.1
 
 [下载剑三警长 9.0.1（Windows）](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.1.exe)
 
+[查看 8.16.0 起的版本更新日志](https://jx3bla.moeheart.cn/changelog/)
+
 新版仅支持 50 级苍生铸世正式服，按 2026 年 10 月 29 日以后日志使用。程序统一使用当前正式服数据，不检查日志日期，也不切换旧等级或体服计算。
 
 正式服安装位置默认从西山居启动器读取。主界面可按角色名选取记录目录，也可手选已有日志文件夹。

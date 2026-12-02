@@ -4,6 +4,7 @@
 import tkinter as tk
 import webbrowser
 
+from Constants import CHANGELOG_URL
 from window.Window import Window
 
 class AnnounceWindow(Window):
@@ -19,7 +20,7 @@ class AnnounceWindow(Window):
         webbrowser.open("https://wwe.lanzouy.com/iKY8Ayggt4j")
 
     def show_update(self):
-        webbrowser.open("https://github.com/moeheart/jx3bla/blob/master/update.md")
+        webbrowser.open(CHANGELOG_URL)
 
     def loadWindow(self):
         '''

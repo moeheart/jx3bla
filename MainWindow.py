@@ -128,6 +128,9 @@ if __name__ == "__main__":
     elif "--validate-desktop" in sys.argv:
         from tools.ValidateDesktop import main
         main()
+    elif sys.argv[1:2] == ["--preview-update"]:
+        from tools.PreviewUpdate import main
+        raise SystemExit(main(sys.argv[2:]))
     else:
         from window.QtDesktop import run
-        raise SystemExit(run())
+        raise SystemExit(run(upload_replays="--preview-replay" not in sys.argv))

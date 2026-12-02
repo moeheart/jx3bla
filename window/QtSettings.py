@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ConfigTools import Config, ensure_user_uuid, parse_thps_parameters
 from tools.Functions import calculFramesAfterHaste, healer_gcd_thresholds
-from Constants import get_api_url
+from Constants import CHANGELOG_URL, get_api_url
 from window.LicenseText import LICENSE_TEXT
 
 
@@ -22,7 +22,7 @@ HEALERS = (("xiangzhi", "相知"), ("lingsu", "灵素"), ("lijing", "离经易�
            ("butian", "补天诀"), ("yunchang", "云裳心经"))
 LINKS = (("复盘指南", "https://www.jx3box.com/bps/31349"),
          ("帮助文档", "https://wwe.lanzouy.com/iKY8Ayggt4j"),
-         ("更新记录", "https://github.com/moeheart/jx3bla/blob/master/update.md"))
+         ("更新记录", CHANGELOG_URL))
 RECOUNT_WRITE_WARNING = (
     '<p style="color: #b42318"><b>这是一个写操作，存在被认定为“修改客户端”的可能性，请自行评估风险。'
     '如果官方认定此功能违规，本工具会在第一时间将此功能移除。</b></p>'

@@ -37,6 +37,7 @@ QPushButton#primary:hover { background: #12594f; }
 QPushButton#liveWatch { border-color: #438475; color: #12594f; font-weight: 600; }
 QPushButton#liveWatch:checked { background: #14695f; color: white; border-color: #14695f; }
 QLabel#watchIndicator { background: #16845b; border-radius: 5px; }
+QLabel#updateIndicator { background: #ff5b62; border-radius: 4px; }
 QPushButton#nav { text-align: left; padding: 7px 12px; background: transparent; color: #d4e2df; border: 0; }
 QPushButton#nav:hover, QPushButton#nav:checked { background: #30544f; color: white; }
 QLabel#heading { font-size: 25px; font-weight: 650; }
@@ -169,10 +170,12 @@ class DesktopWindow(QMainWindow):
     batchFinished = Signal()
     nameMaskChanged = Signal(bool)
 
-    def __init__(self, config, parent=None, *, services=True, session=None, discover=None, cache_path=None):
+    def __init__(self, config, parent=None, *, services=True, session=None, discover=None, cache_path=None,
+                 upload_replays=True):
         super().__init__(parent)
         self.config = config
         self.services = services
+        self.upload_replays = upload_replays
         self.signals = DesktopSignals()
         self.session = session or ReplaySession()
         self.session.notice = self.signals.notice.emit
@@ -209,6 +212,11 @@ class DesktopWindow(QMainWindow):
         self.closing = False
         self.announcement = ANNOUNCEMENT
         self.update_url = ''
+        self.update_version = ''
+        self.update_prompted = False
+        self.update_prompt_timer = QTimer(self)
+        self.update_prompt_timer.setSingleShot(True)
+        self.update_prompt_timer.timeout.connect(self._offer_update)
         self.logs_url = None
         self.rates = None
         self.rate_edition = -1
@@ -239,7 +247,7 @@ class DesktopWindow(QMainWindow):
         if discover:
             QTimer.singleShot(0, self, self.discover_library)
         if services:
-            QTimer.singleShot(0, self._start_services)
+            QTimer.singleShot(0, self, self._startup)
 
     def _button(self, label, action, role=''):
         button = QPushButton(label)
@@ -282,7 +290,17 @@ class DesktopWindow(QMainWindow):
         sidebar.addWidget(self.loot_btn)
         self.settings_btn = self._button('设置', self.settings, 'nav')
         sidebar.addWidget(self.settings_btn)
-        sidebar.addWidget(self._button('公告与更新', self.announce, 'nav'))
+        self.announce_btn = self._button('公告与更新', self.announce, 'nav')
+        self.update_indicator = QLabel(self.announce_btn)
+        self.update_indicator.setObjectName('updateIndicator')
+        self.update_indicator.setFixedSize(8, 8)
+        self.update_indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        badge_layout = QHBoxLayout(self.announce_btn)
+        badge_layout.setContentsMargins(0, 0, 8, 0)
+        badge_layout.addStretch()
+        badge_layout.addWidget(self.update_indicator)
+        self.update_indicator.hide()
+        sidebar.addWidget(self.announce_btn)
         sidebar.addWidget(self._button('在线排行榜 ↗', self.open_logs, 'nav'))
         columns.addWidget(rail)
         content = QVBoxLayout()
@@ -826,7 +844,7 @@ class DesktopWindow(QMainWindow):
                     except Exception as exc:
                         self.signals.error.emit('茗伊回写 · ' + path.name, str(exc))
                 del actor
-                if self.services:
+                if self._can_upload:
                     try:
                         self._upload()
                     except Exception as exc:
@@ -863,8 +881,12 @@ class DesktopWindow(QMainWindow):
         if self.session.uploadData:
             raise RuntimeError("待上传记录已保留，可在网络恢复后重试。")
 
+    @property
+    def _can_upload(self):
+        return self.services and self.upload_replays
+
     def upload(self):
-        if self.services:
+        if self._can_upload:
             def submit():
                 self._upload()
                 for path, result in zip(self.paths, self.results):
@@ -875,9 +897,9 @@ class DesktopWindow(QMainWindow):
 
     def _upload_state(self):
         count = len(self.session.uploadData)
-        mode = '分析后自动上传' if self.services else '离线分析'
+        mode = '分析后自动上传' if self._can_upload else ('本地实测' if self.services else '离线分析')
         self.online_label.setText(f'{mode}   ·   {count} 份待传记录')
-        self.upload_btn.setEnabled(self.services and not self.busy and count > 0)
+        self.upload_btn.setEnabled(self._can_upload and not self.busy and count > 0)
 
     def _notice(self, update):
         stage = update.get('replayStage')
@@ -1175,6 +1197,11 @@ class DesktopWindow(QMainWindow):
         dialog.show()
         return dialog
 
+    def _startup(self):
+        from window.QtLootRates import offer_loot
+        self._start_services()
+        offer_loot(self)
+
     def _start_services(self):
         signals = self.signals
         def load():
@@ -1215,21 +1242,66 @@ class DesktopWindow(QMainWindow):
                 result = self.results[index]
                 if self._refresh_ranks(result):
                     dialog.findChild(BattleView).refresh_display_ranks(result.displayRanks)
-        if 'announcement' in payload:
-            from tools.Functions import parseEdition
-            data = payload['announcement']
-            self.announcement = data.get('announcement', ANNOUNCEMENT)
-            if parseEdition(data.get('version','0')) > parseEdition(EDITION):
-                self.update_url = data.get('url', '')
+        if isinstance(payload.get('announcement'), dict):
+            self._set_announcement(payload['announcement'])
         if 'logs_url' in payload:
             self.logs_url = payload['logs_url']
+
+    def _set_announcement(self, data):
+        from tools.Functions import parseEdition
+        self.announcement = data.get('announcement') or ANNOUNCEMENT
+        version = str(data.get('version', ''))
+        try:
+            newer = parseEdition(version) > parseEdition(EDITION)
+        except (ValueError, IndexError):
+            newer = False
+        self.update_version = version if newer else ''
+        url = QUrl(str(data.get('url') or ''))
+        downloadable = url.isValid() and url.host() and url.scheme() in ('http', 'https')
+        self.update_url = url.toString() if newer and downloadable else ''
+        hint = f'可更新至 {version}' if newer else ''
+        self.announce_btn.setToolTip(hint)
+        self.announce_btn.setAccessibleDescription(hint)
+        self.update_indicator.setVisible(newer)
+        if newer and not self.update_prompted:
+            self.update_prompt_timer.start(0)
+
+    def _offer_update(self):
+        if not self.update_version or self.update_prompted or self.closing:
+            return
+        # The loot introduction can open a second modal, and a slow response
+        # can arrive while the user already has settings or a file picker open.
+        if QApplication.activeModalWidget() is not None:
+            self.update_prompt_timer.start(250)
+            return
+        self.update_prompted = True
+        box = QMessageBox(self)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.setOption(QMessageBox.Option.DontUseNativeDialog)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle('发现新版本')
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        if self.update_url:
+            box.setText(f'剑三警长 {self.update_version} 已发布，是否更新？')
+            box.setInformativeText(f'当前版本为 {EDITION}。选择「前往更新」会打开下载页。')
+            download = box.addButton('前往更新', QMessageBox.ButtonRole.AcceptRole)
+            later = box.addButton('稍后', QMessageBox.ButtonRole.RejectRole)
+            url = QUrl(self.update_url)
+            download.clicked.connect(lambda: QDesktopServices.openUrl(url))
+            box.setDefaultButton(download)
+            box.setEscapeButton(later)
+        else:
+            box.setText(f'剑三警长 {self.update_version} 已发布。')
+            box.setInformativeText('更新公告暂未提供可用的下载地址。')
+            box.addButton('知道了', QMessageBox.ButtonRole.AcceptRole)
+        box.open()
 
     def announce(self):
         from window.QtSettings import AnnounceDialog, LicenseDialog
         dialog = AnnounceDialog(self.announcement, self)
         dialog.layout().addWidget(self._button('查看使用协议',
                                   lambda: LicenseDialog(dialog, read_only=True).exec()))
-        if self.update_url and QUrl(self.update_url).scheme() in ('http','https'):
+        if self.update_url:
             dialog.layout().addWidget(self._button('打开更新下载页',
                                       lambda: QDesktopServices.openUrl(QUrl(self.update_url))))
         dialog.exec()
@@ -1258,7 +1330,7 @@ class DesktopWindow(QMainWindow):
         event.accept()
 
 
-def run():
+def run(*, upload_replays=True):
     import sys
     from window.QtSettings import LicenseDialog, load_desktop_config, offer_recount_writeback
     app = QApplication.instance() or QApplication(sys.argv)
@@ -1273,8 +1345,6 @@ def run():
         QMessageBox.critical(None, '无法读取配置', str(exc))
         return 1
     offer_recount_writeback(config, None)
-    window = DesktopWindow(config)
+    window = DesktopWindow(config, upload_replays=upload_replays)
     window.show()
-    from window.QtLootRates import offer_loot
-    QTimer.singleShot(0, window, lambda: offer_loot(window))
     return app.exec()

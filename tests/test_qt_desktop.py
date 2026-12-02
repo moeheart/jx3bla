@@ -1,4 +1,6 @@
 import os
+import io
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import threading
@@ -7,7 +9,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QEventLoop, QTimer, Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton
 
 from data.ReplaySession import AnalysisCancelled, ReplaySession
 from data.RecorderProfiles import RecorderProfile
@@ -114,6 +117,75 @@ class ShellTests(unittest.TestCase):
         self.window._record_row(path, result)
         self.assertEqual(self.window.history.item(0, 4).text(), '通关')
 
+    def test_startup_update_waits_for_loot_and_keeps_download_available_after_later(self):
+        from Constants import EDITION
+        window = self.window
+        url = 'https://example.test/download'
+        metadata = {'version': '99.0.0', 'announcement': '测试公告', 'url': url, 'rateEdition': 1}
+        observed = []
+
+        def choose_loot():
+            intro = self.app.activeModalWidget()
+            for _ in range(100):
+                if window.update_indicator.isVisible():
+                    break
+                QTest.qWait(10)
+            observed.append((intro.windowTitle(), self.app.activeModalWidget() is intro,
+                             window.update_indicator.isVisible()))
+            next(b for b in intro.buttons() if b.text() == '打开掉率推算').click()
+
+        with patch('tools.Preload.read_rate_cache', return_value=(1, {})), \
+                patch('window.QtDesktop.get_api_url', return_value='https://example.test/getAnnouncement') as endpoint, \
+                patch('window.QtDesktop.get_logs_url', return_value='https://example.test/'), \
+                patch('window.QtDesktop.urllib.request.urlopen', return_value=io.BytesIO(json.dumps(metadata).encode())):
+            QTimer.singleShot(0, choose_loot)
+            window._startup()
+        endpoint.assert_called_once_with('/getAnnouncement', {'edition': EDITION})
+        self.assertEqual(observed, [('9.0 新功能 · 掉率推算', True, True)])
+        QTest.qWait(300)
+        self.assertIs(self.app.activeModalWidget(), window.loot_dialog)
+        window.loot_dialog.close()
+        for _ in range(100):
+            if isinstance(self.app.activeModalWidget(), QMessageBox):
+                break
+            QTest.qWait(10)
+        update = self.app.activeModalWidget()
+        self.assertEqual(update.windowTitle(), '发现新版本')
+        self.assertIn('是否更新', update.text())
+        with patch('window.QtDesktop.QDesktopServices.openUrl') as open_url:
+            next(b for b in update.buttons() if b.text() == '稍后').click()
+            window.signals.service.emit({'announcement': metadata})
+            QTest.qWait(50)
+            self.assertIsNone(self.app.activeModalWidget())
+            self.assertTrue(window.update_indicator.isVisible())
+            self.assertIs(window.update_indicator.parentWidget(), window.announce_btn)
+            open_url.assert_not_called()
+
+            def download_later():
+                dialog = self.app.activeModalWidget()
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == '打开更新下载页').click()
+                dialog.accept()
+            QTimer.singleShot(0, download_later)
+            window.announce_btn.click()
+            self.assertEqual(open_url.call_args.args[0].toString(), url)
+
+    def test_only_newer_version_prompts_and_confirmation_opens_download(self):
+        from Constants import EDITION
+        window = self.window
+        for version in (EDITION, '8.16.8', 'invalid', ''):
+            window.signals.service.emit({'announcement': {'version': version, 'url': 'https://example.test/'}})
+            self.app.processEvents()
+            self.assertFalse(window.update_indicator.isVisible())
+            self.assertFalse(window.update_prompt_timer.isActive())
+        with patch('window.QtDesktop.QDesktopServices.openUrl') as open_url:
+            window.signals.service.emit({'announcement': {'version': '99.0.0', 'url': 'https://example.test/new'}})
+            QTest.qWait(30)
+            update = self.app.activeModalWidget()
+            self.assertEqual(update.windowTitle(), '发现新版本')
+            next(b for b in update.buttons() if b.text() == '前往更新').click()
+            open_url.assert_called_once()
+            self.assertEqual(open_url.call_args.args[0].toString(), 'https://example.test/new')
+
     def test_sequential_results_use_one_worker_and_recover_after_bad_file(self):
         self.window.config.item['general']['mask'] = 1
         calls = []
@@ -171,6 +243,23 @@ class ShellTests(unittest.TestCase):
             analyse.assert_not_called()
         self.assertEqual(result.potList[0][0], '测试玩家')
         self.assertEqual(self.session.uploadData, [])
+
+    def test_preview_reads_online_services_without_submitting_a_replay(self):
+        window = self.window
+        window.services, window.upload_replays, window.rates = True, False, {}
+        def analyse(path, config):
+            self.session.addUploadData({'type': 'replay', 'data': {}, 'anchor': {}})
+            return self.result(path.stem)
+        with patch.object(self.session, 'analyse', side_effect=analyse), \
+                patch('window.QtDesktop.display_result', side_effect=lambda actor: actor), \
+                patch.object(window, '_upload') as send:
+            window.enqueue_files(['preview.jcl'])
+            self.wait_for_batch()
+            self.assertEqual(len(self.session.uploadData), 1)
+            self.assertFalse(window.upload_btn.isEnabled())
+            self.assertIn('本地实测', window.online_label.text())
+            window.upload()
+            send.assert_not_called()
 
     def test_fresh_analysis_uploads_and_retry_respects_updated_visibility(self):
         self.window.services = True
