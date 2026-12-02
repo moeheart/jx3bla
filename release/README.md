@@ -1,5 +1,9 @@
 # 发布构建说明
 
+## 9.0.1
+
+大针首跳的持续窗口归属使用 rHPS 模型 11。正式包校验、本机重跑范围和正式服榜单核验见[9.0.1 发布记录](../docs/9.0/9.0.1发布记录.md)。[下载 9.0.1](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.1.exe)
+
 ## 9.0.0
 
 客户端正式入口是 `MainWindow.spec` 和 `release/Release.ps1`。本版使用同源 HTTPS 分发，客户端更新公告与直接下载指向同一份 EXE。9.0 数据、回归、文件长度和 SHA-256 见[正式版验收](../docs/9.0/正式版验收.md)。[下载 9.0.0](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.0.exe)
