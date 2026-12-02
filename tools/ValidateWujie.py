@@ -41,9 +41,8 @@ def validate_wujie_log(path, ui=False):
             for metric in ('ndps', 'rdps', 'mrdps'):
                 assert all(math.isfinite(row.get('dps', 0)) and row.get('dps', 0) >= 0
                            for row in getattr(tracker, metric)['player'].values())
-            direct = sum(row.get('sum', 0) for row in tracker.ndps['player'].values())
-            redistributed = sum(row.get('sum', 0) for row in tracker.rdps['player'].values())
-            assert math.isclose(direct, redistributed, rel_tol=0, abs_tol=0.001)
+            from release.SmokeTest import check_damage_conservation
+            damage = check_damage_conservation(tracker)
             warnings = {player: base['_warnings'] for player, base in actor.baseAttribDict.items()
                         if base is not None and base.get('_warnings')}
             result = {
@@ -52,8 +51,7 @@ def validate_wujie_log(path, ui=False):
                 'boss': actor.bossAnalyseName, 'win': actor.win, 'seconds': actor.battleTime / 1000,
                 'players': len(actor.statDict), 'specializationReplays': len(actor.occResult),
                 'wujiePlayers': wujie, 'rdpsStatus': tracker.rdpsStatus, 'equipmentWarnings': warnings,
-                'directDamage': direct, 'redistributedDamage': redistributed,
-                'conservationError': redistributed - direct,
+                **damage,
             }
             if ui:
                 result['ui'] = check_windows(actor)

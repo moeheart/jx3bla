@@ -70,13 +70,15 @@ def check_damage_conservation(tracker):
         'mainTargetDamage': math.fsum(recorder.sum for recorder in tracker.mndpsCast.values()),
         'redistributedMainTargetDamage': math.fsum(recorder.sum for recorder in tracker.mrdpsCast.values()),
         'excludedNpcDamage': math.fsum(excluded.values()),
+        'unassignedDamage': getattr(tracker, 'rdpsUnassignedDamage', 0.0),
+        'unassignedMainTargetDamage': getattr(tracker, 'mrdpsUnassignedDamage', 0.0),
     }
     assert all(math.isfinite(value) and value >= 0 for value in result.values()), result
-    for direct, redistributed in (('directDamage', 'redistributedDamage'),
-                                  ('mainTargetDamage', 'redistributedMainTargetDamage')):
-        assert math.isclose(result[direct], result[redistributed], rel_tol=0, abs_tol=0.001), result
-    result['conservationError'] = result['redistributedDamage'] - result['directDamage']
-    result['mainTargetConservationError'] = result['redistributedMainTargetDamage'] - result['mainTargetDamage']
+    for direct, redistributed, unassigned, error in (
+            ('directDamage', 'redistributedDamage', 'unassignedDamage', 'conservationError'),
+            ('mainTargetDamage', 'redistributedMainTargetDamage', 'unassignedMainTargetDamage', 'mainTargetConservationError')):
+        result[error] = result[redistributed] + result[unassigned] - result[direct]
+        assert abs(result[error]) < 0.001, result
     return result
 
 
@@ -189,10 +191,13 @@ def check_equipment_fallback(with_ui=False):
         assert not snapshot.displayRanks
         # The live API publishes one full-fight curve per spec, boss, difficulty and season.
         sample = {'num': 12, 'value': list(range(0, 505, 5))}
-        rates = {f'{OCC_PINYIN_DICT[occ]}-835-田承嗣-stat-rdps-161': sample for occ in occupations.values()}
+        rates = {f'{OCC_PINYIN_DICT[occ]}-835-田承嗣-stat-{metric}-161': sample
+                 for occ in occupations.values() for metric in ('rdps', 'ndps')}
         ranks = desktop_percentiles(snapshot, rates)
         assert set(ranks) == set(occupations)
-        for player, rank in ranks.items():
+        for player, metrics in ranks.items():
+            rank = metrics['rdps']
+            assert metrics['ndps']['percent'] == min(100, int(snapshot.combatTracker['ndps']['player'][player]['dps']) // 5)
             assert rank['scope'] == 'logs' and rank['metric'] == 'rdps' and rank['num'] == 12
             if name != 'estimated':
                 # Partial team attributes and direct damage alone cannot establish attribution.
@@ -207,8 +212,8 @@ def check_equipment_fallback(with_ui=False):
             sources = snapshot.combatTracker['rdps']['player']['estimate']['namedSource']
             with patch.dict(sources, {'队友增益': {'sum': 100}}):
                 mixed = desktop_percentiles(snapshot, rates)
-            assert mixed['estimate']['basis'] == 'partial_attribution' and mixed['estimate']['percent'] == 40
-            assert 'percent' not in mixed['missing']
+            assert mixed['estimate']['rdps']['basis'] == 'partial_attribution' and mixed['estimate']['rdps']['percent'] == 40
+            assert 'percent' not in mixed['missing']['rdps']
 
         # The frozen test season retains the strict equipment gates. Supply actual
         # thresholds so a blocked rank cannot pass just because a curve is missing.

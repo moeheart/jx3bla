@@ -11,7 +11,7 @@ from replayer.ReceivedHealing import ReceivedHealing
 from replayer.RaidProtection import RaidShield, meihua_capacity, shield_capacity
 from replayer.TemporaryLife import TemporaryLife, CAP_EFFECTS
 from replayer.TimingHps import TimingHps
-from replayer.Ziku import ZikuInstance
+from replayer.Ziku import ZikuGrant, ZikuInstance, payments_before_snapshot
 
 
 SCHOOLS = ('Physics', 'Solar', 'Neutral', 'Lunar', 'Poison')
@@ -93,6 +93,9 @@ class JclTimingHps:
         self.protection_sequence = 0
         self.resists = {}
         self.debts = {}
+        self.early_ziku = {}
+        self.prepaid_ziku = defaultdict(int)
+        self.early_ziku_credits = {}
         self.baiye = {}
         self.health_snapshots = {}
         self.parents = defaultdict(set)
@@ -127,6 +130,7 @@ class JclTimingHps:
             'raidMitigationUnattributed', 'raidMitigationUnresolvedHits',
             'raidAbsorbPressureGrants', 'raidAbsorbPressureAmount', 'raidAbsorbPressureUnknown',
             'raidAbsorbPressureFromPayments', 'raidZikuGrants', 'raidZikuNominal', 'raidZikuExpiry',
+            'earlyZikuPaid', 'earlyZikuPartialLayer',
             'maxHpObservedGrants', 'maxHpEstimatedGrants', 'maxHpUnknownCuts',
             'maxHpEstimatedClipped', 'maxHpUnattributedCut',
         ), 0)
@@ -142,8 +146,9 @@ class JclTimingHps:
                   self.shield_panels, self.longkui_talents, self.health_snapshots, self.meihua_casts,
                   self.tongmeng_sources, self.logged_gu_huo, self.absorbed_gu_huo, self.received.fengxiu,
                   self.temporary.needle_first, self.temporary.observed, self.temporary.deferred,
-                  self.temporary.ambiguous_drops)
+                  self.temporary.ambiguous_drops, self.early_ziku)
         memo = {id(index): index for index in shared}
+        memo[id(self.early_ziku_credits)] = {}
         raid = RaidHealing()
         memo[id(self.raid)] = raid
         if self.scorer is not None:
@@ -169,6 +174,8 @@ class JclTimingHps:
         self.meihua_casts.clear()
         self.tongmeng_sources.clear()
         self.absorbed_gu_huo.clear()
+        if self.game_edition >= 161:
+            self.early_ziku = payments_before_snapshot(events, self.absorb_buffs)
         if self.game_edition >= 160:
             self.temporary.index(events)
             self.received.index(events)
@@ -269,6 +276,7 @@ class JclTimingHps:
                 if self.scorer is not None:
                     self.scorer.reset()
                 self.raid.reset()
+                self.early_ziku_credits.clear()
                 self.temporary.exclude()
                 # Retain stack counts: a reduction after the gap is not a new
                 # grant. Later payments must not change an earlier segment's score.
@@ -394,11 +402,18 @@ class JclTimingHps:
         added = max(0, event.stack - previous.get('stack', 0)) if active else 0
         state = {}
         grant = None
+        observed_grant = None
         if event.id in ZIKU_IDS:
             ziku = previous.get('ziku') or ZikuInstance()
             state['ziku'] = ziku
             unit = absorb_capacity(full_id, maximum, 1, self.game_edition)
-            grant = ziku.update(event, source, unit, event.time if in_fight else None, active)
+            # The first visible count is the *remaining* layers. A partially
+            # paid leading layer does not regain its full capacity on observation.
+            paid = self.prepaid_ziku.pop(id(event), 0) if active else 0
+            observed_grant = self.early_ziku_credits.pop(id(event), None) if active else None
+            remainder = paid % unit if active and unit else 0
+            grant = ziku.update(event, source, unit, event.time if in_fight else None, active, remainder,
+                                observed_grant)
             added = grant.layers if grant else 0
         state['pressureActive'] = previous.get('pressureActive', bool(added and in_fight))
         # Once two grants coexist an undifferentiated [8] cannot establish either
@@ -410,10 +425,16 @@ class JclTimingHps:
             if not previous:
                 state['pressureOpening'] = opening
             if grant is not None:
+                if opening.capacity is not None:
+                    opening.capacity -= remainder
+                    self.audit['earlyZikuPartialLayer'] += remainder
+                    if source in self.players:
+                        self.audit['raidZikuNominal'] += opening.capacity
+                    if observed_grant is not None:
+                        opening.capacity += observed_grant.paid
                 grant.pressure = opening
-                if source in self.players:
+                if source in self.players and observed_grant is None:
                     self.audit['raidZikuGrants'] += 1
-                    self.audit['raidZikuNominal'] += opening.capacity or 0
                     if self.scorer is not None:
                         self.scorer.ziku(event.time, event.target, grant)
                     self.raid.ziku(event.time, event.target, grant, absorb_active=True)
@@ -739,6 +760,33 @@ class JclTimingHps:
     def _settle_absorbed_healing(self, event, amount):
         """Split [8] into confirmed settlement and ordinary wound supply, without losing either."""
         states = [state for _, state in self._active(self.debts, event)]
+        witness = self.early_ziku.get(id(event))
+        if (witness is not None and not states and witness.caster in self.players
+                and (self.combat_start is None or event.time >= self.combat_start)):
+            # Record only the actual intercepted amount. The first payment is
+            # the earliest observed instant for this otherwise unseen grant.
+            key = id(witness)
+            grant = self.early_ziku_credits.get(key)
+            if grant is None:
+                grant = ZikuGrant(event.time, witness.caster, witness.full_id.strip('"'), 0)
+                self.early_ziku_credits[key] = grant
+                self.audit['raidZikuGrants'] += 1
+                self.raid.ziku(event.time, event.target, grant, absorb_active=True)
+                if self.scorer is not None:
+                    self.scorer.ziku(event.time, event.target, grant)
+            grant.paid += amount
+            self.prepaid_ziku[key] += amount
+            self.audit['earlyZikuPaid'] += amount
+            self.audit['raidZikuNominal'] += amount
+            self.audit['zikuCharged'] += amount
+            if event.caster in self.players:
+                self.audit['debtAttributed'] += amount
+                self.audit['debtTimed'] += amount
+                if witness.id == '20399':
+                    self.audit['debt20399Identified'] += amount
+                    who = 'debt20399PaidByCreator' if event.caster == grant.owner else 'debt20399PaidByOther'
+                    self.audit[who] += amount
+            return amount, 'playerApplied', 'unknown'
         ziku = [state['ziku'] for state in states if 'ziku' in state]
         frame = getattr(event, 'frame', event.time)
         all_ziku = bool(ziku) and len(ziku) == len(states)

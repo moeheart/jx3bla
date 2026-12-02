@@ -1,7 +1,71 @@
 """Track only therapy actually intercepted by 20399, back to its grant."""
-from collections import deque
+from bisect import bisect_left, bisect_right
+from collections import defaultdict, deque
 from dataclasses import dataclass
-from replayer.HealingAbsorb import AbsorbOpening
+from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS
+
+
+def payments_before_snapshot(events, absorb_buffs):
+    """Find paid [8] packets preceding the first non-initial report of a 自苦 slot.
+
+    Formal scripts apply 20399 for 8 or 10 seconds and 71160 for 10 seconds.
+    Using the shortest duration bounds the *latest* possible application. A
+    deletion can arrive on either side of its settling Skill in one JCL frame.
+    The caller also excludes other live debts observable at payment time.
+    """
+    shortest_frames = {'20399': 8 * 16, '71160': 10 * 16}
+    payments = defaultdict(list)
+    reports = defaultdict(set)
+    lives = defaultdict(int)
+    seen = set()
+    terminated = {}
+    windows = []
+    for event in events:
+        if event.dataType == 'Death':
+            lives[event.id] += 1
+            continue
+        frame = getattr(event, 'frame', None)
+        if frame is None:
+            continue
+        if event.dataType == 'Skill':
+            if getattr(event, 'fullResult', {}).get('8'):
+                payments[event.target, lives[event.target]].append((frame, id(event)))
+            continue
+        if event.dataType != 'Buff':
+            continue
+        skill = event.full_id.strip('"')
+        if skill not in absorb_buffs:
+            continue
+        slot = getattr(event, 'instanceID', None)
+        life = (event.target, lives[event.target])
+        identity = (life, slot, skill, event.caster)
+        reports[life, frame].add(identity)
+        active = event.stack and event.delete not in (True, 'true', '1', 1)
+        if (event.id in ZIKU_IDS and identity not in seen and slot not in (None, 0, '0')
+                and not getattr(event, 'isInitial', False) and getattr(event, 'isValid', True)
+                and getattr(event, 'end', 0) > frame):
+            start = max(event.end - shortest_frames[event.id], terminated.get(identity, -1) + 1)
+            windows.append((identity, start, frame - bool(active), event))
+        if active:
+            seen.add(identity)
+        else:
+            seen.discard(identity)
+            terminated[identity] = frame
+
+    matches = {}
+    for sequence in payments.values():
+        sequence.sort()
+    for identity, start, stop, witness in windows:
+        life = identity[0]
+        sequence = payments.get(life, ())
+        left = bisect_left(sequence, (start, -1))
+        right = bisect_right(sequence, (stop, float('inf')))
+        for frame, event_id in sequence[left:right]:
+            if reports.get((life, frame), set()) - {identity} or event_id in matches:
+                matches[event_id] = None
+            else:
+                matches[event_id] = witness
+    return {key: event for key, event in matches.items() if event is not None}
 
 
 @dataclass(eq=False)
@@ -76,7 +140,7 @@ class ZikuInstance:
                     grant.remaining = grant.stacks * grant.unit
                 break
 
-    def update(self, event, owner, unit, opened, active):
+    def update(self, event, owner, unit, opened, active, prepaid_remainder=0, observed_grant=None):
         frame = getattr(event, 'frame', event.time)
         self.reconcile(frame)
         stack = event.stack if active else 0
@@ -87,9 +151,10 @@ class ZikuInstance:
         added = max(0, stack - remaining)
         self.frame, self.stacks = frame, stack
         if added:
-            grant = ZikuGrant(opened, owner, event.full_id.strip('"'), added)
+            grant = observed_grant or ZikuGrant(opened, owner, event.full_id.strip('"'), added)
+            grant.layers = added
             for balance in (self.least_spent, self.most_spent):
-                balance.append(OpenGrant(grant, unit, added, added * unit if unit is not None else None))
+                balance.append(OpenGrant(grant, unit, added, added * unit - prepaid_remainder if unit is not None else None))
             return grant
 
     def uncertain_payment(self, frame, amount):

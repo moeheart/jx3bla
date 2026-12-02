@@ -1,13 +1,15 @@
-"""Compare each player's full-fight role metric to the matching Logs cohort."""
+"""Compare team-table metrics with their matching published Logs distributions."""
 import json
 import math
 
 from Constants import OCC_PINYIN_DICT
-from tools.Functions import getOccType
-from tools.HealingRank import axis_group, is_standard_axis
+from tools.HealingRank import axis_group, healing_group, recorded_axis_revision
 from tools.Names import getGameEditionFromTime, getIDFromMap
 from tools.Rank import percentile_rank
-from tools.RecordQuality import get_record_quality
+from tools.RecordQuality import get_record_quality, rhps_absorb_only
+
+
+TEAM_METRICS = ('rdps', 'ndps', 'rhps', 'thps')
 
 
 def _distribution(sample):
@@ -62,50 +64,54 @@ def desktop_percentiles(result, rates):
     if edition == '0':
         return {}
     tracker = result.combatTracker
-    source = result.attributeStatus or {}
+    source = getattr(result, 'attributeStatus', None) or {}
     quality = get_record_quality(source)
     missing = source.get('missingEquipmentPlayers', {})
     if not isinstance(missing, dict):
         missing = {str(key): {} for key in missing or ()}
     official = map_id in ('835', '836') and edition in ('161', '162')
+    players = {metric: {stats['name']: (key, stats) for key, stats in
+                        tracker.get(metric, {}).get('player', {}).items() if stats.get('name')}
+               for metric in TEAM_METRICS}
     direct = tracker.get('ndps', {}).get('player', {})
-    players = {stats.get('name'): (key, stats)
-               for key, stats in tracker.get('rdps', {}).get('player', {}).items()}
     axis = tracker.get('thps', {})
-    timing = {}
-    if is_standard_axis(axis, map_id, result.bossAnalyseName) and axis.get('status') == 'available':
-        timing = {stats.get('name'): stats.get('hps') for stats in axis.get('player', {}).values()}
-    timing_group = axis_group(map_id, result.bossAnalyseName)
+    timing_revision = recorded_axis_revision(axis, map_id, result.bossAnalyseName)
+    standard = bool(timing_revision) and axis.get('status') == 'available'
+    report = {'act': tracker}
+    groups = {'rdps': 'stat', 'ndps': 'stat', 'rhps': healing_group('stat', 'rhps', report),
+              'thps': axis_group(map_id, result.bossAnalyseName, timing_revision)}
+    partial_rhps = rhps_absorb_only(report)
+    distributions = {}
     comparisons = {}
     for row in result.statDict:
+        if isinstance(row, (list, tuple)) and len(row) >= 2:
+            row = {'name': row[0], 'occ': row[1]}
         name = row['name']
         specialization = OCC_PINYIN_DICT.get(str(row['occ']))
-        if getOccType(str(row['occ'])) == 'healer':
-            value = timing.get(name)
-            if type(value) not in (int, float) or not math.isfinite(value):
+        for metric, group in groups.items():
+            key = f'{specialization}-{map_id}-{result.bossAnalyseName}-{group}-{metric}-{edition}'
+            if key not in distributions:
+                distributions[key] = _distribution(rates.get(key))
+            if distributions[key] is None:
                 continue
-            sample = rates.get(f'{specialization}-{map_id}-{result.bossAnalyseName}-{timing_group}-thps-{edition}')
-            distribution = _distribution(sample)
-            if distribution is not None:
-                thresholds, count = distribution
-                comparisons[name] = {'scope': 'logs', 'metric': 'thps', 'edition': edition, 'basis': 'verified',
-                                     'reference': False, 'num': count, 'percent': percentile_rank(value, thresholds)}
-            continue
-        sample = rates.get(f'{specialization}-{map_id}-{result.bossAnalyseName}-stat-rdps-{edition}')
-        distribution = _distribution(sample)
-        if distribution is None:
-            continue
-        thresholds, count = distribution
-        player_id, stats = players.get(name, (None, {}))
-        value = stats.get('dps', stats.get('sumPerSec'))
-        basis = 'unavailable'
-        if type(value) in (int, float) and math.isfinite(value) and value >= 0:
-            basis = _rank_basis(quality, player_id, stats, direct.get(player_id, {}).get('dps'),
-                                value, missing, official)
-        item = {'scope': 'logs', 'metric': 'rdps', 'edition': edition, 'basis': basis,
-                'reference': basis != 'verified', 'num': count}
-        if basis != 'unavailable':
-            # Logs ranks the integer in the uploaded personal report.
-            item['percent'] = percentile_rank(int(value), thresholds)
-        comparisons[name] = item
+            player_id, stats = players[metric].get(name, (None, {}))
+            field = 'dps' if metric in ('rdps', 'ndps') else 'hps'
+            value = stats.get(field, stats.get('sumPerSec', row.get(metric)))
+            valid = type(value) in (int, float) and math.isfinite(value)
+            basis = 'verified'
+            if metric == 'rdps':
+                basis = (_rank_basis(quality, player_id, stats, direct.get(player_id, {}).get('dps'),
+                                     value, missing, official) if valid and value >= 0 else 'unavailable')
+            elif metric == 'rhps' and partial_rhps:
+                basis = 'absorb_only'
+            elif not valid or (metric == 'thps' and (not standard or not stats)):
+                continue
+            thresholds, count = distributions[key]
+            item = {'scope': 'logs', 'metric': metric, 'edition': edition, 'basis': basis,
+                    'reference': basis != 'verified', 'num': count}
+            if basis not in ('unavailable', 'absorb_only'):
+                # The SQL stat columns receive integer rates. Timing uses the
+                # unrounded standard-axis measurement stored in each replay.
+                item['percent'] = percentile_rank(value if metric == 'thps' else int(value), thresholds)
+            comparisons.setdefault(name, {})[metric] = item
     return comparisons

@@ -13,7 +13,7 @@ from data.PanelHealing import panel_fingerprint
 from data.RecorderProfiles import RecorderProfile, recorder_profiles
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.HealingRank import sword_healing_encounter
-from tools.ReplayRevision import in_scope as is_luoyang_boss
+from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, in_scope as is_luoyang_boss
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 
 
@@ -112,6 +112,7 @@ def header(result):
                 timestamp=result.timestamp, battleTime=result.battleTime, win=result.win,
                 winInferred=bool(getattr(result, 'detail', {}).get('winInferred')),
                 panelFingerprint=json.dumps(getattr(result, 'panelFingerprint', ())),
+                rdpsAttributionRevision=tracker['rdps'].get('attributionRevision', 1) if tracker.get('rdps') else None,
                 rhpsCalculatorRevision=healing.get('calculatorRevision', 1) if healing else None,
                 swordAnalysisRevision=healing.get('swordAnalysisRevision') if healing else None,
                 thpsParameters={k: axis.get(k) for k in ('halfLifeSeconds', 'share', 'modelRevision')}
@@ -138,11 +139,12 @@ def _needs_reanalysis(meta, path=None):
     params = get_thps_config(meta.get('mapDetail'), meta.get('bossAnalyseName'))
     expected = dict(params, modelRevision=THPS_MODEL_REVISION) if params else None
     old_rhps = meta.get('rhpsCalculatorRevision', 1) not in (None, RHPS_MODEL_REVISION)
+    old_rdps = bool(meta.get('statDict')) and meta.get('rdpsAttributionRevision', 1) not in (None, RDPS_ATTRIBUTION_REVISION)
     old_swords = (meta.get('rhpsCalculatorRevision', 1) is not None
                   and sword_healing_encounter(meta.get('mapDetail'), meta.get('bossAnalyseName'))
                   and meta.get('swordAnalysisRevision') != 1)
     changed_panel = path is not None and meta.get('panelFingerprint', '[]') != json.dumps(panel_fingerprint(path))
-    return _needs_victory_check(meta) or meta.get('thpsParameters') != expected or old_rhps or old_swords or changed_panel
+    return _needs_victory_check(meta) or meta.get('thpsParameters') != expected or old_rdps or old_rhps or old_swords or changed_panel
 
 
 def _packed(value):

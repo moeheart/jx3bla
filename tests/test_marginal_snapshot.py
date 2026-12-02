@@ -12,6 +12,7 @@ from serverFunc.UpdateReplayRank import _sample_data
 from test_cangsheng_rank_collection import replay_record
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 from tools.HealingRank import axis_group
+from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
 
 
 class MarginalSnapshotTests(unittest.TestCase):
@@ -37,6 +38,7 @@ class MarginalSnapshotTests(unittest.TestCase):
         )
 
     def test_local_cache_round_trip_with_and_without_marginal(self):
+        self.tracker.rdps['attributionRevision'] = RDPS_ATTRIBUTION_REVISION
         self.tracker.rhps['calculatorRevision'] = RHPS_MODEL_REVISION
         params = get_thps_config(self.actor.mapDetail, self.actor.bossAnalyseName)
         self.tracker.thps = {'status': 'available', **params, 'modelRevision': THPS_MODEL_REVISION,
@@ -61,7 +63,7 @@ class MarginalSnapshotTests(unittest.TestCase):
                         self.assertEqual(restored.combatTracker['marginal'], self.marginal)
                     else:
                         self.assertNotIn('marginal', restored.combatTracker)
-                    rank = restored.displayRanks['甲']
+                    rank = restored.displayRanks['甲']['thps']
                     self.assertEqual((rank['metric'], rank['percent']), ('thps', 52))
 
     def test_personal_marginal_values_are_queryable_without_entering_rank_or_losing_zero(self):

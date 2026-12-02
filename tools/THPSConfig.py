@@ -3,8 +3,8 @@ from tools.Names import MAP_TRADITIONAL, getIDFromMap, getNickToBoss
 
 
 RAID_SHARE = 0.2
-# 第 7 版统一已确认自苦清债、负值和返还的换算率，并区分未确认的吸收来源。
-THPS_MODEL_REVISION = 7
+# 第 8 版计入首次自苦气劲快照前可确认的实付治疗。
+THPS_MODEL_REVISION = 8
 # 洛阳之战正式服初版依据见 docs/9.0/tHPS洛阳实战初始参数.md。
 HALF_LIFE_SECONDS = {
     "828": {"突利和顺": 35, "田承嗣": 40, "伊曼双子": 45, "阿史那承庆": 45, "史朝义": 50},

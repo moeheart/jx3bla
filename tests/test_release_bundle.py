@@ -127,6 +127,18 @@ class ReleaseBundleTest(unittest.TestCase):
         self.assertEqual(result['conservationError'], 0)
         self.assertEqual(result['mainTargetConservationError'], 0)
 
+    def test_only_documented_unassigned_damage_can_explain_a_shortfall(self):
+        from release.SmokeTest import check_damage_conservation
+        tracker = self.damage_tracker()
+        tracker.rdpsUnassignedDamage = 7
+        tracker.mrdpsUnassignedDamage = 3
+        tracker.rdpsCast['attacker'].sum -= 7
+        tracker.mrdpsCast['attacker'].sum -= 3
+        result = check_damage_conservation(tracker)
+        self.assertEqual(result['unassignedDamage'], 7)
+        self.assertEqual(result['conservationError'], 0)
+        self.assertEqual(result['mainTargetConservationError'], 0)
+
     def test_raw_damage_conservation_still_rejects_lost_attributed_damage(self):
         from release.SmokeTest import check_damage_conservation
         for recorder in ('rdpsCast', 'mrdpsCast'):

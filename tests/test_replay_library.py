@@ -188,6 +188,17 @@ class LibraryTests(unittest.TestCase):
         self.library.save(self.path, self.stamp, 'v', self.result, self.session)
         self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
 
+    def test_earlier_rdps_attribution_is_recomputed_with_notes_preserved(self):
+        from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
+        self.result.combatTracker = {'rdps': {'player': {}}}
+        self.result.potList = [['队友', '2h', 3, '首领', '手动批注', [], 0]]
+        self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+        self.assertIsNone(self.library.load(self.path, self.stamp, 'v'))
+        self.assertEqual(self.library.annotations(self.path, self.stamp).potList, self.result.potList)
+        self.result.combatTracker['rdps']['attributionRevision'] = RDPS_ATTRIBUTION_REVISION
+        self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+        self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
+
     def test_team_healing_cache_distinguishes_legacy_scores_from_absent_data(self):
         from replayer.RaidHealing import RHPS_MODEL_REVISION
         for tracker in ({}, {'rhps': None}, {'rhps': {}}):

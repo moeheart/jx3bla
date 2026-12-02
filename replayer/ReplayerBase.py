@@ -8,7 +8,7 @@ from tools.ChannelRank import channel_rank_group, channel_upload_result
 from tools.RecordQuality import is_metric_rank_eligible
 from tools.OfficialRdps import ranking_quality
 from tools.Rank import percentile_rank, rank_metric_value
-from tools.HealingRank import axis_group, healing_group, standard_thps
+from tools.HealingRank import axis_group, healing_group, recorded_standard_thps
 from tools.ReplayRevision import mark_recalculation
 from data.BattleLogData import RawDataLoader
 # from replayer.Percent import *
@@ -47,7 +47,7 @@ class RankCalculator():
         if not eligible:
             return 0, -1
         if key == "thps":
-            value = standard_thps(self.result, map, boss)
+            value, timing_revision = recorded_standard_thps(self.result, map, boss)
             if value is None:
                 return 0, -1
         skill = self.result.get("skill", {}).get(name, {})
@@ -56,7 +56,7 @@ class RankCalculator():
             return (0, -1) if key == "delay" else (0, 0)
         group = channel_rank_group(name, key, skill)
         if key == "thps":
-            group = axis_group(map, boss)
+            group = axis_group(map, boss, timing_revision)
         else:
             group = healing_group(group, key, self.result)
         percent_key = "%s-%s-%s-%s-%s-%s" % (occ, map, boss, group, key, self.game_edition)
@@ -105,7 +105,7 @@ class RankCalculator():
                     for stat in ("hps", "rhps", "ohps"):
                         num, percent = self.getSkillPercent(occ, map, boss, "healer", stat, record.get(stat, 0))
                         self.rank["healer"][stat] = {"num": num, "percent": percent}
-            timing = standard_thps(self.result, map, boss)
+            timing, _ = recorded_standard_thps(self.result, map, boss)
             if timing is not None:
                 num, percent = self.getSkillPercent(occ, map, boss, "healer", "thps", timing)
                 self.rank["healer"]["thps"] = {"num": num, "percent": percent}
@@ -160,6 +160,9 @@ class ReplayerBase():
         if status:
             self.result["overall"]["attributeStatus"] = status
         mark_recalculation(self.result, self.result['overall']['map'], self.result['overall']['boss'])
+        damage = getattr(getattr(self, "act", None), "rdps", {})
+        if "attributionRevision" in damage:
+            self.result["overall"]["rdpsAttributionRevision"] = damage["attributionRevision"]
         panel = getattr(getattr(self, "act", None), "hps", {})
         if "modelRevision" in panel:
             self.result["overall"]["panelHpsRevision"] = panel["modelRevision"]

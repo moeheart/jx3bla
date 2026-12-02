@@ -14,7 +14,7 @@ import urllib.request
 from tools.Names import *
 from tools.Functions import parseEdition
 from tools.Rank import percentile_rank, rank_metric_value
-from tools.HealingRank import axis_group, healing_group, panel_group, panel_revision, rhps_revision, standard_thps, window_group
+from tools.HealingRank import axis_group, healing_group, panel_group, panel_revision, recorded_standard_thps, rhps_revision, window_group
 from tools.OfficialRdps import ranking_quality
 from tools.RecordQuality import is_metric_rank_eligible, SENSITIVE_METRICS, parse_statistics
 
@@ -99,9 +99,9 @@ def _sample_data(record, d, battle_id):
     if record[1] != playerIDloaded:
         return {}, frozenset()
 
-    timing = standard_thps(d, key2, key3)
+    timing, timing_revision = recorded_standard_thps(d, key2, key3)
     if timing is not None:
-        res[f"{key1}-{key2}-{key3}-{axis_group(key2, key3)}-thps-{key6}"] = timing
+        res[f"{key1}-{key2}-{key3}-{axis_group(key2, key3, timing_revision)}-thps-{key6}"] = timing
     if MAP_DICT_RECORD_LOGS[key2] == 1:
         return res, allowed
     revision = rhps_revision(d)

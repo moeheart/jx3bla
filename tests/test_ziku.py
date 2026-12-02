@@ -119,6 +119,43 @@ class ZikuTests(unittest.TestCase):
         self.assertEqual(self.adapter.audit["zikuCharged"],0)
         self.assertEqual(self.adapter.audit["debtObserved"],50)
 
+    def test_payments_before_first_report_and_partial_remaining_layer(self):
+        buff = NS(dataType='Buff', time=800, frame=8, target='target', caster='ling',
+                  instanceID='1', id='20399', full_id='2,20399,1', level=1, stack=2,
+                  end=129, delete=False, isInitial=False)
+        def paid(frame, amount):
+            return NS(dataType='Skill', time=frame*100, frame=frame, target='target', caster='other',
+                      fullResult={'8': amount}, damage=0, heal=0, effect=0, full_id='1,999,1', id='999')
+        first, last = paid(3, 150), paid(10, 150)
+        state = NS(dataType='Battle', id='target', isPlayerState=True, hpMax=10240, time=0)
+        self.adapter.index_health([state, first, buff, last])
+        self.adapter.skill(first, False)
+        self.adapter.buff(buff)
+        self.adapter.skill(last, False)
+        _, audit = self.adapter.raid.score()
+        self.assertEqual((audit['ziku'], audit['debt']), (-300, 300))
+        self.assertEqual(self.adapter.audit['earlyZikuPartialLayer'], 50)
+        row = self.adapter.scorer.export(2000,self.info,{})['player']['ling']
+        self.assertEqual(row['rawChannels']['ziku'], -300)
+        self.assertEqual(row['namedSkill']['自苦（负治疗）']['num'], 1)
+
+    def test_deletion_only_requires_a_unique_unexpired_source(self):
+        from replayer.Ziku import payments_before_snapshot
+        def closed(skill, frame=8, *, initial=False, end=129):
+            return NS(dataType='Buff', time=frame*100, frame=frame, target='target', caster='ling',
+                      instanceID=skill, id=skill, full_id=f'2,{skill},1', stack=0,
+                      end=end, delete=True, isInitial=initial)
+        hit=NS(dataType='Skill',time=800,frame=8,target='target',fullResult={'8':46})
+        first=closed('20399')
+        index=lambda events: payments_before_snapshot(events,self.adapter.absorb_buffs)
+        self.assertIs(index([first,hit]).get(id(hit)),first)
+        self.assertIs(index([hit,first]).get(id(hit)),first)
+        for events in ([hit,closed('20399',initial=True)], [hit,closed('20399',end=8)],
+                       [hit,NS(dataType='Death',id='target'),first],
+                       [hit,closed('20399',frame=170,end=293)], [first,hit,closed('20554')],
+                       [first,hit,closed('71160')]):
+            self.assertNotIn(id(hit),index(events))
+
     def test_stack_update_includes_new_layers_even_if_the_net_count_is_unchanged(self):
         self.buff(1, 4)
         self.skill(2, {"8": 250})

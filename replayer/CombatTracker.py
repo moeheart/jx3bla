@@ -17,6 +17,7 @@ from replayer.RaidHealing import RHPS_MODEL_REVISION
 from replayer.RecountCredits import RecountCredits
 from replayer.TimingHps import TimingHps
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
+from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
 from functools import lru_cache
 import math
 import time
@@ -192,7 +193,7 @@ class BoostCounter():
     '''
 
     def calculateCoeff(self, target, skill):
-        """Rebuild the conserved rDPS and whole-player loss for one buff state."""
+        """Rebuild the ranking shares and whole-player loss for one buff state."""
         category, school = skill
         self.attributeData.school = school
         outgoing = self.boost
@@ -248,7 +249,7 @@ class BoostCounter():
                 otherEffects = (other['effect'] for otherKey, other in incoming.items() if otherKey != key)
                 recordRemoval(key, record, coefficient(finalPanel, otherEffects))
 
-        # Ranking attributes only positive uplift and conserves observed damage.
+        # The attacker's coefficient ratio is independent of the external denominator.
         ownRate = min(1.0, max(0.0, safe_divide(coeffSelf, coeffAll)))
         positiveTotal = sum(max(0.0, item['amount']) for item in separate.values())
         rates = {}
@@ -257,9 +258,9 @@ class BoostCounter():
                 if value['amount'] > 0:
                     rates[key] = {'source': value['source'], 'id': value['id'],
                                   'rate': value['amount'] / positiveTotal * (1 - ownRate)}
-        else:
-            ownRate = 1.0
         rates['self'] = {'source': self.playerid, 'rate': ownRate}
+        if positiveTotal == 0 and ownRate < 1:
+            rates['self']['unassignedRate'] = 1 - ownRate
         self.rdpsRate.setdefault(target, {})[skill] = rates
 
         # Each player's counterfactual keeps every other player's effects.
@@ -356,6 +357,9 @@ class BoostCounter():
             for key, value in rates.items():
                 combined.setdefault(key, {"source": value["source"], "id": value.get("id", key), "rate": 0.0})
                 combined[key]["rate"] += value["rate"] * damage / total
+                if 'unassignedRate' in value:
+                    combined[key]['unassignedRate'] = (combined[key].get('unassignedRate', 0.0)
+                                                        + value['unassignedRate'] * damage / total)
         return combined
 
     def recordMarginalHit(self, stats, event, skillName):
@@ -1324,12 +1328,12 @@ class CombatTracker():
         self.mndps = mndps
         
         # rdps
-        rdps = {"sum": 0, "player": {}}
+        rdps = {"sum": 0, "player": {}, "attributionRevision": RDPS_ATTRIBUTION_REVISION}
         self.getStatInDps(self.rdpsCast, rdps, "source", self.boostCounter)
         self.rdps = rdps
         
         # mrdps
-        mrdps = {"sum": 0, "player": {}}
+        mrdps = {"sum": 0, "player": {}, "attributionRevision": RDPS_ATTRIBUTION_REVISION}
         self.getStatInDps(self.mrdpsCast, mrdps, "source", self.boostCounter)
         self.mrdps = mrdps
         unresolved = sorted({target for counter in self.boostCounter.values()
@@ -1855,6 +1859,11 @@ class CombatTracker():
                 counter = self.boostCounter[event.caster]
                 skillName = self.info.getSkillName(event.full_id)
                 rdpsRate = counter.getRateForEvent(event, skillName)
+                if 'unassignedRate' in rdpsRate['self']:
+                    unassigned = event.damageEff * rdpsRate['self']['unassignedRate']
+                    self.rdpsUnassignedDamage += unassigned
+                    if event.target in self.mainTargets and event.caster in self.mndpsCast:
+                        self.mrdpsUnassignedDamage += unassigned
                 counter.recordMarginalHit(self.marginalStats, event, skillName)
 
                 # if self.info.getSkillName(event.full_id) == "破" and '2,20938,1' in rdpsRate:
@@ -2049,6 +2058,8 @@ class CombatTracker():
         
         self.ndpsCast = {}
         self.rdpsCast = {}
+        self.rdpsUnassignedDamage = 0.0
+        self.mrdpsUnassignedDamage = 0.0
         self.mndpsCast = {}
         self.mrdpsCast = {}
         self.boostCounter = {}

@@ -1,11 +1,24 @@
-"""Allow a scoped 8.16.8 recalculation without changing the release version."""
+"""Calculation revisions used when a replay supersedes an earlier analysis."""
 from tools.Names import getIDFromMap, getNickToBoss
 
 
+RDPS_ATTRIBUTION_REVISION = 2
 LUOYANG_EFFECTIVE_TIME = 'luoyang-effective-time-20261114'
 RELEASE = 8016008  # parseEdition('8.16.8'); not a new client version.
 MAPS = frozenset(('828', '835', '836'))
 BOSSES = frozenset(('突利和顺', '田承嗣', '伊曼双子', '阿史那承庆', '史朝义'))
+
+
+def rdps_attribution_revision(data):
+    if 'act' in data:
+        act = data['act']
+        record = act.get('rdps') if isinstance(act, dict) else None
+        key = 'attributionRevision'
+    else:
+        record = data.get('overall')
+        key = 'rdpsAttributionRevision'
+    value = record.get(key) if isinstance(record, dict) else None
+    return RDPS_ATTRIBUTION_REVISION if type(value) is int and value == RDPS_ATTRIBUTION_REVISION else 1
 
 
 def in_scope(map_name, boss):

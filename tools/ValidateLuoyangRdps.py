@@ -75,14 +75,12 @@ def main():
             assert all(math.isfinite(row[key]) and row[key] >= 0 for key in ('ndps', 'rdps', 'mrdps'))
             players.append(row)
         environment = {key: value for key, value in tracker.rdps['player'].items() if key not in actor.bld.info.player}
-        direct_total = sum(row.get('sum', 0) for row in tracker.ndps['player'].values())
-        redistributed_total = sum(row.get('sum', 0) for row in tracker.rdps['player'].values())
-        assert math.isclose(direct_total, redistributed_total, abs_tol=0.001)
+        from release.SmokeTest import check_damage_conservation
+        damage = check_damage_conservation(tracker)
         result = {
             'boss': actor.bossAnalyseName, 'file': path.name, 'sha256': entry['sha256'],
             'seconds': actor.battleTime / 1000, 'status': tracker.rdpsStatus,
-            'directDamage': direct_total, 'redistributedDamage': redistributed_total,
-            'conservationError': redistributed_total - direct_total,
+            **damage,
             'players': sorted(players, key=lambda row: -row['rdps']), 'environment': environment,
             'specializationReplays': len(actor.occResult),
             'healerReplays': sum(getOccType(row['occ']) == 'healer' for row in actor.occResult.values()),

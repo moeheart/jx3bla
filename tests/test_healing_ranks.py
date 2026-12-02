@@ -163,7 +163,7 @@ class HealingRankTests(unittest.TestCase):
         query = {"map": row[5], "boss": row[6], "occ": row[2], "gameEdition": "161", "orderby": "thps"}
         with patch.object(server.app, "dbname", "", create=True), patch.object(server.app, "dbpwd", "", create=True), \
                 patch.object(server.pymysql, "connect", return_value=db), \
-                patch.object(server, "stored_web_metrics", return_value=(123, 2, 2, None, None, True)), \
+                patch.object(server, "stored_web_metrics", return_value=(123, 2, 2, None, None, True, THPS_MODEL_REVISION)), \
                 patch.object(server.app, "percent_data", {key: {"num": 4, "value": json.dumps([100, 120] + [125] * 99)}}):
             client = server.app.test_client()
             for order in ("0", "1"):
@@ -172,3 +172,19 @@ class HealingRankTests(unittest.TestCase):
             distributions = client.get("/getXinfaRank", query_string=query).get_json()["result"]
             self.assertEqual(distributions[0]["name"], row[2])
             self.assertEqual(distributions[0]["num"], 4)
+
+    def test_prior_standard_timing_keeps_its_own_distribution(self):
+        row = replay_record("8.16.8", "161")
+        data = self.report(row)
+        axis = data['healer']['thps']
+        axis['modelRevision'] = 7
+        group = axis_group(row[5], row[6], 7)
+        old = f'{row[2]}-835-{row[6]}-{group}-thps-161'
+        current = old.replace(group, axis_group(row[5], row[6]))
+        values, _ = daily._sample_data(row, data, None)
+        self.assertIn(old, values)
+        self.assertNotIn(current, values)
+        rates = {old: {'num': 2, 'value': json.dumps([0] * 101)},
+                 current: {'num': 3, 'value': json.dumps([1000000] * 101)}}
+        rank = RankCalculator(data, rates, '161').getRankFromStat(row[2])
+        self.assertEqual(rank['healer']['thps']['num'], 2)

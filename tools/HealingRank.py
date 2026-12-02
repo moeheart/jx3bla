@@ -7,13 +7,14 @@ from functools import lru_cache
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 from tools.RecordQuality import parse_statistics, rhps_absorb_only
+from tools.ReplayRevision import rdps_attribution_revision
 
 
-def axis_group(map_name, boss):
+def axis_group(map_name, boss, revision=THPS_MODEL_REVISION):
     params = get_thps_config(map_name, boss)
     if params:
         b, q = (format(Decimal(str(params[k])).normalize(), "f") for k in ("halfLifeSeconds", "share"))
-        return f"healerTiming{THPS_MODEL_REVISION}B{b}Q{q}"
+        return f"healerTiming{revision}B{b}Q{q}"
     return None
 
 
@@ -48,22 +49,31 @@ def healing_group(group, metric, data):
     return group
 
 
-def is_standard_axis(axis, map_name, boss):
+def recorded_axis_revision(axis, map_name, boss):
+    """Recognize separately ranked models using the frozen encounter parameters."""
     expected = get_thps_config(map_name, boss)
-    if not isinstance(axis, dict) or not expected or axis.get("modelRevision") != THPS_MODEL_REVISION:
-        return False
-    return all(type(axis.get(k)) in (int, float) and axis[k] == v for k, v in expected.items())
+    revision = _fields(axis).get("modelRevision")
+    if type(revision) is not int or not 7 <= revision <= THPS_MODEL_REVISION or not expected:
+        return 0
+    return revision if all(type(axis.get(k)) in (int, float) and axis[k] == v for k, v in expected.items()) else 0
+
+
+def is_standard_axis(axis, map_name, boss):
+    return recorded_axis_revision(axis, map_name, boss) == THPS_MODEL_REVISION
+
+
+def recorded_standard_thps(data, map_name, boss):
+    axis = _fields(data.get("healer")).get("thps")
+    revision = recorded_axis_revision(axis, map_name, boss)
+    value = _fields(axis).get("hps")
+    if not revision or type(value) not in (int, float) or not math.isfinite(value):
+        return None, 0
+    return value, revision
 
 
 def standard_thps(data, map_name, boss):
-    """Only the personal standard calculation can supply a ranked score."""
-    axis = _fields(data.get("healer")).get("thps")
-    if not is_standard_axis(axis, map_name, boss):
-        return None
-    value = axis.get("hps")
-    if type(value) not in (int, float) or not math.isfinite(value):
-        return None
-    return value
+    value, revision = recorded_standard_thps(data, map_name, boss)
+    return value if revision == THPS_MODEL_REVISION else None
 
 
 def personal_healing(tracker, player):
@@ -119,8 +129,10 @@ def rhps_revision(data):
 
 def healing_capabilities(data, map_name, boss):
     if "act" in data:
-        return is_standard_axis(_fields(data["act"]).get("thps"), map_name, boss), rhps_revision(data)
-    return standard_thps(data, map_name, boss) is not None, rhps_revision(data)
+        revision = recorded_axis_revision(_fields(data["act"]).get("thps"), map_name, boss)
+    else:
+        _, revision = recorded_standard_thps(data, map_name, boss)
+    return revision, rhps_revision(data)
 
 
 def _marginal_values(row):
@@ -149,12 +161,14 @@ def _read_scores(path, signature, map_name, boss):
     with open(path, encoding="utf-8-sig") as stream:
         data = parse_statistics(stream.read())
     if "act" in data:
-        timing, window = healing_capabilities(data, map_name, boss)
-        timing = 0 if timing else None
+        timing_revision, window = healing_capabilities(data, map_name, boss)
+        timing = 0 if timing_revision else None
     else:
-        timing, window = standard_thps(data, map_name, boss), rhps_revision(data)
+        timing, timing_revision = recorded_standard_thps(data, map_name, boss)
+        window = rhps_revision(data)
     return (timing, window, panel_revision(data), *_marginal_scores(data),
-            not rhps_absorb_only(data), _has_sword_analysis(data, map_name, boss))
+            not rhps_absorb_only(data), _has_sword_analysis(data, map_name, boss), rdps_attribution_revision(data),
+            timing_revision)
 
 
 def _stored_metrics(path, map_name, boss):
@@ -163,13 +177,13 @@ def _stored_metrics(path, map_name, boss):
         return _read_scores(os.path.abspath(path), (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size),
                             map_name, boss)
     except (OSError, UnicodeError, ValueError, SyntaxError):
-        return None, None, None, None, None, None, False
+        return None, None, None, None, None, None, False, 1, 0
 
 
 def stored_web_metrics(path, map_name, boss, *, include_coverage=False):
     """Read standard tHPS, rHPS and panel revisions, and both marginal values from one replay version."""
     values = _stored_metrics(path, map_name, boss)
-    return values[:6] if include_coverage else values[:5]
+    return (*values[:6], values[8]) if include_coverage else values[:5]
 
 
 def stored_marginal_scores(path, map_name, boss):
@@ -177,13 +191,13 @@ def stored_marginal_scores(path, map_name, boss):
 
 
 def healing_revision_change(path, incoming, map_name, boss):
-    old_timing, old_window, old_panel, inner, outer, complete, sword = _stored_metrics(path, map_name, boss)
+    _, old_window, old_panel, inner, outer, complete, sword, rdps, timing_revision = _stored_metrics(path, map_name, boss)
     incoming_complete = not rhps_absorb_only(incoming)
-    old = (old_timing is not None, old_window if old_window is not None else 1, old_panel or 1,
-           inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword)
+    old = (timing_revision, old_window if old_window is not None else 1, old_panel or 1,
+           inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword, rdps)
     new = (*healing_capabilities(incoming, map_name, boss), panel_revision(incoming),
            *(v is not None for v in _marginal_scores(incoming)), incoming_complete,
-           _has_sword_analysis(incoming, map_name, boss))
+           _has_sword_analysis(incoming, map_name, boss), rdps_attribution_revision(incoming))
     if any(a > b for a, b in zip(old, new)):
         return "downgrade"
     if any(b > a for a, b in zip(old, new)):

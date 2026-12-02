@@ -266,7 +266,8 @@ def verify_library(log_dir, pattern, player, output):
                     result = dict(file=path.name, boss=snapshot.bossAnalyseName, win=snapshot.win, ui=ui,
                                   rdps=int(tracked) if tracked is not None else None, equipment=row.get('equip'),
                                   rankEdition=snapshot.rankEdition, logsRank=snapshot.displayRanks.get(names[0]),
-                                  rankedPlayers=sum('percent' in r for r in snapshot.displayRanks.values()))
+                                  rankedPlayers=sum(any('percent' in metric for metric in ranks.values())
+                                                    for ranks in snapshot.displayRanks.values()))
                     if cached:
                         assert results[i] == result
                     else:

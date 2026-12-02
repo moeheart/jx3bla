@@ -536,14 +536,14 @@ class ShellTests(unittest.TestCase):
             self.assertEqual(self.window.recorder.currentText(), '新甲')
             analyse.assert_not_called()
 
-    def test_new_logs_distribution_updates_an_open_saved_fight(self):
+    def test_cached_generation_adds_all_four_cell_percentiles_to_an_open_old_fight(self):
         from tools.HealingRank import axis_group
         from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
         from window.QtResults import BattleView
         result = self.result('田承嗣')
         result.mapDetail = '25人普通洛阳之战'
         result.timestamp = 1795673277
-        result.statDict = [{'name': '队员', 'occ': '2h', 'rdps': 60, 'thps': 88}]
+        result.statDict = [{'name': '队员', 'occ': '2h', 'rdps': 60, 'ndps': 30, 'rhps': 45, 'thps': 88}]
         result.occResult = {'队员': {'occ': '2h', 'result': {'overall': {}}}}
         axis = dict(get_thps_config(result.mapDetail, '田承嗣'), modelRevision=THPS_MODEL_REVISION,
                     status='available', player={'1': {'name': '队员', 'hps': 88}})
@@ -557,13 +557,21 @@ class ShellTests(unittest.TestCase):
         self.assertTrue(view.open_player('队员'))
         self.assertEqual(view.personal_rank.text(), '0%')
         group = axis_group(result.mapDetail, '田承嗣')
-        sample = {f'lijingyidao-835-田承嗣-{group}-thps-161': {'num': 8, 'value': list(range(101))}}
+        sample = {f'lijingyidao-835-田承嗣-{metric}-161': {'num': 8, 'value': list(range(101))}
+                  for metric in ('stat-rdps', 'stat-ndps', 'stat-rhps', f'{group}-thps')}
         with patch.object(self.session, 'analyse') as analyse:
-            self.window.signals.service.emit({'rateEdition': 13, 'rates': sample})
+            self.window.signals.service.emit({'rateEdition': 12, 'rates': sample})
             self.app.processEvents()
             self.assertEqual(view.personal_rank.text(), '88%')
             self.assertEqual(view.team_table.model().index(0, 6).data(), '88%')
+            for col, (metric, percent) in enumerate([('rDPS', 60), ('nDPS', 30), ('rHPS', 45), ('tHPS', 88)], 2):
+                tip = view.team_table.model().index(0, col).data(Qt.ItemDataRole.ToolTipRole)
+                self.assertIn(metric, tip)
+                self.assertIn(f'第 {percent} 百分位，样本 8 人', tip)
             self.assertIn('样本 8 人', view.personal_rank.toolTip())
-            self.assertEqual(result.rankEdition, 13)
+            self.assertEqual(result.rankEdition, 12)
+            self.window.signals.service.emit({'rateEdition': 13, 'rates': {}})
+            self.app.processEvents()
+            self.assertEqual(result.rankEdition, 12)
             self.assertEqual(view.current_player, '队员')
             analyse.assert_not_called()

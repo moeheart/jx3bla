@@ -2,9 +2,9 @@
 from datetime import datetime
 import hashlib
 
-from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QThreadPool, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox,
+from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QMessageBox,
                                QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 
 from data import LootClient
@@ -71,6 +71,8 @@ class LootDialog(QDialog):
         self.batches=[]
         self.scope=''
         self.job=None
+        self.pool = QThreadPool(self)
+        QCoreApplication.instance().aboutToQuit.connect(self.finish_pending)
         self.setWindowTitle('掉率推算')
         self.resize(790,610)
         layout=QVBoxLayout(self)
@@ -97,13 +99,26 @@ class LootDialog(QDialog):
         self.local=QPlainTextEdit();self.local.setReadOnly(True)
         self.tabs.addTab(page,'上传正文');self.tabs.addTab(self.local,'本地核对')
         layout.addWidget(self.tabs)
+        actions = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        actions.button(QDialogButtonBox.StandardButton.Close).setText('关闭')
+        actions.rejected.connect(self.reject)
+        layout.addWidget(actions)
 
     def run_job(self,name,fn):
         if self.job:return
         self.job=RequestJob(name,fn)
-        self.job.signals.completed.connect(self.done,Qt.ConnectionType.QueuedConnection)
+        self.job.signals.completed.connect(self.job_finished,Qt.ConnectionType.QueuedConnection)
         for button in (self.scan_button,self.send_button,self.stats_button):button.setEnabled(False)
-        QThreadPool.globalInstance().start(self.job)
+        self.pool.start(self.job)
+
+    @Slot()
+    def finish_pending(self):
+        if self.job is not None:
+            # The operator may close both windows before an accepted upload replies.
+            # Deliver its completion so the confirmed checkpoint reaches disk.
+            self.hide()
+            self.pool.waitForDone()
+            QCoreApplication.sendPostedEvents(self, QEvent.Type.MetaCall)
 
     def start_scan(self):
         self.status.setText('正在查找本机茗伊聊天库…')
@@ -133,7 +148,7 @@ class LootDialog(QDialog):
         if 0<=index<len(self.batches):self.json.setPlainText(self.batches[index].decode('utf8'))
 
     @Slot(str,object,str)
-    def done(self,name,value,error):
+    def job_finished(self,name,value,error):
         self.job=None
         self.scan_button.setEnabled(True);self.stats_button.setEnabled(True)
         self.send_button.setEnabled(bool(self.batches) and self.records is not None)
@@ -160,15 +175,10 @@ class LootDialog(QDialog):
                 expiry=datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M') if expires else '未开通'
                 self.status.setText(f'上传完成。全服新增 {new} 场，本人首次贡献 {credit} 场。查看期限至 {expiry}。下方保留实际上传正文。')
                 self.tabs.setCurrentIndex(0)
-            else:
+            elif self.isVisible():
                 opened=QDesktopServices.openUrl(QUrl(value))
                 self.status.setText('已打开掉率统计列表。' if opened else '无法启动浏览器，请重试。')
+            else:
+                self.status.setText('可点击「打开统计列表」查看掉率。')
         except (OSError,ValueError) as exc:
             self.status.setText(f'进度未保存，下次可安全重试。{exc}')
-
-    def reject(self):
-        if self.job is None:super().reject()
-
-    def closeEvent(self,event):
-        if self.job:event.ignore()
-        else:super().closeEvent(event)

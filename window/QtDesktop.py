@@ -277,13 +277,10 @@ class DesktopWindow(QMainWindow):
             self.nav.append(btn)
         sidebar.addStretch()
         sidebar.addWidget(self._button('按 ID 查看复盘', self.open_online_replay, 'nav'))
-        self.settings_btn = self._button('设置', self.settings, 'nav')
-        settings_row = QHBoxLayout()
-        settings_row.setSpacing(3)
-        settings_row.addWidget(self.settings_btn)
         self.loot_btn = self._button('掉率推算', self.open_loot_rates, 'nav')
-        settings_row.addWidget(self.loot_btn)
-        sidebar.addLayout(settings_row)
+        sidebar.addWidget(self.loot_btn)
+        self.settings_btn = self._button('设置', self.settings, 'nav')
+        sidebar.addWidget(self.settings_btn)
         sidebar.addWidget(self._button('公告与更新', self.announce, 'nav'))
         sidebar.addWidget(self._button('在线排行榜 ↗', self.open_logs, 'nav'))
         columns.addWidget(rail)
@@ -1167,7 +1164,7 @@ class DesktopWindow(QMainWindow):
         from window.QtLootRates import LootDialog
         if not hasattr(self, 'loot_dialog'):
             self.loot_dialog = LootDialog(self.config, self)
-        self.loot_dialog.exec()
+        self.loot_dialog.open()
 
     def open_online_replay(self):
         from window.QtOnlineReplay import OnlineReplayDialog
@@ -1197,7 +1194,9 @@ class DesktopWindow(QMainWindow):
 
     def _refresh_ranks(self, result):
         from data.DisplayRanks import desktop_percentiles
-        if self.rates and self.rate_edition > getattr(result, 'rankEdition', -1):
+        # Reopening an older snapshot with the same published generation also
+        # rebuilds its former single-metric comparisons from the cached rates.
+        if self.rates and self.rate_edition >= getattr(result, 'rankEdition', -1):
             result.displayRanks = desktop_percentiles(result, self.rates)
             result.rankEdition = self.rate_edition
             return True

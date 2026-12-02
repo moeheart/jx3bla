@@ -4,7 +4,7 @@ from itertools import accumulate
 
 from replayer.HealingSkills import credit_table, protection_entries
 
-RHPS_MODEL_REVISION = 9
+RHPS_MODEL_REVISION = 10
 
 
 @dataclass(frozen=True, slots=True)

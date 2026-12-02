@@ -91,6 +91,26 @@ class MarginalEventTests(TestCase):
         self.assertFalse(self.stats.support['a'])
         self.assertFalse(self.stats.support['b'])
 
+    def test_redundant_external_crit_follows_the_ranking_denominator(self):
+        self.counter.attributeData.baseAttrib['_raw']['atSolarCriticalStrikeBaseRate'] = 9500
+        self.counter.addBoost('first', {'atSolarCriticalStrikeBaseRate': 500}, 'a', 1, 0)
+        self.counter.addBoost('second', {'atSolarCriticalStrikeBaseRate': 1000}, 'b', 1, 0)
+        rates = self.hit()
+        self.assertEqual(set(rates), {'self'})
+        own = rates['self']['rate']
+        self.assertAlmostEqual(own, (1 + 0.95 * 0.75) / 1.75)
+        self.assertAlmostEqual(rates['self']['unassignedRate'], 1 - own)
+        mixed = self.hit(fullResult={'1': 100, '3': 300})
+        self.assertAlmostEqual(mixed['self']['unassignedRate'], (1 - own) / 4)
+        self.counter.addTargetBoost('boss', 'vulnerability', {'atSolarDamageCoefficient': 256}, 'c', 1, 0)
+        rates = self.hit()
+        self.assertEqual(set(rates), {'self', 'vulnerability'})
+        self.assertAlmostEqual(rates['self']['rate'], own / 1.25)
+        self.assertNotIn('unassignedRate', rates['self'])
+        self.assertAlmostEqual(rates['vulnerability']['rate'], 1 - own / 1.25)
+        self.assertFalse(self.stats.support['a'])
+        self.assertFalse(self.stats.support['b'])
+
     def test_oversized_detail_keeps_whole_provider_loss(self):
         count = MAX_SHAPLEY_EFFECTS + 1
         for i in range(count):

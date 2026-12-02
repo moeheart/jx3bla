@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from Constants import FALLBACK_ADDRESS, HEALING_GUIDE_URL, OCC_NAME_DICT, OCC_PINYIN_DICT
+from data.DisplayRanks import TEAM_METRICS
 from equip.EquipmentExport import forge_tooltip
 from tools.RecordQuality import get_record_quality, is_effect_warning_only, is_valid_rank
 from window.QtOccupation import add_player_choice, occupation_color, occupation_icon
@@ -654,15 +655,17 @@ class BattleView(QWidget):
             for key in (*_mapping(row.get('battle')), *row):
                 if key not in COMMON_ROSTER and key not in extra:
                     extra.append(key)
-        healing = {key: {player.get('name'): player.get('hps', player.get('sumPerSec'))
-                         for player in _mapping(_get(self.tracker, key)).get('player', {}).values()}
-                   for key in ('rhps', 'thps')}
+        measured = {metric: {player.get('name'): player.get(field, player.get('sumPerSec'))
+                             for player in _mapping(_get(self.tracker, metric)).get('player', {}).values()}
+                    for metric, field in (('ndps', 'dps'), ('rhps', 'hps'), ('thps', 'hps'))}
         self.team_roster = sorted(self.roster, key=lambda r: _finite_positive(self._source_rdps(r)), reverse=True)
         rows = []
         tips, ranks = {}, {}
         for i, row in enumerate(self.team_roster):
             equip = _mapping(row.get('equip'))
             rank, rank_display, tip = self._player_rank(row.get('name'))
+            for col, metric in enumerate(TEAM_METRICS, 2):
+                tips[i, col] = self._logs_rank(row.get('name'), metric)[2]
             if self.mask and row.get('name'):
                 tips[i, 0] = row['name']
             tips[i, 6] = tip
@@ -674,16 +677,15 @@ class BattleView(QWidget):
             rows.append([
                 self._redact(row.get('name', '')) + (' *' if row.get('equipmentEstimated') else ''),
                 _format('occ', row.get('occ')), self._team_rdps(row),
-                healing['rhps'].get(row.get('name'), row.get('rhps')),
-                healing['thps'].get(row.get('name'), row.get('thps')), row.get('ndps'),
+                *(measured[metric].get(row.get('name'), row.get(metric)) for metric in TEAM_METRICS[1:]),
                 rank_display, _equipment_score(equip), _team_equipment_sketch(equip.get('sketch')),
                 equip.get('forge'), row.get('stunTime'),
                 *(self._render(k, row.get(k, _mapping(row.get('battle')).get(k))) for k in extra)])
         self.team_table = _table()
-        _fill(self.team_table, ['玩家', '心法', 'rDPS', 'rHPS', 'tHPS', 'nDPS', '心法百分位', '装分', '装备', '强化', '被控（秒）',
+        _fill(self.team_table, ['玩家', '心法', *(METRICS[metric] for metric in TEAM_METRICS), '心法百分位', '装分', '装备', '强化', '被控（秒）',
                                 *(LABELS.get(k, k) for k in extra)], rows, [row.get('occ') for row in self.team_roster],
               bars={0: [r[2] for r in rows]}, tips=tips, ranks=ranks,
-              header_tips={0: '条形长度按本场玩家 rDPS 最高值折算', 3: '按承伤致死窗口分摊的团队治疗贡献', 4: '首领和难度的标准参数下的个人轴疗 HPS',
+              header_tips={0: '条形长度按本场玩家 rDPS 最高值折算', 4: '按承伤致死窗口分摊的团队治疗贡献', 5: '首领和难度的标准参数下的个人轴疗 HPS',
                            6: '同版本、同难度、同首领、同心法的百分位。治疗取标准 tHPS，输出及坦克取 rDPS。',
                            9: forge_tooltip()})
         self.team_table.setColumnWidth(0, max(145, self.team_table.columnWidth(0)))
@@ -741,13 +743,20 @@ class BattleView(QWidget):
     def _rdps_rank(self, name):
         return self._logs_rank(name, 'rdps')
 
+    def _metric_comparison(self, name, metric):
+        player = _mapping(self.display_ranks.get(name))
+        # Older saved replays and individual online replies carry a single comparison.
+        return player if player.get('metric') == metric else _mapping(player.get(metric))
+
     def _logs_rank(self, name, metric):
-        title = '标准 tHPS' if metric == 'thps' else 'rDPS'
-        display = _mapping(self.display_ranks.get(name))
+        title = '标准 tHPS' if metric == 'thps' else METRICS[metric]
+        display = self._metric_comparison(name, metric)
         rank, count = display.get('percent'), display.get('num')
         if display.get('scope') == 'logs' and display.get('metric') == metric:
             if metric == 'rdps' and display.get('basis') == 'unavailable':
                 return None, '无法归因', '本场该玩家的 rDPS 缺少可核验的归因数据。'
+            if metric == 'rhps' and display.get('basis') == 'absorb_only':
+                return None, '承伤记录不完整', '本场仅还原了治疗吸收，rHPS 无法与线上完整承伤样本比较。'
             if is_valid_rank(rank) and rank <= 100 and isinstance(count, int) and count > 0:
                 tip = f'线上 Logs · 同版本、同难度、同首领、同心法\n全程{title} 第 {rank:.0f} 百分位，样本 {count} 人'
                 quality = {'estimated_equipment': '装备属性含估算', 'unmodeled_effects': '含未建模特效',
@@ -755,7 +764,7 @@ class BattleView(QWidget):
                 if quality:
                     tip += '\n' + quality
                 return rank, f'{rank:.0f}%', tip
-        return None, '暂无线上样本', f'当前没有可用的同版本、同难度、同首领、同心法的线上{title}分布。'
+        return None, '暂无线上样本', f'{title} 暂无可比较的线上百分位。需要本场实测值与同版本、同难度、同首领、同心法的对应分布。'
 
     def refresh_display_ranks(self, mapping):
         """Apply a new Logs distribution in place without disturbing navigation."""
@@ -763,6 +772,8 @@ class BattleView(QWidget):
         if hasattr(self, 'team_table'):
             model = self.team_table.model()
             for i, row in enumerate(self.team_roster):
+                for col, metric in enumerate(TEAM_METRICS, 2):
+                    model.tips[i, col] = self._logs_rank(row.get('name'), metric)[2]
                 rank, label, tip = self._player_rank(row.get('name'))
                 model.rows[i][6], model.tips[i, 6] = label, tip
                 if rank is None:
@@ -1533,7 +1544,7 @@ class BattleView(QWidget):
                     roster_row = next((r for r in self.roster if r.get('name') == self.current_player), {'name': self.current_player})
                     value = self._team_rdps(roster_row)
                     percentile, _, _ = self._rdps_rank(self.current_player)
-                    samples = self.display_ranks.get(self.current_player, {}).get('num') if percentile is not None else None
+                    samples = self._metric_comparison(self.current_player, key).get('num') if percentile is not None else None
                 else:
                     percentile = percentile if valid and percentile <= 100 else None
                     samples = rank.get('num') if percentile is not None else None

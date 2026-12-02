@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from data.DisplayRanks import desktop_percentiles
-from tools.HealingRank import axis_group
+from tools.HealingRank import axis_group, window_group
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 from equip.EquipmentExport import EquipmentAnalyser, forge_tooltip
 from tools.ValidateCleanupReplays import baseline_differences, digest
@@ -80,7 +80,7 @@ class DisplayPercentileTests(unittest.TestCase):
 
     def test_logs_uses_full_fight_integer_rdps_for_damage_roles(self):
         ranks = desktop_percentiles(self.actor, {self.key: self.sample})
-        self.assertEqual(ranks['甲'], {'scope': 'logs', 'metric': 'rdps', 'edition': '161',
+        self.assertEqual(ranks['甲']['rdps'], {'scope': 'logs', 'metric': 'rdps', 'edition': '161',
                                      'percent': 24, 'num': 23, 'reference': True,
                                      'basis': 'unmodeled_effects'})
         self.assertNotIn('乙', ranks)
@@ -88,12 +88,12 @@ class DisplayPercentileTests(unittest.TestCase):
     def test_no_other_season_difficulty_metric_or_party_fallback(self):
         rates = {self.key.replace('stat-rdps', 'general-rdps'): self.sample,
                  self.key.replace('835', '836'): self.sample,
-                 self.key.replace('rdps', 'rhps'): self.sample,
+                 self.key.replace('stat-rdps', 'healer-rhps'): self.sample,
                  self.key.replace('161', '160'): self.sample}
         self.assertEqual(desktop_percentiles(self.actor, rates), {})
         self.actor.timestamp = 1791000000
         self.actor.attributeStatus = {}
-        self.assertEqual(desktop_percentiles(self.actor, rates)['甲']['edition'], '160')
+        self.assertEqual(desktop_percentiles(self.actor, rates)['甲']['rdps']['edition'], '160')
 
     def test_quality_and_missing_measurements_do_not_fabricate_zero_percent(self):
         self.actor.attributeStatus['targetProfileUnavailable'] = True
@@ -101,21 +101,21 @@ class DisplayPercentileTests(unittest.TestCase):
         rates = {self.key: self.sample, self.key.replace('huajianyou', 'xisuijing'): self.sample}
         ranks = desktop_percentiles(self.actor, rates)
         for name in ('甲', '乙'):
-            self.assertEqual(ranks[name]['basis'], 'unavailable')
-            self.assertNotIn('percent', ranks[name])
+            self.assertEqual(ranks[name]['rdps']['basis'], 'unavailable')
+            self.assertNotIn('percent', ranks[name]['rdps'])
 
     def test_partial_equipment_requires_evidence_of_attribution(self):
         self.actor.attributeStatus.update(missingEquipmentPlayers={'42': {'hasReference': False}})
         rates = {self.key: self.sample}
-        self.assertNotIn('percent', desktop_percentiles(self.actor, rates)['甲'])
+        self.assertNotIn('percent', desktop_percentiles(self.actor, rates)['甲']['rdps'])
         self.actor.combatTracker['ndps'] = {'player': {'42': {'dps': 14}}}
-        self.assertEqual(desktop_percentiles(self.actor, rates)['甲']['basis'], 'partial_attribution')
+        self.assertEqual(desktop_percentiles(self.actor, rates)['甲']['rdps']['basis'], 'partial_attribution')
 
     def test_repeated_thresholds_use_online_tie_rule_and_allow_real_p0(self):
         sample = {'num': 1, 'value': [25] * 101}
-        self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['percent'], 100)
+        self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['rdps']['percent'], 100)
         self.actor.combatTracker['rdps']['player']['42']['dps'] = 24
-        self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['percent'], 0)
+        self.assertEqual(desktop_percentiles(self.actor, {self.key: sample})['甲']['rdps']['percent'], 0)
 
     def test_healer_percentile_uses_unrounded_standard_score_and_matching_model(self):
         m, boss = self.actor.mapDetail, self.actor.bossAnalyseName
@@ -125,12 +125,36 @@ class DisplayPercentileTests(unittest.TestCase):
         key = f'lijingyidao-835-{boss}-{axis_group(m, boss)}-thps-161'
         rates = {key: self.sample, self.key.replace('huajianyou', 'lijingyidao'): self.sample}
         self.actor.attributeStatus['targetProfileUnavailable'] = True
-        rank = desktop_percentiles(self.actor, rates)['乙']
+        rank = desktop_percentiles(self.actor, rates)['乙']['thps']
         self.assertEqual((rank['metric'], rank['percent'], rank['num']), ('thps', 25, 23))
         self.assertNotIn('乙', desktop_percentiles(self.actor, {self.key: self.sample}))
         for k, v in [('share', 0.4), ('modelRevision', 0), ('halfLifeSeconds', 1), ('status', 'unavailable')]:
             with self.subTest(field=k), patch.dict(axis, {k: v}):
-                self.assertNotIn('乙', desktop_percentiles(self.actor, rates))
+                self.assertNotIn('thps', desktop_percentiles(self.actor, rates)['乙'])
+
+    def test_four_metrics_use_leaderboard_cohorts_and_metric_specific_precision(self):
+        boss = self.actor.bossAnalyseName
+        tracker = self.actor.combatTracker
+        tracker['ndps'] = {'player': {'42': {'name': '甲', 'dps': 12.9}}}
+        tracker['rhps']['modelRevision'] = 9
+        tracker['rhps']['player']['42']['hps'] = 45.9
+        tracker['thps'] = dict(get_thps_config('835', boss), modelRevision=THPS_MODEL_REVISION,
+                               status='available', player={'42': {'name': '甲', 'hps': 56.9}})
+        rates = {self.key.replace('stat-rdps', cohort): self.sample for cohort in
+                 ('stat-rdps', 'stat-ndps', f'{window_group("stat", 9)}-rhps', f'{axis_group("835", boss)}-thps')}
+        ranks = desktop_percentiles(self.actor, rates)['甲']
+        self.assertEqual({m: r['percent'] for m, r in ranks.items()},
+                         {'rdps': 24, 'ndps': 11, 'rhps': 44, 'thps': 56})
+        self.actor.attributeStatus['targetProfileUnavailable'] = True
+        tracker['rhps']['healthCoverage'] = 'absorbOnly'
+        ranks = desktop_percentiles(self.actor, rates)['甲']
+        self.assertEqual(ranks['rdps']['basis'], 'unavailable')
+        self.assertEqual(ranks['rhps']['basis'], 'absorb_only')
+        self.assertNotIn('percent', ranks['rhps'])
+        self.assertEqual(ranks['ndps']['percent'], 11)
+        self.assertEqual(ranks['thps']['percent'], 56)
+        tracker['rhps']['modelRevision'] = 3
+        self.assertNotIn('rhps', desktop_percentiles(self.actor, rates)['甲'])
 
 
 class MigrationEvidenceTests(unittest.TestCase):

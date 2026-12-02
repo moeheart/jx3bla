@@ -37,6 +37,7 @@ from tools.ReplayRevision import revision_change
 from tools.Rank import percentile_rank
 from tools.HealingRank import (PANEL_HPS_REVISION, RHPS_MODEL_REVISION, axis_group, healing_group,
                                healing_revision_change, panel_group, stored_web_metrics, window_group)
+from tools.THPSConfig import THPS_MODEL_REVISION
 
 version = EDITION
 ip = "127.0.0.1" # IP
@@ -925,11 +926,11 @@ def _map_aliases(name):
     return tuple(sorted(aliases | {map_id}))
 
 
-def _timing_rank(record, timing, percentiles):
+def _timing_rank(record, timing, percentiles, revision):
     if timing is None or not isReplayRankEligible(record):
         return -1
     map_id = _map_id(record[5])
-    return getRankFromKeys(timing, record[2], map_id, record[6], axis_group(map_id, record[6]),
+    return getRankFromKeys(timing, record[2], map_id, record[6], axis_group(map_id, record[6], revision),
                            "thps", record[31], percentiles)
 
 
@@ -947,10 +948,11 @@ def _replay_row(record, quality=None, percentiles=None, metrics=None):
         row[metric] = record[STAT_ID[metric]]
         rank = record[RANK_ID[metric]]
         row[metric + "Rank"] = rank if quality["rankEligible"][metric] and is_valid_rank(rank) else -1
-    timing, window, panel, inner, outer, complete = metrics if metrics is not None else _web_metrics(record)
+    timing, window, panel, inner, outer, complete, timing_revision = metrics if metrics is not None else _web_metrics(record)
     if complete is False:
         row["rhpsHealthCoverage"], row["rhpsRank"] = "absorbOnly", -1
-    row["thps"], row["thpsRank"] = timing, _timing_rank(record, timing, percentiles)
+    row["thps"], row["thpsRank"] = timing, _timing_rank(record, timing, percentiles, timing_revision)
+    row["thpsRevision"] = timing_revision or None
     row["rhpsRevision"] = window or 1
     row["hpsRevision"] = panel or 1
     row["innerDps"], row["outerDps"] = inner, outer
@@ -1150,7 +1152,7 @@ def getXinfaRankfunc():
     if orderby in ["rhps", "hps"]:
         case = "healer"
     if orderby == "thps":
-        case = axis_group(mapid, boss)
+        case = axis_group(mapid, boss, _timing_board())
     if orderby == "rhps":
         case = window_group(revision=_window_board(mapid, boss, percentiles))
     elif orderby == "hps":
@@ -1176,6 +1178,11 @@ def getXinfaRankfunc():
     #     real_result.append({"name": line[0], "value": result[line[0]]["value"], "num": result[line[0]]["num"]})
 
     return jsonify({'available': 1, 'text': "请求成功", 'result': occ_collect})
+
+
+def _timing_board():
+    revision = request.args.get("thpsRevision", type=int)
+    return revision if revision is not None and 7 <= revision <= THPS_MODEL_REVISION else THPS_MODEL_REVISION
 
 
 def _window_board(map_id, boss, percentiles):
@@ -1258,13 +1265,13 @@ def getRankfunc():
             timing, window, panel = metrics[:3]
             if ((panel_board and (panel or 1) != panel_board) or
                     (window_board and ((window or 1) != window_board or metrics[5] is False)) or
-                    (orderby == "thps" and timing is None)):
+                    (orderby == "thps" and (timing is None or metrics[6] != _timing_board()))):
                 continue
             healing_metrics[line[8]] = metrics
         if parseEdition(line[10]) < parseEdition("8.1.0") and occ in ["lingsu", "butianjue", "yunchangxinjing"]:
             line_var[3] -= 10000
         if orderby == "thps":
-            order_value = timing if alltime else _timing_rank(line, timing, percentiles)
+            order_value = timing if alltime else _timing_rank(line, timing, percentiles, metrics[6])
         else:
             order_value = line_var[order_id]
         if not _finite_metric(order_value) or (not alltime and orderby != "battletime" and not is_valid_rank(order_value)):

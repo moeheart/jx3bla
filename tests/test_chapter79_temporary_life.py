@@ -120,6 +120,28 @@ class TemporaryLifeTests(unittest.TestCase):
         self.assertEqual(model.audit['maxHpEstimatedClipped'], 56)
         self.assertEqual((audit['maxHpBudget'], audit['maxHpLoss']), (0, 0))
 
+    def test_needle_first_heal_can_also_cover_an_ordinary_damage_window(self):
+        model = self.replay([
+            self.state(0, 100, 100),
+            self.skill(1, '1,6,1', owner='npc', **{'0':90, '13':90}),
+            self.skill(2, '1,24911,1'), self.buff(2, '2,17894,1'),
+            self.skill(2, '1,23951,70', **{'6':160, '14':160}),
+            self.skill(3, '1,6,1', owner='npc', **{'0':40, '13':40}),
+            self.buff(4, '2,17894,1', 0),
+            self.skill(5, '1,6,1', owner='npc', **{'0':75, '13':75}),
+        ])
+        events = []
+        model.raid.score(on_credit=events.append)
+        first = [e['points'] for e in events if e['skill'] == 'needleFirst,1,23951,70']
+        cut, = [e for e in events if e['channel'] == 'maxHpLoss']
+        # Of 70 extra HP, damage consumes 40 and expiry clips 30. The same first
+        # heal also falls between 90 and 75 ordinary damage against 100 base HP.
+        rate = 40 / (160 - 30)
+        self.assertEqual(len(first), 2)
+        self.assertAlmostEqual(sum(first), 160 * rate + 65)
+        self.assertEqual((cut['time'], cut['amount']), (4 * 62, -30))
+        self.assertAlmostEqual(cut['points'], -30 * rate)
+
     def test_repeated_fills_across_health_snapshots_fund_only_visible_later_damage(self):
         # The HP-only rise after the drop has no observed healer. Later healing
         # cannot fund that lost HP or exceed the original 56-HP grant budget.

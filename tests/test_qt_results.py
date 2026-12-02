@@ -165,7 +165,7 @@ class BattleViewTests(unittest.TestCase):
         from PySide6.QtCore import Qt
         model = view.team_table.model()
         headers = [model.headerData(i, Qt.Orientation.Horizontal) for i in range(model.columnCount())]
-        self.assertEqual(headers[:7], ['玩家', '心法', 'rDPS', 'rHPS', 'tHPS', 'nDPS', '心法百分位'])
+        self.assertEqual(headers[:7], ['玩家', '心法', 'rDPS', 'nDPS', 'rHPS', 'tHPS', '心法百分位'])
         self.assertNotIn('HPS', headers)
         view.tabs.setCurrentIndex(2)
         view.combat_selector.setCurrentIndex(view.combat_selector.findData('thps'))
@@ -443,7 +443,7 @@ class BattleViewTests(unittest.TestCase):
         actor.occResult['云裳乙']['result']['skill']['healer'] = {'rhps': 300}
         view = self.view(actor)
         self.assertEqual(cells(view.team_table)[1][2], '102')
-        self.assertEqual(cells(view.team_table)[1][3], '300')
+        self.assertEqual(cells(view.team_table)[1][4], '300')
         self.assertAlmostEqual(view.team_table.model().index(1, 0).data(BAR_ROLE), 102.9/900.9)
         view.tabs.setCurrentIndex(2)
         self.assertEqual(cells(view.combat_table)[1][2], '102')

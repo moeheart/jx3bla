@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButt
 
 from Constants import OCC_NAME_DICT, OCC_PINYIN_DICT, get_api_url
 from tools.ChannelRank import display_channel_groups, display_channel_result
-from tools.HealingRank import standard_thps
+from tools.HealingRank import recorded_standard_thps
 from tools.RecordQuality import parse_statistics
 from window.QtResults import BattleView
 from window.QtSettings import RequestJob
@@ -53,7 +53,7 @@ def load_public_replay(identifier):
     quality = reply.get('quality') or {}
     display_ranks = {}
     if code.rstrip('w').endswith('h'):
-        if (standard_thps(result, overall.get('map'), overall.get('boss')) is not None
+        if (recorded_standard_thps(result, overall.get('map'), overall.get('boss'))[0] is not None
                 and quality.get('rankEligible', {}).get('thps', True)):
             if axis_rank := rank.get('healer', {}).get('thps'):
                 display_ranks[name] = dict(axis_rank, scope='logs', metric='thps')
