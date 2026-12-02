@@ -27,6 +27,9 @@ EXPECTED_BOSSES = ("突利和顺", "田承嗣", "伊曼双子", "阿史那承庆
 # The original 8.16.3 baseline omitted those messages and missed bosses 2/4/5.
 EXPECTED_WINS = {boss: 1 for boss in EXPECTED_BOSSES}
 EXPECTED_DURATIONS = {"田承嗣": 203193, "阿史那承庆": 240022, "史朝义": 263702}
+# The final recording has a healer score of 19,646 without equipment rows;
+# the preceding snapshot for the same character/spec recorded 18,854.
+CHANGED_GEAR_LOG = "2e5d0fc856395e2ee73644ef5568f628474c0583165f0b12737f259e9977e5f2"
 
 
 def actor_summary(actor, entry, healers=False, ui=False):
@@ -59,9 +62,18 @@ def actor_summary(actor, entry, healers=False, ui=False):
     quality = get_record_quality({"attributeStatus": actor.attributeStatus, "rdpsStatus": status})
     check("all logged equipment bases", missing_bases == 0 and len(bases) == 25)
     check("audited equipment effects resolved", bool(modeled) and not warnings)
-    check("supported attribute status", actor.attributeStatus["status"] == "supported" and status["status"] == "supported")
-    check("precise metric eligibility", quality["precise"] and all(quality["rankEligible"].values()))
-    check("no missing or estimated equipment", quality["estimatedPlayerCount"] == 0 and quality["missingEquipmentPlayerCount"] == 0)
+    estimated = entry["sha256"].lower() == CHANGED_GEAR_LOG
+    expected_status = "estimated" if estimated else "supported"
+    check("equipment quality status", actor.attributeStatus["status"] == status["status"] == expected_status)
+    blocked = {metric for metric, eligible in quality["rankEligible"].items() if not eligible}
+    check("metric precision", quality["precise"] == (not estimated)
+          and blocked == ({"rdps", "mrdps", "score"} if estimated else set()))
+    check("missing and estimated equipment", quality["estimatedPlayerCount"] ==
+          quality["missingEquipmentPlayerCount"] == int(estimated))
+    if estimated:
+        references = list(actor.attributeStatus.get("estimatedPlayers", {}).values())
+        check("healer peer estimate", [(row["kind"], row["role"], row["sampleCount"]) for row in references]
+              == [("team-role-average", "healer", 3)])
     check("no unresolved equipment effects", not quality.get("unmodeledEffects"))
     check("all damaged targets calibrated", not status.get("unresolvedTargets"))
     check("positive duration", actor.battleTime > 0 and abs(actor.battleTime-(end-start)) < 1e-6)
@@ -94,7 +106,12 @@ def actor_summary(actor, entry, healers=False, ui=False):
     elif actor.bossAnalyseName == "史朝义":
         transitions = actor.detail.get("transitionPeriods", [])
         check("observed armour transition", any(row["start"]-start == 106187 and row["end"]-start == 114184 for row in transitions))
-        check("transition remains effective", abs(actor.bh.sumTime("dps")-actor.battleTime) < 1e-6)
+        # Only the verified no-target portion of the 7,997 ms transition
+        # leaves the DPS clock. The healer clock keeps the complete interval.
+        exclusions = [row["dpsExclusion"] for row in transitions if row.get("dpsExclusion", {}).get("affectDps")]
+        check("observed no-target duration", [row["end"]-row["start"] for row in exclusions] == [7570])
+        check("transition clock adjustment", actor.battleTime-actor.bh.sumTime("dps") == 7570
+              and actor.battleTime == actor.bh.sumTime("healer"))
     check("event UI contract", all(len(record) == 7 for record in actor.potList))
     metrics = {key: getattr(tracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "rhps")}
     check("finite combat metrics", all(math.isfinite(value) and (key in ("hps", "rhps") or value >= 0) for key, value in metrics.items()))
@@ -110,8 +127,8 @@ def actor_summary(actor, entry, healers=False, ui=False):
     if healers:
         check("all specialization replays", len(actor.occResult) == len(actor.statDict))
         check("all healer replays", healer_count == roster_healers)
-        check("all specialization replays precise", all(get_record_quality(row["result"])["precise"]
-                                                        for row in actor.occResult.values()))
+        check("all specialization replays retain encounter precision",
+              all(get_record_quality(row["result"])["precise"] == (not estimated) for row in actor.occResult.values()))
     summary = {
         "boss": actor.bossAnalyseName,
         "file": Path(entry["source"]).name,
