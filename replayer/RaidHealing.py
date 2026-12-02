@@ -6,7 +6,11 @@ from math import hypot
 
 from replayer.HealingSkills import credit_table, protection_entries
 
-RHPS_MODEL_REVISION = 10
+RHPS_MODEL_REVISION = 11
+
+
+class NeedlePayment(tuple):
+    """One matched first heal, shared by every rHPS window its buff overlaps."""
 
 
 class HpLossEvent(str):
@@ -42,6 +46,7 @@ class Hit:
     absorb: object = None
     temporary: float = 0
     lethal: bool = False
+    needles: tuple = ()
 
 
 def damage_layers(damages, threshold):
@@ -103,12 +108,12 @@ class RaidHealing:
             hits = current[1]
         hits.append(cell)
 
-    def absorb(self, time, target, cap, estimated_amount):
+    def absorb(self, time, target, cap, estimated_amount, needles=()):
         """Open a pressure cell. The caller can finalize an opening's amount from later JCL evidence."""
         if cap is not None and cap > 0:
-            self._cell(target, cap, Hit(time, 0, 0, [], absorb=estimated_amount))
+            self._cell(target, cap, Hit(time, 0, 0, [], absorb=estimated_amount, needles=needles))
 
-    def hit(self, time, target, cap, net, gross, shields, reductions, full_cap=None):
+    def hit(self, time, target, cap, net, gross, shields, reductions, full_cap=None, needles=()):
         if cap is None:
             self.missing_hits += 1
             self.reset(target)
@@ -119,7 +124,7 @@ class RaidHealing:
         protection = [(time, owner, channel, skill, value)
                       for channel, amounts in (("shield", shields), ("mitigation", reductions))
                       for owner, skill, value in protection_entries(amounts, channel)]
-        hit = Hit(time, net, gross, protection, lethal=lethal)
+        hit = Hit(time, net, gross, protection, lethal=lethal, needles=needles)
         self._cell(target, cap, hit)
         if lethal:
             # 无法由普通回血挽救的一击不能让前一段的安全治疗或防护获得压力分。
@@ -138,6 +143,9 @@ class RaidHealing:
             activated = amount if absorb_active is True else min(amount, max(0, absorb_active))
             self._payment(target, (time, caster, channel, skill, debt_origin, activated, amount), activated)
 
+    def needle_first(self, target, payment):
+        self._payment(target, payment, False)
+
     def ziku(self, time, target, grant, absorb_active=False):
         self._payment(target, (time, grant.owner, "ziku", grant.skill, absorb_active, grant), absorb_active)
 
@@ -154,6 +162,7 @@ class RaidHealing:
         """回调为本地逐层、逐口审计；正常复盘仅保存可直接展示的技能与目标汇总。"""
         totals = credit_table()
         losses = defaultdict(float)
+        needle_points = {}
         audit = dict(windows=0, budget=0., unclaimed=0., ordinary=0., debt=0., shield=0., ziku=0.,
                      mitigation=0., missingHealthHits=self.missing_hits, lethalSingleHits=0,
                      physicalWindows=0, physicalBudget=0., zikuExpiry=0., maxHpLoss=0., maxHpBudget=0.,
@@ -171,6 +180,12 @@ class RaidHealing:
 
         def award(target, payment, points):
             if not points:
+                return
+            if isinstance(payment, NeedlePayment):
+                # Exactly one source packet, even if its cast time, later hits
+                # and several HP ceilings each give it a share of a window.
+                entry = needle_points.setdefault(id(payment), [target, payment, 0.])
+                entry[2] += points
                 return
             time, caster, channel, skill = payment[:4]
             raw = payment[-1]
@@ -259,6 +274,8 @@ class RaidHealing:
             self._ordinary(target, cap, ordinary_hits, pending_payments, award, audit, on_window)
         for (target, time, caster, channel, _, event), points in losses.items():
             record(target, time, caster, channel, str(event), -event.amount, points)
+        for target, payment, points in needle_points.values():
+            award(target, tuple(payment), points)
         return totals, audit
 
     @staticmethod
@@ -297,12 +314,20 @@ class RaidHealing:
                 audit["physicalWindows"] += 1
                 audit["physicalBudget"] += weight
             supply = positive[right] - positive[left]
+            # These needles were active when the window opened. A needle that
+            # starts inside the window is already in the prefix sum once.
+            needles = hits[left].needles
+            if needles:
+                supply += sum(payment[-1] for payment in needles)
             loss = direct[right] - direct[left]
             denominator = window_denominator(supply, loss)
             audit["windows"] += 1
             audit["budget"] += weight
             if denominator:
-                windows.append((left, right, weight / denominator))
+                rate = weight / denominator
+                windows.append((left, right, rate))
+                for payment in needles:
+                    award(target, payment, payment[-1] * rate)
             else:
                 audit["unclaimed"] += weight
             if on_window:

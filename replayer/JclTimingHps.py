@@ -7,7 +7,7 @@ from replayer import Name
 from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS, absorb_capacity
 from replayer.HealingPenetration import raid_penetration
 from replayer.Longkui import shield_evidence
-from replayer.RaidHealing import BoostedHeal, HpLossEvent, RaidHealing
+from replayer.RaidHealing import BoostedHeal, HpLossEvent, NeedlePayment, RaidHealing
 from replayer.ReceivedHealing import ReceivedHealing
 from replayer.RaidProtection import RaidShield, meihua_capacity, shield_capacity
 from replayer.TemporaryLife import TemporaryLife, CAP_EFFECTS
@@ -141,14 +141,15 @@ class JclTimingHps:
         self.audit['raidAbsorbPressureByBuff'] = {}
         self.temporary = TemporaryLife(self.raid, self.players, self.audit, self.scorer)
 
-    def start_raid_window(self, target):
-        """Start with the observed combat state, but with no earlier damage or healing to spend."""
+    def start_raid_window(self, target, time=None, frame=None):
+        """Start new damage and funding ledgers with the target's current buff state."""
         # These are input tables or indexes built once by index_health. Buff balances,
         # pending payments, HP and the source's live state must remain independent.
         shared = (self.players, self.summon_owners, self.absorb_buffs, self.bad_periods,
                   self.shield_panels, self.longkui_talents, self.health_snapshots, self.meihua_casts,
                   self.tongmeng_sources, self.logged_gu_huo, self.absorbed_gu_huo, self.received.fengxiu,
-                  self.temporary.needle_first, self.temporary.observed, self.temporary.deferred,
+                  self.temporary.needle_first, self.temporary.needle_packets, self.temporary.needle_grants,
+                  self.temporary.needle_stops, self.temporary.observed, self.temporary.deferred,
                   self.temporary.ambiguous_drops, self.early_ziku, self.longkui_starts, self.longkui_hits,
                   self.shield_closures, self.longkui_fractions)
         memo = {id(index): index for index in shared}
@@ -158,15 +159,19 @@ class JclTimingHps:
         if self.scorer is not None:
             memo[id(self.scorer)] = TimingHps(self.scorer.half_life_seconds, self.scorer.share)
         # A pre-existing 大针/禅语 still determines the target's HP ceiling and any
-        # cut on expiry. Only healing and damage within this fragment fund its budget.
+        # cut on expiry. Its still-live needle participates in overlapping rHPS
+        # windows, but no earlier physical funding or damage enters the new budget.
+        needles = self.temporary.active_needles(target, time, frame)
         for windows in self.temporary.live.get(target, {}).values():
             for original in windows:
-                fresh = replace(original, filled=0, clipped=0, payments=[], damage=[], cuts=[])
+                fresh = replace(original, filled=0, clipped=0, payments=list(needles), damage=[], cuts=[])
                 memo[id(original)] = fresh
                 if fresh.eligible:
                     raid.life_windows.append(fresh)
         live = self.temporary.live
         memo[id(live)] = defaultdict(dict, {target: deepcopy(live.get(target, {}), memo)})
+        active = self.temporary.live_needles
+        memo[id(active)] = defaultdict(dict, {target: dict(active.get(target, {}))})
         return deepcopy(self, memo)
 
     def index_health(self, events):
@@ -182,15 +187,34 @@ class JclTimingHps:
             self.early_ziku = payments_before_snapshot(events, self.absorb_buffs)
             (self.longkui_starts, self.longkui_hits, self.shield_closures,
              self.longkui_fractions) = shield_evidence(events, self.longkui_talents)
+        needle_terms = ReceivedHealing(self.players, self.summon_owners, self.game_edition)
+        needle_targets = set()
         if self.game_edition >= 160:
-            self.temporary.index(events)
+            boundaries = [time for time, _ in self.bad_periods]
+            if self.combat_start is not None:
+                boundaries.append(self.combat_start)
+            self.temporary.index(events, boundaries)
             self.received.index(events)
+            needle_terms.fengxiu = self.received.fengxiu
+            # Only the 悟 first heal can receive a player-provided healing boost.
+            needle_targets = {m.pulse.target for m in self.temporary.needle_packets.values()
+                              if m.payment[3] == 'needleFirst,1,23951,115'}
         for order, event in enumerate(events):
             if (event.dataType == 'Battle' and getattr(event, 'isPlayerState', False)
                     and event.id in self.players and event.hpMax > 0 and event.hpMax != 255):
                 self.health_snapshots.setdefault(event.id, []).append((event.time, order, event.hpMax))
             elif event.dataType == 'Buff':
                 self._parent(event)
+                if event.target in needle_targets:
+                    needle_terms.buff(event)
+            elif event.dataType == 'Death' and event.id in needle_targets:
+                needle_terms.reset(event.id)
+            elif needle_targets and id(event) in self.temporary.needle_packets:
+                match = self.temporary.needle_packets[id(event)]
+                time, caster, channel, skill, raw = match.payment
+                fractions, _ = needle_terms.packet_fractions(event.target, getattr(event, 'frame', None),
+                    caster, skill, raw, int(event.fullResult.get('8', 0)))
+                match.payment = NeedlePayment((time, caster, channel, self._raid_heal_skill(skill, fractions), raw))
             elif event.dataType == 'Skill' and event.id in ('15054', '44413'):
                 key = (event.caster, event.target, getattr(event, 'frame', event.time))
                 self.meihua_casts[key] = event if key not in self.meihua_casts else None
@@ -319,6 +343,9 @@ class JclTimingHps:
             cap, _ = self.health_at(event.target, event.time, self.source_order)
             enabled = not self.excluded and (self.combat_start is None or event.time >= self.combat_start)
             self.temporary.buff(event, cap, enabled)
+        elif id(event) in self.temporary.needle_stops:
+            # A different, unrelated buff can reuse the same JCL instance slot.
+            self.temporary.stop_needle(event)
         if event.id == '22691':
             # 莲的主人和覆盖可见，JCL 未提供莲逐笔代受的伤量及原击关联。
             self.audit['baiyeBuffUpdatesSeen'] += 1
@@ -381,7 +408,8 @@ class JclTimingHps:
         self.audit['raidAbsorbPressureAmount'] += opening.amount
         self.audit['raidAbsorbPressureUnknown'] += opening.capacity is None
         if cap is not None:
-            self.raid.absorb(event.time, event.target, self.temporary.base_cap(event.target, cap), opening)
+            needles = self.temporary.active_needles(event.target, event.time, getattr(event, 'frame', None))
+            self.raid.absorb(event.time, event.target, self.temporary.base_cap(event.target, cap), opening, needles)
             if self.scorer is not None:
                 self.scorer.absorb(event.time, event.target, opening)
         return opening
@@ -800,7 +828,9 @@ class JclTimingHps:
         self.audit['mitigationEligible'] += mitigation_eligible
         self.audit['mitigationAttributedEligible'] += sum(mitigations.values())
         base_cap = self.temporary.base_cap(event.target, cap)
-        hit = self.raid.hit(event.time, event.target, base_cap, net, gross, shields, mitigations, full_cap=full_cap)
+        needles = self.temporary.active_needles(event.target, event.time, getattr(event, 'frame', None))
+        hit = self.raid.hit(event.time, event.target, base_cap, net, gross, shields, mitigations,
+                            full_cap=full_cap, needles=needles)
         if self.scorer is not None:
             if hit is not None and self.temporary.live.get(event.target):
                 self.scorer.hit(event.time, event.target, gross, shields, mitigations, life_hit=hit)
@@ -973,10 +1003,15 @@ class JclTimingHps:
             if damage:
                 self.temporary.change(target, -damage, event.time, hit=hit, direct_cost=direct_cost)
             ordinary_packet = event.effect != 7 and event.full_id.strip('"') != '1,23951,70'
+            booked_needle = id(event) in self.temporary.booked_pulses
+            if booked_needle and not (ordinary_packet or needle):
+                # An ordered parent/child match can identify a raid first heal
+                # even where the personal axis keeps its previous packet rules.
+                self.audit['ordinaryRaw'] += event.heal
             reserved = 0
             if effective or event.heal:
                 reserved = self.temporary.change(target, effective, event.time, caster if ordinary_packet or needle else None,
-                                                 raid_skill, event.heal)
+                                                 raid_skill, event.heal, booked_needle=booked_needle)
             self._fill_meihua(event, effective)
             if ordinary_packet or needle:
                 self.audit['debtObserved'] += debt
@@ -990,7 +1025,8 @@ class JclTimingHps:
                         # JCL [6] 已经扣除了 [8]；[14] 仅为真正回到 HP 的部分。
                         if self.scorer is not None and axis_heal > 0 and not wound_debt:
                             self.scorer.heal(event.time, target, caster, axis_heal, raid_skill)
-                        self.raid.pay(event.time, target, caster, "ordinary", raid_skill, event.heal)
+                        if not booked_needle:
+                            self.raid.pay(event.time, target, caster, "ordinary", raid_skill, event.heal)
                         self.audit['ordinaryRaw'] += event.heal
                         if self._is_gu_huo(event):
                             self.gu_huo_effective[caster] += effective

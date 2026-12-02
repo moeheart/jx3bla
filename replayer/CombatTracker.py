@@ -1158,7 +1158,9 @@ class CombatTracker():
         effective = effective_healing_duration(self.timing.bad_periods, window.start, window.end)
         if not effective:
             return
-        timing = self.timing.start_raid_window(window.target)
+        prior = events[window.start_index - 1] if window.start_index else None
+        frame = getattr(prior, "frame", None) if prior and prior.time == window.start else None
+        timing = self.timing.start_raid_window(window.target, window.start, frame)
         # A heal aimed at someone else can still transfer to the sword bearer via 蛊惑.
         for order in range(window.start_index, window.end_index):
             event = events[order]

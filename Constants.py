@@ -3,8 +3,8 @@
 
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
-EDITION = "9.0.0"
-ANNOUNCEMENT = "剑三警长 9.0 正式版已发布。新版桌面支持批量与实时复盘、历史记录和本地名称打码。团队及个人复盘可查看同心法的线上百分位，田承嗣支持按区间比较 rHPS 和 tHPS。可在设置中开启茗伊战斗统计回写，也可在主界面一键补齐各角色的茗伊日志选项。左下角新增掉率推算，贡献有效掉落后可查看七天洛阳之战统计。"
+EDITION = "9.0.1"
+ANNOUNCEMENT = "剑三警长 9.0.1 已发布。大针和大针·悟的首跳治疗现在参与与气劲持续时间相交的 rHPS 窗口，每个窗口计入一次。重新解析战斗后，可在团队、个人复盘以及田承嗣的巨剑区间查看新结果，并与同口径的线上样本比较。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

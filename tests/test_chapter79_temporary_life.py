@@ -9,7 +9,12 @@ class TemporaryLifeTests(unittest.TestCase):
     def replay(self, events):
         model = JclTimingHps(Mock(), {'a', 'b', 'p'}, [])
         model.index_health(events)
-        for pos, e in enumerate(events):
+        self.feed(model, events)
+        return model
+
+    @staticmethod
+    def feed(model, events, start=0):
+        for pos, e in enumerate(events, start):
             model.source_order = pos
             if e.dataType == 'Battle':
                 model.player_state(e)
@@ -17,7 +22,6 @@ class TemporaryLifeTests(unittest.TestCase):
                 model.buff(e)
             else:
                 model.skill(e, False)
-        return model
 
     @staticmethod
     def state(frame, hp, cap):
@@ -32,9 +36,9 @@ class TemporaryLifeTests(unittest.TestCase):
 
     @staticmethod
     def skill(frame, key, owner='a', **result):
-        _, skill, level = key.split(',')
+        scheme, skill, level = key.split(',')
         return NS(dataType='Skill', frame=frame, time=frame*62, target='p', caster=owner,
-                  id=skill, level=int(level), full_id=key, effect=0, damage=result.get('0', 0),
+                  scheme=int(scheme), id=skill, level=int(level), full_id=key, effect=0, damage=result.get('0', 0),
                   heal=result.get('6', 0), fullResult=result)
 
     def test_needle_from_cast_first_packet_preceding_buff_and_terminal_tick(self):
@@ -138,11 +142,226 @@ class TemporaryLifeTests(unittest.TestCase):
         # Of 70 extra HP, damage consumes 40 and expiry clips 30. The same first
         # heal also falls between 90 and 75 ordinary damage against 100 base HP.
         rate = 40 / 160
-        self.assertEqual(len(first), 2)
+        self.assertEqual(len(first), 1)
         self.assertAlmostEqual(sum(first), 160 * rate + 65)
         self.assertEqual(len(cuts), 1)
         self.assertTrue(all((e['time'], e['amount']) == (4 * 62, -30) for e in cuts))
         self.assertAlmostEqual(sum(e['points'] for e in cuts), -30 * (rate + 65/160))
+
+    def test_first_needle_covers_future_damage_even_before_the_first_hit(self):
+        for cast, buff, level in (('24911', '17894', '70'), ('100121', '70619', '115')):
+            for first, clipped in ((30, 30), (10, 50)):
+                with self.subTest(cast=cast, first=first):
+                    # The ceiling stays empty until b heals. Only the ordinary
+                    # 60 + 70 - 100 window has a budget. With a small first packet,
+                    # blood later restored by b can be clipped in a larger amount.
+                    teammate = 100 + clipped - first
+                    model = self.replay([
+                        self.state(0, 60, 100),
+                        self.skill(1, '1,'+cast+',1'), self.buff(1, '2,'+buff+',1'),
+                        self.skill(1, '1,23951,'+level, **{'6':first, '14':first}),
+                        self.skill(3, '1,6,1', owner='npc', **{'0':60, '13':60}),
+                        self.skill(4, '1,5,1', owner='b', **{'6':teammate, '14':teammate}),
+                        self.buff(5, '2,'+buff+',1', 0),
+                        self.skill(6, '1,6,1', owner='npc', **{'0':70, '13':70}),
+                    ])
+                    windows, credits = [], []
+                    totals, audit = model.raid.score(on_window=windows.append, on_credit=credits.append)
+                    self.assertEqual(totals, model.raid.score()[0])
+                    self.assertEqual(audit['maxHpBudget'], 0)
+                    self.assertEqual([(w['budget'], w['supply'], w['ceilingLoss']) for w in windows],
+                                     [(30, first + teammate, clipped)])
+                    rows = [p for p in credits if p['caster'] == 'a']
+                    self.assertCountEqual([(p['time'], p['amount']) for p in rows], [(62, first), (310, -clipped)])
+                    rate = 30 / (first + teammate)
+                    for row in credits:
+                        self.assertAlmostEqual(row['points'], row['amount'] * rate)
+
+    def test_sword_fragment_inherits_only_a_still_active_needle(self):
+        grant = [self.state(0, 60, 100), self.skill(1, '1,24911,1'), self.buff(1, '2,17894,1'),
+                 self.skill(1, '1,23951,70', **{'6':30, '14':30})]
+        for closed in (False, True):
+            with self.subTest(closed_before_sword=closed):
+                prefix = grant + ([self.buff(2, '2,17894,1', 0)] if closed else [])
+                whole = self.replay(prefix)
+                whole.scorer = None
+                scoped = whole.start_raid_window('p')
+                events = [self.skill(3,'1,6,1',owner='npc',**{'0':60,'13':60}),
+                          self.skill(4,'1,5,1',owner='b',**{'6':100,'14':100})]
+                if not closed:
+                    events.append(self.buff(5,'2,17894,1',0))
+                events.append(self.skill(6,'1,6,1',owner='npc',**{'0':70,'13':70}))
+                self.feed(scoped, events, len(prefix))
+                windows = []
+                totals, _ = scoped.raid.score(on_window=windows.append)
+                self.assertEqual([w['supply'] for w in windows], [100 if closed else 130])
+                if closed:
+                    self.assertNotIn('a', totals)
+                else:
+                    self.assertAlmostEqual(totals['a']['p','needleFirst,1,23951,70','ordinary'][0], 30*30/130)
+                    self.assertAlmostEqual(totals['a']['p','2,17894,1','maxHpLoss'][0], -30*30/130)
+
+    def test_expiry_and_new_damage_at_same_millisecond_follow_jcl_order(self):
+        drop = self.buff(4, '2,17894,1', 0)
+        hit = self.skill(4, '1,6,1', owner='npc', **{'0':60,'13':60})
+        for boundary, supply in (([drop, hit], 65), ([hit, drop], 80)):
+            with self.subTest(boundary=boundary[0].dataType):
+                model = self.replay([
+                    self.state(0, 80, 100), self.skill(1, '1,24911,1'), self.buff(1, '2,17894,1'),
+                    self.skill(1, '1,23951,70', **{'6':15, '14':15}), *boundary,
+                    self.skill(5,'1,5,1',owner='b',**{'6':65, '14':65}),
+                    self.skill(6,'1,6,1',owner='npc',**{'0':60, '13':60}),
+                ])
+                windows = []
+                totals, _ = model.raid.score(on_window=windows.append)
+                self.assertEqual([w['supply'] for w in windows], [supply])
+                self.assertAlmostEqual(totals['b']['p','1,5,1','ordinary'][0], 20*65/supply)
+
+    def test_damage_window_between_buff_grant_and_recorded_first_packet(self):
+        model = self.replay([
+            self.state(0, 100, 100), self.skill(1, '1,24911,1'), self.buff(1, '2,17894,1'),
+            self.skill(1, '1,6,1', owner='npc', **{'0':60, '13':60}),
+            self.skill(1, '1,5,1', owner='b', **{'6':50, '14':50}),
+            self.skill(1, '1,6,1', owner='npc', **{'0':60, '13':60}),
+            self.skill(2, '1,23951,70', **{'6':30, '14':30}),
+            self.buff(8, '2,17894,1', 0),
+        ])
+        windows, credits = [], []
+        model.raid.score(on_window=windows.append, on_credit=credits.append)
+        self.assertEqual([(w['budget'], w['supply']) for w in windows], [(20, 80)])
+        row, = [c for c in credits if c['caster'] == 'a']
+        self.assertEqual((row['time'], row['amount'], row['points']), (124, 30, 7.5))
+
+    def test_later_temporary_window_shares_needle_without_duplicating_its_raw_heal(self):
+        model = self.replay([
+            self.state(0, 60, 100), self.skill(1, '1,24911,1'), self.buff(1, '2,17894,1'),
+            self.skill(1,'1,23951,70',**{'6':30,'14':30}),
+            self.buff(3, '2,6214,1', owner='b', slot=2),
+            self.skill(4,'1,5,1',owner='b',**{'6':90,'14':90}),
+            self.skill(5,'1,6,1',owner='npc',**{'0':20,'13':20}),
+        ])
+        credits = []
+        totals, audit = model.raid.score(on_credit=credits.append)
+        self.assertEqual(audit['maxHpBudget'], 20)
+        # Both bars spend 10 HP and receive a full 30 + 90 supply.
+        row, = [c for c in credits if c['caster'] == 'a']
+        self.assertEqual((row['time'], row['amount'], row['points']), (62, 30, 5))
+        self.assertEqual(totals['b']['p','1,5,1','ordinary'][0], 15)
+
+    def test_overlapping_needles_stay_with_their_target_caster_and_actual_expiry(self):
+        other_hp = self.state(0, 60, 100)
+        other_hp.id = 'b'
+        other_cast = [self.skill(2, '1,24911,1'), self.buff(2, '2,17894,1'),
+                      self.skill(2, '1,23951,70', **{'6':80, '14':80})]
+        for event in other_cast:
+            event.target = 'b'
+        model = self.replay([
+            self.state(0, 50, 100), other_hp,
+            self.skill(1, '1,24911,1'), self.buff(1, '2,17894,1'),
+            self.skill(1, '1,23951,70', **{'6':10, '14':10}), *other_cast,
+            self.skill(3, '1,100121,1', owner='b'), self.buff(3, '2,70619,1', owner='b', slot=2),
+            self.skill(3, '1,23951,115', owner='b', **{'6':10,'14':10}),
+            self.skill(4, '1,23951,70', **{'6':5,'14':5}),
+            self.skill(6, '1,6,1', owner='npc', **{'0':60,'13':60}),
+            self.skill(7, '1,5,1', owner='b', **{'6':85,'14':85}),
+            self.buff(8, '2,17894,1', 0),
+            self.skill(9, '1,6,1', owner='npc', **{'0':60,'13':60}),
+            self.skill(10, '1,5,1', owner='b', **{'6':60,'14':60}),
+            self.skill(11, '1,6,1', owner='npc', **{'0':60,'13':60}),
+            self.buff(12, '2,70619,1', 0, owner='b', slot=2),
+        ])
+        windows = []
+        totals, audit = model.raid.score(on_window=windows.append)
+        self.assertEqual([(w['budget'], w['supply']) for w in windows], [(20,105), (40,165), (20,70)])
+        a, count_a = totals['a']['p','needleFirst,1,23951,70','ordinary']
+        b, count_b = totals['b']['p','needleFirst,1,23951,115','ordinary']
+        self.assertEqual((count_a, count_b), (1, 1))
+        self.assertAlmostEqual(a, 10*(20/105+40/165))
+        self.assertAlmostEqual(b, 10*(20/105+40/165+20/70))
+        self.assertNotIn(('p','needlePulse,1,23951,70','ordinary'), totals['a'])
+        self.assertAlmostEqual(audit['ordinary'], 80)
+
+    def test_mobile_needle_keeps_the_recipient_boost_on_the_first_packet(self):
+        model = self.replay([
+            self.state(0, 60, 100), self.buff(0, '2,5795,1', owner='b', slot=9),
+            self.skill(1, '1,100121,1'), self.buff(1, '2,70619,1'),
+            self.skill(1, '1,23951,115', **{'6':30, '14':30}),
+            self.buff(2, '2,5795,1', 0, owner='b', slot=9),
+            self.skill(3, '1,6,1', owner='npc', **{'0':60, '13':60}),
+            self.skill(4, '1,5,1', owner='b', **{'6':100, '14':100}),
+            self.buff(5, '2,70619,1', 0),
+            self.skill(6, '1,6,1', owner='npc', **{'0':70, '13':70}),
+        ])
+        windows = []
+        totals, _ = model.raid.score(on_window=windows.append)
+        self.assertEqual([w['supply'] for w in windows], [130])
+        # The boost took 256/(1024+256) of the first heal before it expired.
+        # The later window includes the full supply, then preserves that split.
+        self.assertAlmostEqual(totals['a']['p','needleFirst,1,23951,115','ordinary'][0], 24*30/130)
+        self.assertAlmostEqual(totals['b']['p','2,5795,1','healBoost'][0], 6*30/130)
+
+    def test_two_mobile_candidates_require_same_frame_child_immediately_before_cast(self):
+        cases = ((False, 1, 31, 1, 130), (True, 1, 32, 1, 100), (False, 0, 31, 1, 100),
+                 (False, 1, 32, 1, 100), (False, 1, None, 1, 100), (False, 1, 31, 2, 100))
+        for gap, previous_frame, parent_line, scheme, supply in cases:
+            with self.subTest(gap=gap, child_frame=previous_frame, parent_line=parent_line, scheme=scheme):
+                child = self.skill(previous_frame, '1,23951,115', **{'6':30})
+                child.time = 61  # immediately before the parent's 62 ms timestamp
+                parent = self.skill(1, f'{scheme},100121,1')
+                if parent_line is not None:
+                    child.sourceLine, parent.sourceLine = 30, parent_line
+                intervening = [self.skill(1, '1,42,1')] if gap else []
+                model = self.replay([
+                    self.state(0, 60, 100), child, *intervening, parent,
+                    self.skill(2, '1,23951,115', **{'6':10, '14':10}), self.buff(3, '2,70619,1'),
+                    self.skill(5, '1,6,1', owner='npc', **{'0':60,'13':60}),
+                    self.skill(6, '1,5,1', owner='b', **{'6':100,'14':100}), self.buff(7, '2,70619,1', 0),
+                    self.skill(8, '1,6,1', owner='npc', **{'0':70,'13':70}),
+                ])
+                windows = []
+                totals, _ = model.raid.score(on_window=windows.append)
+                self.assertEqual([w['supply'] for w in windows], [supply])
+                first_key = ('p', 'needleFirst,1,23951,115', 'ordinary')
+                if supply == 130:
+                    self.assertAlmostEqual(totals['a'][first_key][0], 30*30/130)
+                else:
+                    self.assertNotIn(first_key, totals.get('a', {}))
+                # This new signature only identifies the sustained raid credit.
+                # The personal axis keeps both original point packets and names.
+                heals = [call.args[3:] for call in model.scorer.heal.call_args_list if call.args[2] == 'a']
+                self.assertEqual(heals, [(30, '1,23951,115'), (10, '1,23951,115')])
+
+    def test_missing_buff_deletion_uses_only_the_known_end_frame(self):
+        for end, supply in ((0, 60), (3, 60), (4, 75)):
+            with self.subTest(end=end):
+                model = self.replay([
+                    self.state(0, 80, 100), self.skill(1, '1,24911,1'),
+                    self.buff(1, '2,17894,1', end=end),
+                    self.skill(1, '1,23951,70', **{'6':15, '14':15}),
+                    self.skill(3,'1,6,1',owner='npc',**{'0':60, '13':60}),
+                    self.skill(4,'1,5,1',owner='b',**{'6':60, '14':60}),
+                    self.skill(5,'1,6,1',owner='npc',**{'0':60, '13':60}),
+                ])
+                windows = []
+                model.raid.score(on_window=windows.append)
+                self.assertEqual([w['supply'] for w in windows], [supply])
+
+    def test_reused_buff_slot_ends_needle_before_its_scheduled_expiry(self):
+        for replacement in ('2,6214,1', '2,77777,1', '2,17894,1'):
+            with self.subTest(replacement=replacement):
+                model = self.replay([
+                    self.state(0, 80, 100), self.skill(1, '1,24911,1'),
+                    self.buff(1, '2,17894,1', end=50), self.skill(1, '1,23951,70', **{'6':15, '14':15}),
+                    self.buff(2, replacement, owner='b', slot=1),
+                    self.skill(3, '1,6,1', owner='npc', **{'0':60, '13':60}),
+                    self.skill(4, '1,5,1', owner='b', **{'6':60, '14':60}),
+                    self.skill(5, '1,6,1', owner='npc', **{'0':60, '13':60}),
+                    self.buff(6, '2,17894,1', 0),
+                ])
+                windows = []
+                totals, _ = model.raid.score(on_window=windows.append)
+                self.assertEqual([w['supply'] for w in windows], [60])
+                self.assertNotIn('a', totals)
 
     def test_inherited_hp_cut_enters_covering_window_in_full(self):
         whole = self.replay([self.state(0,100,100), self.buff(1,'2,6214,1'),

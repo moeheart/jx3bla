@@ -1,7 +1,7 @@
 """Observed or reconstructed temporary HP ceilings for the chapter 79 raid windows."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from replayer.RaidHealing import HpLossEvent, window_denominator
+from replayer.RaidHealing import HpLossEvent, NeedlePayment, window_denominator
 
 
 # Current formal-client Buff.tab / buff2.tab. 18816 is a festival NPC's namesake.
@@ -12,6 +12,32 @@ NEEDLES = {"24911": ("17894", "1,23951,70"), "100121": ("70619", "1,23951,115")}
 
 def live(event):
     return event.stack and event.delete not in (True, "true", "1", 1) and getattr(event, "isValid", True)
+
+
+def buff_slot(event):
+    slot = getattr(event, "instanceID", None)
+    return slot if slot not in (None, 0, "0") else (event.full_id.strip('"'), event.caster)
+
+
+@dataclass
+class NeedleMatch:
+    pulse: object
+    grant: object
+    early: bool
+    observed_end: bool
+    payment: NeedlePayment
+
+    def live_at(self, time, frame=None):
+        # A witnessed removal is processed in JCL order, including its own frame.
+        if self.observed_end:
+            return True
+        start = getattr(self.grant, "frame", None)
+        end = getattr(self.grant, "end", 0)
+        if start is None or not end or end <= start:
+            return False
+        if frame is not None:
+            return frame < end
+        return time is None or time < self.grant.time + (end - start) * 62.5
 
 
 def unique_neighbours(samples, events, before, after):
@@ -103,6 +129,11 @@ class TemporaryLife:
         self.cap, self.hp = {}, {}
         self.live = defaultdict(dict)
         self.needle_first = {}
+        self.needle_packets = {}
+        self.needle_grants = {}
+        self.needle_stops = {}
+        self.live_needles = defaultdict(dict)
+        self.booked_pulses = set()
         self.early_open = set()
         self.observed = {}
         self.deferred = {}
@@ -110,10 +141,15 @@ class TemporaryLife:
         self.needle_ends = {}
         self.ambiguous_drops = set()
 
-    def index(self, events):
+    def index(self, events, boundaries=()):
+        self.needle_first.clear()
+        self.needle_packets.clear()
+        self.needle_grants.clear()
+        self.needle_stops.clear()
         casts, starts, packets = defaultdict(list), defaultdict(list), defaultdict(list)
         changes, buffs, last, positions = defaultdict(list), defaultdict(list), {}, {}
         drops, stacks = defaultdict(list), {}
+        deaths = defaultdict(list)
         for i, e in enumerate(events):
             if e.dataType == "Buff" and getattr(e, "full_id", "").strip('"') in CAP_EFFECTS:
                 buffs[e.target].append(e)
@@ -128,26 +164,60 @@ class TemporaryLife:
             elif e.dataType == "Skill":
                 if e.id in NEEDLES:
                     casts[e.caster, e.target, e.id].append(e)
+                    positions[id(e)] = i
                 elif getattr(e, "full_id", "").strip('"') in ("1,23951,70", "1,23951,115") and e.heal > 0:
                     packets[e.caster, e.target, e.full_id.strip('"')].append(e)
+                    positions[id(e)] = i
             elif e.dataType == "Battle" and getattr(e, "isPlayerState", False) and e.hpMax not in (0, 255):
                 prev = last.get(e.id)
                 if prev and prev.hpMax != e.hpMax and e.time-prev.time <= 250:
                     changes[e.id].append((prev, e))
                     positions[id(e)] = i
                 last[e.id] = e
+            elif e.dataType == "Death":
+                deaths[e.id].append(i)
         # When several different sources lower a ceiling in the same logic frame
         # JCL has no intermediate HP. Source order cannot identify which HP was cut.
         for simultaneous in drops.values():
             if len({e.caster for e in simultaneous}) > 1:
                 self.ambiguous_drops.update(id(e) for e in simultaneous)
+        matched = []
         for (owner, target, cast), items in casts.items():
             buff_id, packet = NEEDLES[cast]
-            pulses = unique_neighbours(items, packets[owner,target,packet], 65, 65)
-            grants = unique_neighbours(items, starts[owner,target,buff_id], 65, 500)
-            for pulse, grant in zip(pulses, grants):
-                if pulse is not None and grant is not None:
-                    self.needle_first[id(pulse)] = grant
+            pulses, grants = packets[owner,target,packet], starts[owner,target,buff_id]
+            # Keep the physical bar and personal axis on their original matching
+            # rules. A Skill row can also describe a buff tick with the same ID.
+            for p, g in zip(unique_neighbours(items, pulses, 65, 65), unique_neighbours(items, grants, 65, 500)):
+                if p is not None and g is not None:
+                    self.needle_first[id(p)] = g
+            items = [event for event in items if event.full_id.strip('"').startswith("1," + cast + ",")]
+            pulse_casts = {id(p): c for p, c in zip(pulses, unique_neighbours(pulses, items, 65, 65))}
+            grant_casts = {id(g): c for g, c in zip(grants, unique_neighbours(grants, items, 500, 65))}
+            for c, p, g in zip(items, unique_neighbours(items, pulses, 65, 65), unique_neighbours(items, grants, 65, 500)):
+                if g is None:
+                    continue
+                if p is None and positions[id(c)] and getattr(c, "sourceLine", None) is not None:
+                    # The native cast synchronously emits the 23951 child. In JCL
+                    # it can be immediately before the parent, with a separate
+                    # periodic packet later in the same frame. Require raw lines.
+                    previous = events[positions[id(c)] - 1]
+                    if (pulse_casts.get(id(previous)) is c
+                            and getattr(previous, "sourceLine", None) == c.sourceLine - 1
+                            and getattr(c, "frame", None) is not None and getattr(previous, "frame", None) == c.frame):
+                        p = previous
+                if p is None or pulse_casts[id(p)] is not c or grant_casts[id(g)] is not c:
+                    continue
+                low, high = sorted((positions[id(g)], positions[id(p)]))
+                if (not any(low < death < high for death in deaths.get(g.target, ()))
+                        and not any(min(g.time, p.time) < t <= max(g.time, p.time) for t in boundaries)):
+                    matched.append((p, g))
+        for p, g in matched:
+            skill = "needleFirst," + p.full_id.strip('"')
+            payment = NeedlePayment((p.time, p.caster, "ordinary", skill, p.heal))
+            match = NeedleMatch(p, g, positions[id(p)] < positions[id(g)], False, payment)
+            self.needle_packets[id(p)] = self.needle_grants[id(g)] = match
+        if matched:
+            self._index_needle_stops(events)
         for target, transitions in changes.items():
             near = unique_neighbours((state for _, state in transitions), buffs[target], 125, 125)
             for (prev, state), b in zip(transitions, near):
@@ -155,6 +225,31 @@ class TemporaryLife:
                     self.observed[id(b)] = (prev.hpMax, state.hpMax)
                     if positions[id(state)] < positions[id(b)]:
                         self.deferred[id(state)] = id(b)
+
+    def _index_needle_stops(self, events):
+        targets = {m.grant.target for m in self.needle_grants.values()}
+        pending = {}
+        for e in events:
+            if e.dataType == "Death" and e.id in targets:
+                pending = {key: match for key, match in pending.items() if key[0] != e.id}
+                continue
+            if e.dataType != "Buff" or e.target not in targets:
+                continue
+            key = e.target, buff_slot(e)
+            old = pending.get(key)
+            new = self.needle_grants.get(id(e))
+            if old:
+                same = e.full_id == old.grant.full_id
+                same_owner = e.caster in (old.grant.caster, None, 0, "0")
+                if not live(e) and same and same_owner:
+                    old.observed_end = True
+                    self.needle_stops[id(e)] = old
+                    del pending[key]
+                elif live(e) and (new is not None or not same or not same_owner):
+                    self.needle_stops[id(e)] = old
+                    del pending[key]
+            if new:
+                pending[key] = new
 
     def state(self, event):
         # Some clients record the new cap just before its Buff update. Preserve
@@ -183,6 +278,7 @@ class TemporaryLife:
             floor += window.size
 
     def reset(self, target):
+        self.live_needles.pop(target, None)
         self.live.pop(target, None)
         self.cap.pop(target, None)
         self.hp.pop(target, None)
@@ -194,12 +290,24 @@ class TemporaryLife:
         return max(1, cap - sum(w.size for group in self.live.get(target, {}).values() for w in group))
 
     def exclude(self):
+        self.live_needles.clear()
         for states in self.live.values():
             for windows in states.values():
                 for w in windows:
                     w.eligible = False
 
+    def active_needles(self, target, time=None, frame=None):
+        active = self.live_needles.get(target)
+        if not active:
+            return ()
+        return tuple(m.payment for m in active.values() if m.live_at(time, frame))
+
     def buff(self, e, fallback, enabled=True, early=False):
+        if not early:
+            self.stop_needle(e)
+        match = self.needle_grants.get(id(e))
+        if match and (not early or match.early):
+            self._start_needle(match, enabled)
         self._buff(e, fallback, enabled, early)
         snapshot = self.pending_states.pop(id(e), None)
         if snapshot is not None:
@@ -212,8 +320,7 @@ class TemporaryLife:
         if id(e) in self.early_open and not early:
             self.early_open.discard(id(e))
             return
-        key = getattr(e, "instanceID", None)
-        key = (key if key not in (None, 0, "0") else (skill, e.caster))
+        key = buff_slot(e)
         active = self.live[target]
         old = active.get(key, [])
         if old and old[-1].skill != skill:
@@ -247,6 +354,8 @@ class TemporaryLife:
                 return
             window = LifeWindow(target, e.caster, skill, size, after-before,
                                 enabled and not getattr(e, "isInitial", False))
+            if window.eligible:
+                window.payments.extend(self.active_needles(target, e.time, getattr(e, "frame", None)))
             active.setdefault(key, []).append(window)
             if not enabled or getattr(e, "isInitial", False):
                 # The state snapshot already includes an initial buff.
@@ -314,6 +423,9 @@ class TemporaryLife:
                 self.audit["maxHpUnattributedCut"] += part
 
     def needle(self, event, fallback, enabled):
+        match = self.needle_packets.get(id(event))
+        if match and match.early:
+            self._start_needle(match, enabled)
         first = self.needle_first.get(id(event))
         if first:
             if first.time >= event.time and id(first) not in self.early_open:
@@ -329,7 +441,33 @@ class TemporaryLife:
             if self.needle_ends.get((event.caster, event.target, buff.split(',')[1])) == getattr(event, 'frame', event.time):
                 return "needlePulse," + full
 
-    def change(self, target, amount, time, owner=None, skill=None, raw=0, hit=None, direct_cost=False):
+    def stop_needle(self, event):
+        match = self.needle_stops.get(id(event))
+        if match:
+            active = self.live_needles.get(event.target)
+            slot = buff_slot(event)
+            if active and active.get(slot) is match:
+                del active[slot]
+
+    def _start_needle(self, match, enabled):
+        grant = match.grant
+        if not enabled or grant.caster not in self.players or id(match.pulse) in self.booked_pulses:
+            return
+        # A grant can precede the measured heal. The packet and its attribution
+        # are indexed at the real heal; window membership begins at the grant.
+        if not match.live_at(grant.time, getattr(grant, "frame", None)):
+            return
+        payment = match.payment
+        self.raid.needle_first(grant.target, payment)
+        self.live_needles[grant.target][buff_slot(grant)] = match
+        self.booked_pulses.add(id(match.pulse))
+        for group in self.live[grant.target].values():
+            for other in group:
+                if other.eligible:
+                    other.payments.append(payment)
+
+    def change(self, target, amount, time, owner=None, skill=None, raw=0, hit=None, direct_cost=False,
+               booked_needle=False):
         before = self.hp.get(target)
         cap = self.cap.get(target)
         if cap is None or before is None:
@@ -344,7 +482,7 @@ class TemporaryLife:
         for w, floor in self._layers(active, cap):
             if not w.eligible:
                 continue
-            if raw > 0 and owner in self.players:
+            if raw > 0 and owner in self.players and not booked_needle:
                 w.payments.append((time, owner, "ordinary", skill, raw))
             old_height = min(w.size, max(0, before-floor))
             new_height = min(w.size, max(0, after-floor))
