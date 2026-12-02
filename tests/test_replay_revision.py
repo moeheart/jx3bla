@@ -25,9 +25,13 @@ class RevisionReceiptTests(unittest.TestCase):
                          ({'overall': {}}, {'overall': {'rdpsAttributionRevision': RDPS_ATTRIBUTION_REVISION}})]:
             with self.subTest(new=new), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'replay'
+                # The server installs a new file for each revision. An in-place
+                # same-size rewrite can retain its timestamp on Windows.
+                pending = path.with_suffix('.tmp')
                 path.write_text(json.dumps(old), encoding='utf8')
                 self.assertEqual(healing_revision_change(path, new, '835', '史朝义'), 'upgrade')
-                path.write_text(json.dumps(new), encoding='utf8')
+                pending.write_text(json.dumps(new), encoding='utf8')
+                pending.replace(path)
                 self.assertEqual(healing_revision_change(path, old, '835', '史朝义'), 'downgrade')
                 self.assertIsNone(healing_revision_change(path, new, '835', '史朝义'))
                 previous = copy.deepcopy(new)
@@ -37,7 +41,8 @@ class RevisionReceiptTests(unittest.TestCase):
                     previous['overall']['rdpsAttributionRevision'] = 2
                 self.assertEqual(rdps_attribution_revision(previous), 2)
                 self.assertEqual(healing_revision_change(path, previous, '835', '史朝义'), 'downgrade')
-                path.write_text(json.dumps(previous), encoding='utf8')
+                pending.write_text(json.dumps(previous), encoding='utf8')
+                pending.replace(path)
                 self.assertEqual(healing_revision_change(path, new, '835', '史朝义'), 'upgrade')
 
     def records(self):
