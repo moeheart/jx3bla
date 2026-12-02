@@ -96,9 +96,9 @@ class RankCalculator():
         healer = self.result.get("healer") or {}
         if healer:
             own = self.rank.setdefault("healer", {})
-            player = self.result["overall"]["playerID"]
-            for row in healer.get("table", ()):
-                if row.get("name") == player:
+            player = self.result["overall"].get("playerID")
+            for row in healer.get("table") or ():
+                if player and row.get("name") == player:
                     for metric in ("healEff", "heal", "rhps", "hps", "ohps"):
                         if metric in row:
                             num, percent = self.getSkillPercent(occ, map, boss, "healer", metric, row[metric])

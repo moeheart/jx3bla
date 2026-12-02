@@ -582,6 +582,8 @@ class EstimatedReplayTests(unittest.TestCase):
                 for key in ('ndps', 'mndps', 'hps', 'rhps'):
                     self.assertEqual(rank.getSkillPercent('6d', '835', '田承嗣', 'stat', key, 70), (100, 70))
         rank = RankCalculator({'overall': {}}, percent_data, 161)
+        self.assertEqual(rank.getSkillPercent('6d', '835', '田承嗣', 'stat', 'rdps', 70), (0, -1))
+        rank = RankCalculator({'overall': {}, 'skill': {'general': {'rdps': 70}}}, percent_data, 161)
         self.assertEqual(rank.getSkillPercent('6d', '835', '田承嗣', 'stat', 'rdps', 70), (100, 70))
 
     def test_unresolved_status_reaches_personal_ranks_even_without_any_estimate(self):
