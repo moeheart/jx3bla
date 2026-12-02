@@ -144,11 +144,11 @@ def check_equipment_fallback(with_ui=False):
     profiles = kungfu_data()['occupations']
     averages = average_equipment_data()
     assert '6d' in averages['occupations']
-    unavailable = next(occ for occ in averages['unavailableOccupations']
+    without_family = next(occ for occ in averages['unavailableOccupations']
                        if not occ.endswith('w'))
     scenarios = (('estimated', {'estimate': '6d'}, 'estimated'),
-                 ('unavailable', {'missing': unavailable}, 'incomplete'),
-                 ('mixed', {'estimate': '6d', 'missing': unavailable}, 'incomplete'))
+                 ('role-reference', {'missing': without_family}, 'estimated'),
+                 ('mixed', {'estimate': '6d', 'missing': without_family}, 'estimated'))
     results = {}
     for name, occupations, expected_status in scenarios:
         bld = BattleLogData()
@@ -182,8 +182,9 @@ def check_equipment_fallback(with_ui=False):
             assert 'estimate' in actor.attributeStatus['estimatedPlayers']
             assert actor.attributeStatus['warning'] == EQUIPMENT_FALLBACK_WARNING
         if 'missing' in occupations:
-            assert actor.baseAttribDict['missing'] is None
-            assert 'missing' not in actor.attributeStatus.get('estimatedPlayers', {})
+            reference = actor.baseAttribDict['missing']['_estimated']
+            assert reference['kind'] == 'recorded-role-average' and reference['sampleCount'] > 0
+            assert actor.attributeStatus['missingEquipmentPlayers']['missing']['hasReference']
         for replay in actor.occResult.values():
             assert replay['rank']['general']['mrdps']['percent'] == -1
 
@@ -199,21 +200,9 @@ def check_equipment_fallback(with_ui=False):
             rank = metrics['rdps']
             assert metrics['ndps']['percent'] == min(100, int(snapshot.combatTracker['ndps']['player'][player]['dps']) // 5)
             assert rank['scope'] == 'logs' and rank['metric'] == 'rdps' and rank['num'] == 12
-            if name != 'estimated':
-                # Partial team attributes and direct damage alone cannot establish attribution.
-                assert rank['basis'] == 'unavailable' and 'percent' not in rank, rank
-            else:
-                assert rank['basis'] == 'estimated_equipment', rank
-                value = snapshot.combatTracker['rdps']['player'][player]['dps']
-                assert rank['percent'] == min(100, int(value) // 5), rank
-        if name == 'mixed':
-            # Give only the first player an identified contribution from another player.
-            # The second player still has only direct damage in the same encounter.
-            sources = snapshot.combatTracker['rdps']['player']['estimate']['namedSource']
-            with patch.dict(sources, {'队友增益': {'sum': 100}}):
-                mixed = desktop_percentiles(snapshot, rates)
-            assert mixed['estimate']['rdps']['basis'] == 'partial_attribution' and mixed['estimate']['rdps']['percent'] == 40
-            assert 'percent' not in mixed['missing']['rdps']
+            assert rank['basis'] == 'estimated_equipment', rank
+            value = snapshot.combatTracker['rdps']['player'][player]['dps']
+            assert rank['percent'] == min(100, int(value) // 5), rank
 
         # The frozen test season retains the strict equipment gates. Supply actual
         # thresholds so a blocked rank cannot pass just because a curve is missing.

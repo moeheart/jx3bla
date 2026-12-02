@@ -77,10 +77,31 @@ class AverageEquipmentResourceTests(unittest.TestCase):
         self.assertEqual(make_average_base_attributes('6d'), initial)
         self.assertEqual(average_equipment_data(), data_before)
 
-    def test_no_unrelated_kungfu_is_used_when_family_has_no_sample(self):
-        for occ in (*average_equipment_data()['unavailableOccupations'], 'unknown'):
+    def test_supported_kungfus_without_family_use_recorded_equipment_in_the_same_role(self):
+        for occ in average_equipment_data()['unavailableOccupations']:
             with self.subTest(occ=occ):
-                self.assertIsNone(make_average_base_attributes(occ))
+                result = make_average_base_attributes(occ)
+                self.assertEqual(result['_estimated']['kind'], 'recorded-role-average')
+                self.assertGreater(result['_estimated']['sampleCount'], 0)
+        self.assertIsNone(make_average_base_attributes('unknown'))
+
+    def test_role_mean_uses_equipped_peers_and_translates_off_school_gear(self):
+        samples = [('3d', {'atPhysicsAttackPowerBase': 600, 'atStrengthBase': 100}, 1),
+                   ('2d', {'atMagicAttackPowerBase': 400, 'atSpunkBase': 300}, 1),
+                   ('2h', {'atTherapyPowerBase': 900}, 1), ('10t', {'atVitalityBase': 900}, 1),
+                   ('2d', {}, 1), ('6d', {'atSpiritBase': float('nan')}, 1)]
+        base = make_average_base_attributes('1d', samples)
+        expected = make_base_attributes({'atSpunkBase': 200, 'atSolarAttackPowerBase': 300,
+                                         'atMagicAttackPowerBase': 200}, '1d')
+        self.assertEqual(base['_estimated']['sampleCount'], 2)
+        self.assertEqual(base['_estimated']['kind'], 'team-role-average')
+        for key in expected['_raw']:
+            self.assertEqual(base['_raw'][key], expected['_raw'][key])
+        self.assertNotIn('atTherapyPowerBase', base['_raw'])
+        for occ, role in [('3t','tank'), ('6hw','healer')]:
+            with self.subTest(occ=occ):
+                base = make_average_base_attributes(occ, samples)
+                self.assertEqual((base['_estimated']['sampleCount'], base['_estimated']['role']), (1, role))
 
     def test_corrupted_raw_average_is_rejected(self):
         examples = ({'atSpiritBase': float('nan')}, {'atSpiritBase': float('inf')},
@@ -366,6 +387,18 @@ class EstimatedReplayTests(unittest.TestCase):
         self.assertEqual(actor.baseAttribDict['missing'], previous.baseAttribDict['missing'])
         self.assertIsNotNone(actor.panelAttribDict['missing'])
 
+    def test_new_measured_score_disqualifies_previous_gear(self):
+        previous = self.actor_with_complete_gear()
+        previous.window.playerEquipmentAnalysed['missing']['equipmentScore'] = 18000
+        actor = self.make_actor()
+        actor.window = previous.window
+        actor.bld.info.player['missing'].equipScore = 20000
+        actor.FirstStageAnalysis()
+        self.assertEqual(actor.attributeStatus['staticAttributes'], 'estimated')
+        self.assertIsNone(actor.panelAttribDict['missing'])
+        self.assertNotIn('missing', actor.window.playerEquipment)
+        self.assertEqual(actor.jsonEquip['missing']['score'], 20000)
+
     def test_session_reuses_tables_while_preserving_equipment_ownership(self):
         session = ReplaySession()
         first = self.make_actor(scripted_gear=True)
@@ -477,18 +510,20 @@ class EstimatedReplayTests(unittest.TestCase):
                 self.assertIsNone(actor.panelAttribDict['missing'])
                 self.assertEqual(actor.bld.info.player['missing'].equip, {})
 
-    def test_no_family_sample_keeps_missing_gear_unresolved_without_fake_panel(self):
+    def test_no_equipped_teammates_or_family_still_allows_buff_attribution(self):
         actor = self.make_actor()
         actor.bld.info.player['missing'].occ = '9'
         actor.bld.info.player['missing'].xinfaCode = '10268'
         actor.FirstStageAnalysis()
-        self.assertIsNone(actor.baseAttribDict['missing'])
+        self.assertEqual(actor.baseAttribDict['missing']['_estimated']['kind'], 'recorded-role-average')
         self.assertIsNone(actor.panelAttribDict['missing'])
         tracker = self.tracker(actor)
-        self.assertEqual(tracker.rdpsStatus['status'], 'incomplete')
-        self.assertNotIn('estimatedPlayers', tracker.rdpsStatus)
-        self.assertEqual(tracker.boostCounter['missing'].getRate('boss', 'all', '攻击'),
-                         {'self': {'source': 'missing', 'rate': 1.0}})
+        self.assertEqual(tracker.rdpsStatus['status'], 'estimated')
+        counter = tracker.boostCounter['missing']
+        counter.addBoost('2,1,1', {'atPhysicsAttackPowerPercent': 512}, 'teammate', 1, 0)
+        rates = counter.getRate('boss', 'all', '攻击')
+        self.assertGreater(rates['2,1,1']['rate'], 0)
+        self.assertAlmostEqual(sum(row['rate'] for row in rates.values()), 1)
 
     def test_partial_gear_without_family_sample_is_not_a_complete_panel(self):
         actor = self.make_actor(scripted_gear=True)
@@ -496,10 +531,10 @@ class EstimatedReplayTests(unittest.TestCase):
         player.occ, player.xinfaCode = '9', '10268'
         player.equip.pop(next(key for key, row in player.equip.items() if row['1'] == '12'))
         actor.FirstStageAnalysis()
-        self.assertNotIn('_estimated', actor.baseAttribDict['scripted'])
-        self.assertIn(EQUIPMENT_FALLBACK_WARNING, actor.baseAttribDict['scripted']['_warnings'])
+        self.assertEqual(actor.baseAttribDict['scripted']['_estimated']['kind'], 'recorded-role-average')
+        self.assertEqual(actor.baseAttribDict['scripted']['_estimated']['missingSlots'], ['12'])
         self.assertIsNone(actor.panelAttribDict['scripted'])
-        self.assertEqual(self.tracker(actor).rdpsStatus['status'], 'incomplete')
+        self.assertEqual(self.tracker(actor).rdpsStatus['status'], 'estimated')
 
     def test_quality_tagged_group_and_player_replays_enqueue_real_payloads(self):
         for status in ({'status': 'estimated', 'staticAttributes': 'estimated',

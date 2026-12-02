@@ -2,7 +2,7 @@
 from tools.Names import getIDFromMap, getNickToBoss
 
 
-RDPS_ATTRIBUTION_REVISION = 2
+RDPS_ATTRIBUTION_REVISION = 3
 LUOYANG_EFFECTIVE_TIME = 'luoyang-effective-time-20261114'
 RELEASE = 8016008  # parseEdition('8.16.8'); not a new client version.
 MAPS = frozenset(('828', '835', '836'))
@@ -18,7 +18,7 @@ def rdps_attribution_revision(data):
         record = data.get('overall')
         key = 'rdpsAttributionRevision'
     value = record.get(key) if isinstance(record, dict) else None
-    return RDPS_ATTRIBUTION_REVISION if type(value) is int and value == RDPS_ATTRIBUTION_REVISION else 1
+    return value if type(value) is int and 1 <= value <= RDPS_ATTRIBUTION_REVISION else 1
 
 
 def in_scope(map_name, boss):

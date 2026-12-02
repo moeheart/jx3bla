@@ -56,7 +56,7 @@ class LuoyangUploadPipelineTests(unittest.TestCase):
 
     @unittest.skipUnless(all((ROOT / name).is_file() for name, _, _ in LOGS),
                          "Local 2026-11-02 JCL fixtures are unavailable")
-    def test_five_modeled_clears_are_precise_and_receive_server_ids(self):
+    def test_five_clears_preserve_equipment_quality_and_receive_server_ids(self):
         from MainWindow import MainWindow, get_upload_timeout
         from replayer.CombatTracker import BoostCounter
         from release.SmokeTest import check_damage_conservation, check_upload_payloads
@@ -117,9 +117,23 @@ class LuoyangUploadPipelineTests(unittest.TestCase):
                 self.assertEqual(actor.win, 1)
                 # Full logs exercise the actual equipment audit and dynamic
                 # attribution; no quality flag is mocked or rewritten here.
-                self.assertEqual(actor.attributeStatus["status"], "supported")
+                estimated = boss == "史朝义"
+                self.assertEqual(actor.attributeStatus["status"], "estimated" if estimated else "supported")
                 self.assertFalse(actor.attributeStatus.get("unmodeledEffects"))
-                self.assertTrue(get_record_quality(actor.combatTracker.rdpsStatus)["precise"])
+                self.assertEqual(get_record_quality(actor.combatTracker.rdpsStatus)["precise"], not estimated)
+                # The prior fight records 16 items at 18,854. This player's
+                # final JCL reports 19,646 throughout, without any item rows.
+                key = "34945073"
+                if boss == "阿史那承庆":
+                    player = actor.bld.info.player[key]
+                    self.assertEqual((int(player.equipScore), len(player.equip)), (18854, 16))
+                if estimated:
+                    player = actor.bld.info.player[key]
+                    self.assertEqual((int(player.equipScore), player.equip), (19646, {}))
+                    refs = actor.attributeStatus["estimatedPlayers"]
+                    self.assertEqual(set(refs), {key})
+                    self.assertEqual((refs[key]["kind"], refs[key]["role"], refs[key]["sampleCount"]),
+                                     ("team-role-average", "healer", 3))
                 check_damage_conservation(actor.combatTracker)
                 summary, _ = check_upload_payloads(window, actor)
                 self.assertEqual((summary["battle"], summary["replay"]), (1, 25))
@@ -135,10 +149,11 @@ class LuoyangUploadPipelineTests(unittest.TestCase):
                 replay_count += summary["replay"]
                 for queued in window.uploadData:
                     quality = get_record_quality(queued["data"]["statistics"])
-                    self.assertTrue(quality["precise"])
-                    self.assertTrue(all(quality["rankEligible"].values()))
-                    self.assertEqual(quality["estimatedPlayerCount"], 0)
-                    self.assertEqual(quality["missingEquipmentPlayerCount"], 0)
+                    self.assertEqual(quality["precise"], not estimated)
+                    blocked = {metric for metric, eligible in quality["rankEligible"].items() if not eligible}
+                    self.assertEqual(blocked, {"rdps", "mrdps", "score"} if estimated else set())
+                    self.assertEqual(quality["estimatedPlayerCount"], int(estimated))
+                    self.assertEqual(quality["missingEquipmentPlayerCount"], int(estimated))
                     self.assertFalse(quality.get("unmodeledEffects"))
                 anchors = [row["anchor"] for row in window.uploadData if row["type"] == "replay"]
                 received = []

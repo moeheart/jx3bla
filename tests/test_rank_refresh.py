@@ -124,7 +124,7 @@ class SnapshotTests(unittest.TestCase):
             row[5] = name
             reader = Mock()
             reader.cursor.return_value.fetchall.side_effect = [[(row[7],)], [row]]
-            data = json.dumps({"overall": {"playerID": row[1], "attributeStatus": {"status": "estimated"}},
+            data = json.dumps({"overall": {"playerID": row[1], "attributeStatus": {"status": "supported"}},
                                "skill": {"general": {"rdps": row[22]}}})
             with self.subTest(name=name), patch.object(refresh, "_read_replay", return_value=data):
                 samples, candidates = refresh._collect_snapshot(reader, "161")

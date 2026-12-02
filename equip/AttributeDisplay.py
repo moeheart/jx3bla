@@ -4,18 +4,23 @@
 from equip.AttributeCal import AttributeCal
 from equip.EquipmentInfo import is_unmodeled_effect_warning
 from equip.EquipmentEffects import resolve_equipment_effects
+from equip.EquipmentFallback import valid_equipment_stats
 from tools.Attribute import CURRENT_GAME_EDITION
 from equip.CangshengAttributeData import make_base_attributes, calculate_attributes
 
 class AttributeDisplay():
 
-    def GetBaseAttrib(self, str, occ):
+    def GetBaseAttrib(self, str, occ, equipment_sample=None):
         """Combine the current 50-level equipment, role and kungfu attributes."""
         if not str.strip():
             return None
         equipment = self.ac.CalculateAll(str)
-        if not equipment:
+        if not valid_equipment_stats(equipment):
             return None
+        if equipment_sample is not None:
+            # Only item stats belong in a teammate average. Keep the donor's
+            # kungfu, conditional equipment effects and naked stats separate.
+            equipment_sample.update(equipment)
         effects = getattr(self.ac, 'lastEffects', [])
         modeled, unresolved, extra = resolve_equipment_effects(effects, occ)
         effect_warnings = {effect['warning'] for effect in effects}

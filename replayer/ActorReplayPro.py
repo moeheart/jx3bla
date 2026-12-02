@@ -371,13 +371,16 @@ class ActorProReplayer(ReplayerBase):
             previous = self.window.playerEquipmentAnalysed.get(id, {})
             proven_specs = previous.get("gearOccupations", [])
             cached = cached and occDetailList[id] in proven_specs
+            previous_score = previous.get("equipmentScore", previous.get("score", 0))
+            if int(score or 0) > 0 and int(previous_score or 0) > 0 and int(score) != int(previous_score):
+                cached = False
             if observed:
                 aliases = {getOccDetailFromXinfaCode(xf) for xf in getattr(player, "matchingEquipmentXinfa", ())}
                 proven_specs = sorted({occDetailList[id]} | (aliases - {"0"}))
             source_score = score
             if not raw and cached:
                 raw = self.window.playerEquipment[id]
-                source_score = previous.get("equipmentScore", previous.get("score", 0))
+                source_score = previous_score
                 if int(score or 0) <= 0:
                     score = previous.get("score", score)
                     score_note = "本场未记录装分。"
@@ -403,7 +406,7 @@ class ActorProReplayer(ReplayerBase):
             requests["players"].append(
                 {"equipStr": strEquip, "id": id, "name": player.name, "occ": occDetailList[id],
                  "server": self.bld.info.server, "score": score, "equipmentScore": source_score,
-                 "gearOccupations": proven_specs})
+                 "gearOccupations": proven_specs, "observed": observed})
 
         # 属性统一使用当前正式服底表在本地计算。
         self.attributeStatus = {}
@@ -413,13 +416,21 @@ class ActorProReplayer(ReplayerBase):
         for player in self.bld.info.player:
             self.window.playerEquipmentAnalysed.pop(player, None)
         equipmentErrors = {}
+        teammates = []
         for playerEquip in requests["players"]:
             result = {"base": None, "panel": None, "gameEdition": CURRENT_GAME_EDITION,
                       "score": playerEquip["score"], "equipmentScore": playerEquip["equipmentScore"],
                       "gearOccupations": playerEquip["gearOccupations"]}
             try:
-                result["base"] = ad.GetBaseAttrib(playerEquip["equipStr"], playerEquip["occ"])
+                sample = {}
+                result["base"] = ad.GetBaseAttrib(playerEquip["equipStr"], playerEquip["occ"], sample)
                 result["panel"] = ad.GetPanelFromBase(result["base"], playerEquip["occ"])
+                player = playerEquip["id"]
+                base = result["base"]
+                if (base and sample and playerEquip["observed"]
+                        and not missing_equipment_slots(self.jsonEquip[player])
+                        and not set(base.get("_warnings", ())).difference(base.get("_unmodeledEffects", ()))):
+                    teammates.append((playerEquip["occ"], sample, 1))
             except (KeyError, ValueError, IndexError, TypeError) as error:
                 # A bad/missing item must not discard the team's measured log.
                 # The original gear remains intact; only this calculation falls back.
@@ -463,17 +474,22 @@ class ActorProReplayer(ReplayerBase):
                 # Even when no reference exists for this kungfu, a partial
                 # equipment record must not be shown as a complete real panel.
                 self.panelAttribDict[player] = None
-                reference = make_average_base_attributes(self.occDetailList[player])
+                reference = make_average_base_attributes(self.occDetailList[player], teammates)
                 if reference is not None:
                     reference["_estimated"]["missingSlots"] = missing_slots
                     self.baseAttribDict[player] = reference
                     self.panelAttribDict[player] = None
                     estimated[player] = reference["_estimated"]
                     missingEquipment[player]["hasReference"] = True
+                    sample = estimated[player]
+                    source = {"team-role-average": "本场同职能队友", "recorded-role-average": "历史同职能",
+                              "average-equipment": "历史同心法"}[sample["kind"]]
+                    name = self.bld.info.player[player].name
+                    self.equipmentSourceNotes[name] = (self.equipmentSourceNotes.get(name, "")
+                        + f"rDPS 按{source}的 {sample['sampleCount']} 份装备实录估算。")
                 else:
                     unresolvedEquipment.append(player)
-                    if base is not None:
-                        base["_warnings"] = list(base.get("_warnings", [])) + [EQUIPMENT_FALLBACK_WARNING]
+                    self.baseAttribDict[player] = None
         if estimated:
             # Use the reference only for numerical attribution. Keep the
             # missing equipment panel and real-equipment cache untouched.
@@ -489,7 +505,7 @@ class ActorProReplayer(ReplayerBase):
                             for player, base in self.baseAttribDict.items())
             self.attributeStatus.update(status="incomplete",
                 staticAttributes="partial" if available else "missing",
-                reason="部分玩家装备缺少同心法参考；保留实测战斗数据。")
+                reason="部分玩家缺少可用心法或装备参考；保留实测战斗数据。")
         else:
             self.attributeStatus["staticAttributes"] = ("partial" if self.attributeStatus.get("unparsedAttributes")
                                                         else "estimated" if estimated else "available")

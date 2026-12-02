@@ -805,6 +805,13 @@ class JclTimingHps:
         after_shield = baseline + absorb
         total = after_shield + saved
         full_cap = self.temporary.cap.get(event.target, cap)
+        # A fully absorbed hit or matching nominal and effective HP loss supports
+        # an over-cap reconstruction. A truncated hit may actually have killed
+        # its target; do not present its overkill as a rescue.
+        saved_over_cap = (full_cap is not None and baseline < full_cap < total and
+                          ((not nominal and not actual and absorb > 0) or
+                           (nominal > 0 and '13' in result and nominal == actual)))
+        original_protection = shields, mitigations
         if full_cap is None or total <= full_cap:
             net, shield_eligible, mitigation_eligible, gross = baseline, absorb, saved, total
         else:
@@ -829,7 +836,9 @@ class JclTimingHps:
         self.audit['mitigationAttributedEligible'] += sum(mitigations.values())
         base_cap = self.temporary.base_cap(event.target, cap)
         needles = self.temporary.active_needles(event.target, event.time, getattr(event, 'frame', None))
-        hit = self.raid.hit(event.time, event.target, base_cap, net, gross, shields, mitigations,
+        raid_shields, raid_mitigations = original_protection if saved_over_cap else (shields, mitigations)
+        hit = self.raid.hit(event.time, event.target, base_cap, net, total if saved_over_cap else gross,
+                            raid_shields, raid_mitigations,
                             full_cap=full_cap, needles=needles)
         if self.scorer is not None:
             if hit is not None and self.temporary.live.get(event.target):

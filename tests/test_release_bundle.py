@@ -166,8 +166,8 @@ class ReleaseBundleTest(unittest.TestCase):
         with patch('socket.socket.connect', side_effect=AssertionError('Network disabled')):
             result = check_equipment_fallback()
         self.assertEqual(result['estimated']['status'], 'estimated')
-        self.assertEqual(result['unavailable']['status'], 'incomplete')
-        self.assertEqual(result['mixed']['estimatedPlayers'], 1)
+        self.assertEqual(result['role-reference']['status'], 'estimated')
+        self.assertEqual(result['mixed']['estimatedPlayers'], 2)
         self.assertTrue(all(row['uploads'] == 'captured' and row['uploadQueue']['battle'] == 1
                             and row['uploadQueue']['replay'] > 0 for row in result.values()))
 

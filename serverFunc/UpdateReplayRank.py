@@ -88,6 +88,10 @@ def _sample_data(record, d, battle_id):
     key2 = _DAILY_MAP_NAMES.get(str(record[5])) or getIDFromMap(record[5])
     quality = ranking_quality(d, key2, record[31], stored_rdps=record[22], battle_id=battle_id)
     allowed = frozenset(metric for metric in SENSITIVE_METRICS if quality["rankEligible"][metric])
+    # An estimated rDPS can receive a percentile against measured records.
+    # It must not move the thresholds used to rank itself or other players.
+    sample_allowed = (allowed - {"rdps"} if quality["estimated"] or quality["missingEquipmentPlayerCount"]
+                      else allowed)
     key1 = record[2]
     key3 = record[6]
     key6 = record[31]
@@ -115,7 +119,7 @@ def _sample_data(record, d, battle_id):
         allowed = allowed | {panel_group("stat", panel_revision(d))}
     skillStat = d["skill"]
     for skill_name, skill in skillStat.items():
-        skill_allowed = allowed if skill_name == "general" else (
+        skill_allowed = sample_allowed if skill_name == "general" else (
             SENSITIVE_METRICS if quality["precise"] else frozenset())
         for metric, raw_value in skill.items():
             if metric in ("thps", "thpsCustom", "ahps", "chps", "innerDps", "outerDps"):
@@ -144,7 +148,7 @@ def _sample_data(record, d, battle_id):
                     res[key] = line[key5]
 
     for id in STAT_ID:
-        if id in SENSITIVE_METRICS and id not in allowed:
+        if id in SENSITIVE_METRICS and id not in sample_allowed:
             continue
         value = record[STAT_ID[id]]
         if id == "score" and value == -1:

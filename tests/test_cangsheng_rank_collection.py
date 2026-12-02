@@ -68,18 +68,23 @@ class CangshengRankCollectionTests(unittest.TestCase):
                 self.assertEqual(result["lingsu-835-史朝义-general-rdps-" + stage], 50)
                 self.assertEqual(result["lingsu-835-史朝义-stat-rdps-" + stage], 50)
 
-    def test_official_estimates_enter_only_full_fight_rdps(self):
+    def test_estimated_equipment_receives_a_percentile_without_entering_rdps_samples(self):
         record = replay_record("8.16.8", "161")
         record[3], record[26] = 80, 49
         data = {"overall": {"playerID": record[1], "attributeStatus": {
             "status": "estimated", "estimatedPlayerCount": 1, "staticAttributes": "estimated"}},
             "skill": {"general": {"rdps": 50, "mrdps": 49, "score": 80},
                       "unrelated": {"rdps": 999}}}
+        reader = Mock()
+        reader.cursor.return_value.fetchall.side_effect = [[(record[7],)], [record]]
         with patch("builtins.open", mock_open(read_data=json.dumps(data))):
             samples = getSingleStat(record)
-        self.assertEqual({k: v for k, v in samples.items() if k.endswith("-rdps-161")}, {
-            "lingsu-835-史朝义-general-rdps-161": 50, "lingsu-835-史朝义-stat-rdps-161": 50})
-        self.assertFalse(any(k.endswith(("-score-161", "-mrdps-161")) for k in samples))
+            _, candidates = _collect_snapshot(reader, '161')
+        self.assertFalse(any(k.endswith(("-rdps-161", "-score-161", "-mrdps-161")) for k in samples))
+        table = {"lingsu-835-史朝义-stat-rdps-161": {"value": json.dumps(list(range(101)))}}
+        cursor = Mock(rowcount=1)
+        updatePercent(table, cursor, candidates, "161")
+        self.assertEqual(cursor.executemany.call_args.args[1][0][-4], 50)
 
     def test_daily_percent_updates_only_the_active_official_stage_and_calibrated_clients(self):
         for stage in ("161", "162"):

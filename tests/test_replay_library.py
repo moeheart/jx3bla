@@ -190,11 +190,15 @@ class LibraryTests(unittest.TestCase):
 
     def test_earlier_rdps_attribution_is_recomputed_with_notes_preserved(self):
         from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
-        self.result.combatTracker = {'rdps': {'player': {}}}
         self.result.potList = [['队友', '2h', 3, '首领', '手动批注', [], 0]]
-        self.library.save(self.path, self.stamp, 'v', self.result, self.session)
-        self.assertIsNone(self.library.load(self.path, self.stamp, 'v'))
-        self.assertEqual(self.library.annotations(self.path, self.stamp).potList, self.result.potList)
+        # The shipped 9.0.1 marks attribution revision 2. An rDPS-only
+        # replay must also be recalculated when its original JCL is opened.
+        for metadata in ({}, {'attributionRevision': 2}):
+            self.result.combatTracker = {'rdps': {'player': {}, **metadata}}
+            self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+            self.assertNotIn(self.path, self.library.summaries(self.root, {self.path: self.stamp}, 'v'))
+            self.assertIsNone(self.library.load(self.path, self.stamp, 'v'))
+            self.assertEqual(self.library.annotations(self.path, self.stamp).potList, self.result.potList)
         self.result.combatTracker['rdps']['attributionRevision'] = RDPS_ATTRIBUTION_REVISION
         self.library.save(self.path, self.stamp, 'v', self.result, self.session)
         self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
@@ -213,6 +217,18 @@ class LibraryTests(unittest.TestCase):
         self.result.combatTracker['rhps'].update(modelRevision=1, calculatorRevision=RHPS_MODEL_REVISION)
         self.library.save(self.path, self.stamp, 'v', self.result, self.session)
         self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
+
+    def test_same_client_version_recomputes_pre_gross_window_scores(self):
+        from replayer.RaidHealing import RHPS_MODEL_REVISION
+        raid = {'player': {}, 'modelRevision': 11, 'calculatorRevision': 11}
+        self.result.combatTracker = {'rhps': raid}
+        self.library.save(self.path, self.stamp, '9.0.1', self.result, self.session)
+        self.assertIsNone(self.library.load(self.path, self.stamp, '9.0.1'))
+        self.assertNotIn(self.path, self.library.summaries(self.root, list_logs(self.root), '9.0.1'))
+        self.assertEqual(self.library.annotations(self.path, self.stamp).potList, self.result.potList)
+        raid.update(modelRevision=RHPS_MODEL_REVISION, calculatorRevision=RHPS_MODEL_REVISION)
+        self.library.save(self.path, self.stamp, '9.0.1', self.result, self.session)
+        self.assertIsNotNone(self.library.load(self.path, self.stamp, '9.0.1'))
 
     def test_axis_healing_reanalysis_tracks_manual_parameters_and_preserves_notes(self):
         self.result.bossAnalyseName, self.result.mapDetail = '田承嗣', '25人普通洛阳之战'

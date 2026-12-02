@@ -20,7 +20,7 @@ class RevisionReceiptTests(unittest.TestCase):
 
     def test_rdps_revision_upgrades_team_and_personal_reports_once(self):
         from tools.HealingRank import healing_revision_change
-        from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
+        from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, rdps_attribution_revision
         for old, new in [({'act': {'rdps': {}}}, {'act': {'rdps': {'attributionRevision': RDPS_ATTRIBUTION_REVISION}}}),
                          ({'overall': {}}, {'overall': {'rdpsAttributionRevision': RDPS_ATTRIBUTION_REVISION}})]:
             with self.subTest(new=new), tempfile.TemporaryDirectory() as directory:
@@ -30,6 +30,15 @@ class RevisionReceiptTests(unittest.TestCase):
                 path.write_text(json.dumps(new), encoding='utf8')
                 self.assertEqual(healing_revision_change(path, old, '835', '史朝义'), 'downgrade')
                 self.assertIsNone(healing_revision_change(path, new, '835', '史朝义'))
+                previous = copy.deepcopy(new)
+                if 'act' in previous:
+                    previous['act']['rdps']['attributionRevision'] = 2
+                else:
+                    previous['overall']['rdpsAttributionRevision'] = 2
+                self.assertEqual(rdps_attribution_revision(previous), 2)
+                self.assertEqual(healing_revision_change(path, previous, '835', '史朝义'), 'downgrade')
+                path.write_text(json.dumps(previous), encoding='utf8')
+                self.assertEqual(healing_revision_change(path, new, '835', '史朝义'), 'upgrade')
 
     def records(self):
         from MainWindow import MainWindow

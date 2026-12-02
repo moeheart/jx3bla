@@ -105,23 +105,50 @@ class RaidHealingTest(unittest.TestCase):
         self.assertEqual(dict(totals['a']), {('p', 'before', 'ordinary'): [10, 1],
                                              ('q', 'before', 'ordinary'): [10, 1]})
 
-    def test_protection_and_debt(self):
+    def test_gross_damage_opens_one_window_for_shields_mitigation_and_healing(self):
         raid = RaidHealing()
         raid.hit(0, 'p', 100, 30, 60, {'s': 20}, {'m': 10})
-        raid.pay(3, 'p', 'd', 'debt', 'skill', 9)
+        raid.pay(3, 'p', 'd', 'debt', 'skill', 10)
+        raid.pay(5, 'p', 'h', 'ordinary', 'heal', 40)
         raid.hit(10, 'p', 100, 30, 60, {'s': 20}, {'m': 10})
         raid.pay(11, 'p', 'late', 'debt', 'skill', 30)
-        _, audit = raid.score()
-        self.assertEqual((audit['shield'], audit['mitigation'], audit['debt'], audit['ordinary']),
-                         (40, 20, 0, 0))  # no net wound due, no known self-absorb settlement
+        credits, windows = [], []
+        _, audit = raid.score(on_credit=credits.append, on_window=windows.append)
+        self.assertEqual([(w['budget'], w['supply']) for w in windows], [(20, 80)])
+        self.assertEqual({(p['caster'], p['time']): p['points'] for p in credits},
+                         {('s', 0): 5, ('m', 0): 2.5, ('d', 3): 2.5, ('h', 5): 10})
+        self.assertEqual(audit['unclaimed'], 0)
 
-    def test_protection_can_save_a_full_bar_single_hit(self):
+    def test_fully_absorbed_hit_opens_a_cell_and_unassigned_shield_keeps_its_share(self):
         raid = RaidHealing()
-        raid.hit(0, 'p', 100, 0, 100, {'shield': 100}, {})
-        raid.pay(1, 'p', 'debt', 'debt', 'clear', 10)
-        raid.pay(1, 'p', 'ordinary', 'ordinary', 'heal', 10)
-        _, audit = raid.score()
-        self.assertEqual((audit['shield'], audit['debt'], audit['ordinary']), (100, 0, 0))
+        raid.hit(0, 'p', 100, 0, 100, {'shield': 40}, {})
+        raid.pay(1, 'p', 'h', 'ordinary', 'heal', 100)
+        self.assertEqual(raid.score()[1]['budget'], 0)
+        raid.hit(2, 'p', 100, 50, 50, {}, {})
+        windows = []
+        totals, audit = raid.score(on_window=windows.append)
+        self.assertEqual((audit['shield'], audit['ordinary'], audit['unclaimed']), (10, 25, 15))
+        self.assertEqual((windows[0]['supply'], windows[0]['budget'], windows[0]['assigned']), (200, 50, 35))
+        self.assertEqual(set(totals), {'shield', 'h'})
+
+    def test_overcap_rescue_and_later_window_use_each_protection_packet_once(self):
+        raid = RaidHealing()
+        # Gross 150 would exceed full health by 50. Of 100 prevented, 20
+        # shield and 40 mitigation have owners, and 40 have no attributable owner.
+        raid.hit(0, 'p', 100, 50, 150, {'s': 20}, {'m': 40})
+        raid.pay(1, 'p', 'h', 'ordinary', 'heal', 50)
+        totals, audit = raid.score()
+        self.assertEqual((audit['budget'], audit['shield'], audit['mitigation'], audit['unclaimed']), (50, 10, 20, 20))
+        self.assertNotIn('h', totals)
+        raid.hit(2, 'p', 100, 60, 60, {}, {})
+        credits, windows = [], []
+        totals, audit = raid.score(on_credit=credits.append, on_window=windows.append)
+        self.assertEqual([(w['start'], w['end'], w['budget'], w['supply']) for w in windows],
+                         [(0, 0, 50, 100), (0, 2, 60, 100)])
+        self.assertEqual((audit['shield'], audit['mitigation'], audit['ordinary'], audit['unclaimed']),
+                         (16, 32, 30, 32))
+        self.assertEqual(audit['budget'], 150 + 60 - 100)
+        self.assertEqual(sorted((e['amount'], e['points']) for e in credits), [(20,16), (40,32), (50,30)])
 
     def test_absorb_activates_real_wound_without_inventing_a_hit_or_protection(self):
         raid = RaidHealing()
@@ -131,8 +158,8 @@ class RaidHealingTest(unittest.TestCase):
         raid.pay(3, 'p', 'b', 'ordinary', 'late', 200)
         windows = []
         totals, audit = raid.score(on_window=windows.append)
-        self.assertEqual((audit['physicalBudget'], audit['physicalWindows'], audit['budget']), (0, 0, 30))
-        self.assertEqual((audit['shield'], audit['lethalSingleHits'], audit['missingHealthHits']), (0, 0, 0))
+        self.assertEqual((audit['physicalBudget'], audit['physicalWindows'], audit['budget']), (0, 0, 35))
+        self.assertEqual((audit['shield'], audit['lethalSingleHits'], audit['missingHealthHits']), (5, 0, 0))
         self.assertEqual(totals['a']['p', 'before', 'ordinary'], [30, 1])
         self.assertNotIn('b', totals)
         self.assertEqual([(w['start'], w['end']) for w in windows], [(0, 2)])
@@ -204,6 +231,29 @@ class RaidHealingTest(unittest.TestCase):
         raid.hit(2, 'p', 100, 100, 100, {}, {})
         _, audit = raid.score()
         self.assertEqual((audit['debt'], audit['shield'], audit['ordinary']), (0, 0, 0))
+
+    def test_protection_matches_equivalent_ordinary_heals_across_overlapping_windows(self):
+        raid = RaidHealing()
+        gross = [60, 35, 80, 50, 65]
+        shield = [60, 0, 16, 0, 40]
+        mitigation = [0, 12, 24, 0, 10]
+        heal = [20, 0, 30, 25, 100]
+        cells = []
+        for i, damage in enumerate(gross):
+            skills = ['%s-%d' % (kind, i) for kind in ('shield', 'mitigation', 'heal')]
+            raid.hit(i, 'p', 100, damage - shield[i] - mitigation[i], damage,
+                     {('s', skills[0]): shield[i]}, {('m', skills[1]): mitigation[i]})
+            raid.pay(i, 'p', 'h', 'ordinary', skills[2], heal[i])
+            cells.append([(owner, skill, amount) for owner, skill, amount in
+                          zip('smh', skills, (shield[i], mitigation[i], heal[i])) if amount])
+        expected, _ = enumerate_credit(gross, cells, 100)
+        credits = []
+        _, audit = raid.score(on_credit=credits.append)
+        self.assertEqual({p['skill'] for p in credits}, set(expected))
+        for p in credits:
+            self.assertAlmostEqual(p['points'], expected[p['skill']])
+        self.assertAlmostEqual(sum(expected.values()), sum(gross) - 100)
+        self.assertAlmostEqual(audit['ordinary'] + audit['shield'] + audit['mitigation'], audit['budget'])
 
     def test_optimized_score_against_chapter_definition(self):
         rng = random.Random(8512)

@@ -49,7 +49,7 @@ class HealingRankTests(unittest.TestCase):
         row[5:7] = ["25人英雄洛阳之战", "田承嗣"]
         report = self.report(row)
         axis = report["healer"]["thps"]
-        seg = {"revision": 1, "rhpsRevision": 10, "timing": axis,
+        seg = {"revision": 1, "rhpsRevision": 11, "timing": axis,
                "scores": {"Sword1": {"rhps": 88.5, "thps": 250.25},
                           "Phase3Part1": {"rhps": 44.1, "thps": 125.4}}}
         report["healer"]["segments"] = seg
@@ -62,6 +62,11 @@ class HealingRankTests(unittest.TestCase):
         self.assertEqual(rank["Sword1"]["thps"]["num"], 2)
         self.assertEqual(rank["Phase3Part1"]["rhps"]["percent"], 0)
         self.assertNotIn("Sword2",rank)
+        seg["rhpsRevision"] = 12
+        fresh = RankCalculator(report, rates, "161").getRankFromStat(row[2])["segments"]
+        self.assertEqual(set(fresh["Phase3Part1"]), {"thps"})
+        self.assertEqual(set(fresh["Sword1"]), {"thps"})
+        seg["rhpsRevision"] = 11
         seg["timing"] = dict(axis,share=0.831)
         self.assertNotIn("thps",RankCalculator(report,rates,"161").getRankFromStat(row[2])["segments"]["Sword1"])
         seg["revision"] = 2

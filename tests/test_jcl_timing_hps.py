@@ -103,6 +103,38 @@ class JclTimingHpsTests(unittest.TestCase):
         self.scorer.hit.assert_called_with(189, 'target', 50, {}, {})
         self.assertEqual(self.adapter.audit['shieldUnknown'], 40)
 
+    def test_fully_absorbed_jcl_hit_opens_rhps_window_at_pre_mitigation_damage(self):
+        self.adapter.health_snapshots['target'] = [(0, 0, 100)]
+        self.adapter.buff(buff('2,9334,1', 'healer', 'shield'))
+        self.adapter.buff(buff('2,33086,50', 'other', 'mitigation'))
+        self.adapter.skill(action(2, {'9': 30, '13': 0}, caster='boss'), False)
+        self.adapter.skill(action(3, {'6': 60, '14': 0}), False)
+        self.adapter.skill(action(4, {'0': 30, '13': 30}, caster='boss'), False)
+        windows = []
+        totals, audit = self.adapter.raid.score(on_window=windows.append)
+        self.assertEqual([(w['budget'], w['supply']) for w in windows], [(20, 120)])
+        self.assertEqual(totals['healer']['target', '2,9334,1', 'shield'], [5, 1])
+        self.assertEqual(totals['other']['target', '2,33086,50', 'mitigation'], [5, 1])
+        self.assertEqual((audit['ordinary'], audit['unclaimed']), (10, 0))
+
+    def test_overcap_rescue_requires_consistent_hit_evidence_and_keeps_thps_capped(self):
+        for damage, expected_budget in (({'0': 90, '13': 90, '9': 60}, 50),
+                                        ({'9': 150}, 50),
+                                        ({'0': 90, '13': 20, '9': 60}, 0),
+                                        ({'0': 90, '9': 60}, 0),
+                                        ({'13': 90, '9': 60}, 0),
+                                        ({'0': 120, '13': 100, '9': 60}, 0)):
+            with self.subTest(damage=damage):
+                adapter = JclTimingHps(self.scorer, {'target', 'healer'}, [])
+                adapter.health_snapshots['target'] = [(0, 0, 100)]
+                adapter.buff(buff('2,9334,1', 'healer', 'shield'))
+                adapter.skill(action(2, damage, caster='boss'), False)
+                adapter.skill(action(3, {'6': 1000}), False)
+                _, audit = adapter.raid.score()
+                self.assertEqual((audit['budget'], audit['shield'], audit['ordinary']),
+                                 (expected_budget, expected_budget, 0))
+                self.assertEqual(self.scorer.hit.call_args.args[2], 100)
+
     def test_shared_mitigation_uses_strongest_and_last_effective_tie(self):
         for slot in range(8):
             self.adapter.buff(buff('2,33086,55', 'healer', slot+1))

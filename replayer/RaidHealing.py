@@ -6,7 +6,7 @@ from math import hypot
 
 from replayer.HealingSkills import credit_table, protection_entries
 
-RHPS_MODEL_REVISION = 11
+RHPS_MODEL_REVISION = 12
 
 
 class NeedlePayment(tuple):
@@ -47,6 +47,11 @@ class Hit:
     temporary: float = 0
     lethal: bool = False
     needles: tuple = ()
+    rescue: float = 0.
+
+    @property
+    def rescue_fraction(self):
+        return self.rescue / (self.gross - self.net) if self.rescue else 0.
 
 
 def damage_layers(damages, threshold):
@@ -124,7 +129,8 @@ class RaidHealing:
         protection = [(time, owner, channel, skill, value)
                       for channel, amounts in (("shield", shields), ("mitigation", reductions))
                       for owner, skill, value in protection_entries(amounts, channel)]
-        hit = Hit(time, net, gross, protection, lethal=lethal, needles=needles)
+        rescue = max(0, gross - (full_cap or cap)) if not lethal else 0
+        hit = Hit(time, net, gross, protection, lethal=lethal, needles=needles, rescue=rescue)
         self._cell(target, cap, hit)
         if lethal:
             # 无法由普通回血挽救的一击不能让前一段的安全治疗或防护获得压力分。
@@ -180,6 +186,10 @@ class RaidHealing:
 
         def award(target, payment, points):
             if not points:
+                return
+            if payment[1] is None:
+                # Observed protection with no creditable provider still shares the window.
+                audit["unclaimed"] += points
                 return
             if isinstance(payment, NeedlePayment):
                 # Exactly one source packet, even if its cast time, later hits
@@ -242,19 +252,9 @@ class RaidHealing:
         for target, cap, hits in self.segments:
             if only_target is not None and target != only_target:
                 continue
-            # 防护看原本能否打掉最后 1 血。整管被盾挡住的独立一击仍计防护。
-            covered = [0] * (len(hits) + 1)
-            for left, right, _ in damage_layers([h.gross for h in hits], cap - 1):
-                covered[left] += 1
-                covered[right + 1] -= 1
-            pressure = 0
             ordinary_hits = []
             pending_payments = []
-            for i, hit in enumerate(hits):
-                pressure += covered[i]
-                if pressure:
-                    for payment in hit.protection:
-                        award(target, payment, payment[-1])
+            for hit in hits:
                 for payment in hit.payments:
                     settle(target, payment)
                 # 普通回血不能阻止满血也会重伤的单击，且不能借用其前后的治疗。
@@ -262,9 +262,14 @@ class RaidHealing:
                     self._ordinary(target, cap, ordinary_hits, pending_payments, award, audit, on_window)
                     ordinary_hits, pending_payments = [], []
                     audit["lethalSingleHits"] += 1
-                elif hit.net > 0 or hit.absorb is not None:
+                elif hit.gross > 0 or hit.absorb is not None:
                     ordinary_hits.append(hit)
-                    pending_payments.append([])
+                    # 按防护前的伤害开窗。该击消耗的防护等效为受击后立即发生的治疗。
+                    cell = list(hit.protection)
+                    unknown = hit.gross - hit.net - sum(p[-1] for p in cell)
+                    if unknown > 0:
+                        cell.append((hit.time, None, "unattributed", "", unknown))
+                    pending_payments.append(cell)
                 if pending_payments:
                     for p in hit.payments:
                         if p[2] in ("ordinary", "maxHpLoss", "directHpLoss"):
@@ -283,28 +288,47 @@ class RaidHealing:
         # 第 i 格收入第 i 击之后、下一击之前的治疗；同毫秒依照原日志顺序。
         # 使用可回血原量（含过量），窗口供给是全队前缀和之差。
         positive = [0.]
+        unattributed = [0.]
         direct = [0.]
         ceiling = [0.]
-        for cell in payments:
-            gains = losses = cuts = 0.
+        for hit, cell in zip(hits, payments):
+            gains = losses = cuts = unknown = 0.
+            rescue_rate = hit.rescue_fraction
             for event in cell:
                 value = event[-1]
                 if value > 0:
+                    if rescue_rate and event[2] in ("shield", "mitigation", "unattributed"):
+                        value *= 1 - rescue_rate
                     gains += value
+                    if event[1] is None:
+                        unknown += value
                 elif event[2] == "directHpLoss":
                     losses -= value
                 else:
                     cuts -= value
             positive.append(positive[-1] + gains)
+            unattributed.append(unattributed[-1] + unknown)
             direct.append(direct[-1] + losses)
             ceiling.append(ceiling[-1] + cuts)
+            if hit.rescue:
+                # Only protection already in effect could prevent this portion
+                # of the hit. Its residual supply can participate in later windows.
+                audit["windows"] += 1
+                audit["physicalWindows"] += 1
+                audit["budget"] += hit.rescue
+                audit["physicalBudget"] += hit.rescue
+                if on_window:
+                    prevented = hit.gross - hit.net
+                    on_window(dict(target=target, start=hit.time, end=hit.time,
+                                   required=hit.rescue, budget=hit.rescue, supply=prevented, denominator=prevented,
+                                   directLoss=0., ceilingLoss=0., assigned=sum(p[-1] for p in hit.protection) * rescue_rate))
         windows = []
         # Non-Ziku therapy absorption opens a wound with its own budget. Its payment
         # participates alongside ordinary healing, giving the same budget out once.
         has_absorb = any(hit.absorb is not None or hit.temporary for hit in hits)
-        physical = [hit.net for hit in hits]
-        pressure = [max(0., hit.net-hit.temporary) if hit.absorb is None else min(cap, max(0, getattr(hit.absorb, "amount", hit.absorb) or 0))
-                    for hit in hits] if has_absorb else physical
+        physical = [hit.gross - hit.rescue for hit in hits]
+        pressure = [max(0., damage-hit.temporary) if hit.absorb is None else min(cap, max(0, getattr(hit.absorb, "amount", hit.absorb) or 0))
+                    for damage, hit in zip(physical, hits)] if has_absorb else physical
         if has_absorb:
             for _, _, weight in damage_layers(physical, cap):
                 audit["physicalWindows"] += 1
@@ -332,14 +356,17 @@ class RaidHealing:
                 audit["unclaimed"] += weight
             if on_window:
                 cut = ceiling[right] - ceiling[left]
-                assigned = weight if denominator else 0.
-                if denominator and (loss or cut):
-                    assigned = (supply - loss - cut) * weight / denominator
+                unknown = unattributed[right] - unattributed[left]
+                assigned = (supply - unknown - loss - cut) * weight / denominator if denominator else 0.
                 on_window(dict(target=target, start=hits[left].time, end=hits[right].time,
                                required=weight, budget=weight, supply=supply, denominator=denominator,
                                directLoss=loss, ceilingLoss=cut, assigned=assigned))
-        if windows:
-            for cell, rate in zip(payments, _cell_rates(windows, len(payments))):
-                if rate:
+        if windows or any(hit.rescue for hit in hits):
+            for hit, cell, rate in zip(hits, payments, _cell_rates(windows, len(payments))):
+                if hit.rescue or rate:
                     for event in cell:
-                        award(target, event, event[-1] * rate)
+                        event_rate = rate
+                        if hit.rescue and event[2] in ("shield", "mitigation", "unattributed"):
+                            rescue_rate = hit.rescue_fraction
+                            event_rate = rescue_rate + (1 - rescue_rate) * rate
+                        award(target, event, event[-1] * event_rate)
