@@ -41,15 +41,22 @@ class OnlineReplayTests(unittest.TestCase):
         overall = {'playerID': '治疗', 'edition': '灵素复盘', 'map': '25人普通洛阳之战', 'boss': '阿史那承庆'}
         standard = dict(get_thps_config(overall['map'], overall['boss']), modelRevision=THPS_MODEL_REVISION, hps=100)
         custom = dict(standard, halfLifeSeconds=1, hps=999)
-        rank = {'stat': {'rdps': {'num': 100, 'percent': 99}}, 'healer': {'thps': {'num': 8, 'percent': 23}}}
+        rank = {'stat': {'rdps': {'num': 100, 'percent': 99}, 'ndps': {'num': 39, 'percent': 0},
+                         'rhps': {'num': 15, 'percent': 4}, 'hps': {'num': 0, 'percent': 0},
+                         'mrdps': {'num': 4, 'percent': 62}},
+                'healer': {'thps': {'num': 8, 'percent': 23}}}
         for healer, expected in (({'thps': standard, 'thpsCustom': custom}, 23),
                                  ({'thpsCustom': custom}, None), ({'thps': custom}, None)):
             report = {'overall': overall, 'healer': healer, 'skill': {'dgsn': {'HPS': 1}}}
-            reply = json.dumps({'available': 1, 'rank': rank, 'raw': report}).encode()
+            reply = json.dumps({'available': 1, 'rank': rank, 'raw': report,
+                                'quality': {'rankEligible': {'mrdps': False}}}).encode()
             with self.subTest(healer=healer), patch('window.QtOnlineReplay.get_api_url', return_value='offline'), \
                     patch('window.QtOnlineReplay.urlopen', return_value=io.BytesIO(reply)):
                 result = load_public_replay('42')
-            self.assertEqual(result['displayRanks'].get('治疗', {}).get('percent'), expected)
+            comparisons = result['displayRanks']['治疗']
+            self.assertEqual(comparisons.get('thps', {}).get('percent'), expected)
+            self.assertEqual({k: v['percent'] for k, v in comparisons.items() if k != 'thps'},
+                             {'rdps': 99, 'ndps': 0, 'rhps': 4})
 
     def test_main_window_id_lookup_opens_only_personal_data_and_allows_retry(self):
         with tempfile.TemporaryDirectory() as tmp:

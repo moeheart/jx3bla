@@ -67,6 +67,8 @@ class RaidShield:
     capacity: Optional[int]
     meihua: bool
     initial_snapshot: bool
+    max_health: Optional[int] = None
+    spent: int = 0
 
     def __post_init__(self):
         self.remaining = self.capacity
@@ -81,6 +83,7 @@ class RaidShield:
 
     def consume(self, amount):
         used = amount if self.remaining is None else min(amount, self.remaining)
+        self.spent += used
         if self.remaining is not None:
             self.remaining -= used
         credit = used
@@ -96,3 +99,9 @@ class RaidShield:
                 self.possible_fill -= possible
                 credit -= possible
         return used, credit
+
+    def observe(self, amount):
+        """Spend an observed 龙葵 [9] payment, even if HP underestimated its size."""
+        self.spent += amount
+        if self.remaining is not None:
+            self.remaining = max(0, self.remaining - amount)

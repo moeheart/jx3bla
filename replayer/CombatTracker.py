@@ -1138,7 +1138,7 @@ class CombatTracker():
 
     def raidHealingRow(self, timing, caster, credits, elapsed, effective):
         channels = dict.fromkeys(("ordinary", "shield", "mitigation", "debt", "ziku", "zikuExpiry", "maxHpLoss",
-                                  "healBoost"), 0.)
+                                  "healBoost", "directHpLoss"), 0.)
         for (_, _, channel), (points, _) in credits.items():
             channels[channel] += points
         total = sum(channels.values())
@@ -1265,6 +1265,7 @@ class CombatTracker():
             return formatter.getSkillName(skill, self.info)
         if self.standard_thps:
             self.thps = self.timing.scorer.export(timeHealer, self.info, self.occDetailList,
+                include_players=self.info.player if timeHealer > 0 else (),
                 skill_name=skill_name, on_credit=lambda t, c, p: self.healingIntervalRecorder.add("thps", t, c, p),
                 on_detail=self.recountCredits.record_thps if self.recountCredits is not None else None)
             self.thps["modelRevision"] = THPS_MODEL_REVISION

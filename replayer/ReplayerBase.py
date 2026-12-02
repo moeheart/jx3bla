@@ -8,7 +8,8 @@ from tools.ChannelRank import channel_rank_group, channel_upload_result
 from tools.RecordQuality import is_metric_rank_eligible
 from tools.OfficialRdps import ranking_quality
 from tools.Rank import percentile_rank, rank_metric_value
-from tools.HealingRank import axis_group, healing_group, recorded_standard_thps
+from tools.HealingSegments import segment_samples
+from tools.HealingRank import axis_group, healing_group, personal_healing, recorded_standard_thps
 from tools.ReplayRevision import mark_recalculation
 from data.BattleLogData import RawDataLoader
 # from replayer.Percent import *
@@ -39,7 +40,7 @@ class RankCalculator():
         - num: 记录总数量.
         - percent: 排名百分位.
         '''
-        if name == "general" and key == "rdps":
+        if name in ("general","stat") and key == "rdps":
             eligible = ranking_quality(self.result, map, self.game_edition, stored_rdps=value,
                                        battle_id=getattr(self, "battle_id", None))["rankEligible"]["rdps"]
         else:
@@ -92,23 +93,42 @@ class RankCalculator():
                 value = self.result["skill"][name][key]
                 num, percent = self.getSkillPercent(occ, map, boss, name, key, value)
                 self.rank[name][key] = {"num": num, "percent": percent}
-        # 记录HPS
-        if "healer" in self.result:
-            self.rank["healer"] = {}
-            for record in self.result["healer"]["table"]:
-                if record["name"] == self.result["overall"]["playerID"]:
-                    # 当前玩家
-                    num, percent = self.getSkillPercent(occ, map, boss, "healer", "healEff", record["healEff"])
-                    self.rank["healer"]["healEff"] = {"num": num, "percent": percent}
-                    num, percent = self.getSkillPercent(occ, map, boss, "healer", "heal", record["heal"])
-                    self.rank["healer"]["heal"] = {"num": num, "percent": percent}
-                    for stat in ("hps", "rhps", "ohps"):
-                        num, percent = self.getSkillPercent(occ, map, boss, "healer", stat, record.get(stat, 0))
-                        self.rank["healer"][stat] = {"num": num, "percent": percent}
-            timing, _ = recorded_standard_thps(self.result, map, boss)
-            if timing is not None:
-                num, percent = self.getSkillPercent(occ, map, boss, "healer", "thps", timing)
-                self.rank["healer"]["thps"] = {"num": num, "percent": percent}
+        healer = self.result.get("healer") or {}
+        if healer:
+            own = self.rank.setdefault("healer", {})
+            player = self.result["overall"]["playerID"]
+            for row in healer.get("table", ()):
+                if row.get("name") == player:
+                    for metric in ("healEff", "heal", "rhps", "hps", "ohps"):
+                        if metric in row:
+                            num, percent = self.getSkillPercent(occ, map, boss, "healer", metric, row[metric])
+                            own[metric] = {"num":num,"percent":percent}
+            timing, _ = recorded_standard_thps(self.result,map,boss)
+            if timing is None:
+                own.pop("thps",None)
+            else:
+                num, percent = self.getSkillPercent(occ,map,boss,"healer","thps",timing)
+                own["thps"] = {"num":num,"percent":percent}
+        # Full-fight leaderboard values use the same stored integer metrics as the publisher.
+        stat = {}
+        for name, fields in (("general",("rdps","ndps","mrdps","mndps")),("healer",("rhps","hps"))):
+            skill = self.result.get("skill", {}).get(name,{})
+            for key in fields:
+                value = skill.get(key)
+                if type(value) in (float,int):
+                    num,percent = self.getSkillPercent(occ,map,boss,"stat",key,int(value))
+                    stat[key] = {"num":num,"percent":percent}
+        if stat:
+            self.rank["stat"] = stat
+        for segment, metric, group, value in segment_samples(healer.get("segments"),map,boss,
+                complete=is_metric_rank_eligible(self.result,"rhps")):
+            sample = self.percent_data.get(f"{occ}-{map}-{boss}-{group}-{metric}-{self.game_edition}")
+            if sample:
+                thresholds = sample["value"]
+                if isinstance(thresholds,str):
+                    thresholds = json.loads(thresholds)
+                self.rank.setdefault("segments",{}).setdefault(segment,{})[metric] = {
+                    "num":sample["num"],"percent":percentile_rank(value,thresholds)}
 
         # print("[Rank0]", occ, self.rank)
         return self.rank
@@ -171,7 +191,16 @@ class ReplayerBase():
             self.result["overall"]["rhpsModelRevision"] = raid["modelRevision"]
         if "healthCoverage" in raid:
             self.result["overall"]["rhpsHealthCoverage"] = raid["healthCoverage"]
-        marginal = getattr(getattr(self, "act", None), "marginal", {})
+        tracker = getattr(self, "act", None)
+        player = getattr(self, "mykey", None)
+        if tracker is not None and player is not None:
+            # Specialized DPS reports also pass here before ranking and upload.
+            measured = personal_healing(tracker, player)
+            if any(key in measured for key in ("rhps", "thps", "segments")):
+                self.result.setdefault("healer", {"table": []}).update(measured)
+                if "thps" in measured:
+                    self.result["skill"].setdefault("healer", {})["thps"] = int(measured["thps"]["hps"])
+        marginal = getattr(tracker, "marginal", {})
         row = marginal.get("players", {}).get(getattr(self, "mykey", None), {})
         for field in ("innerDps", "outerDps"):
             if row.get(field) is not None:

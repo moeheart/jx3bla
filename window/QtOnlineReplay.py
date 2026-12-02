@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButt
 from Constants import OCC_NAME_DICT, OCC_PINYIN_DICT, get_api_url
 from tools.ChannelRank import display_channel_groups, display_channel_result
 from tools.HealingRank import recorded_standard_thps
-from tools.RecordQuality import parse_statistics
+from tools.RecordQuality import is_valid_rank, parse_statistics, rhps_absorb_only
 from window.QtResults import BattleView
 from window.QtSettings import RequestJob
 
@@ -51,20 +51,27 @@ def load_public_replay(identifier):
     rank = display_channel_groups(parse_statistics(rank) if isinstance(rank, str) else rank)
     code = _occupation(result, name)
     quality = reply.get('quality') or {}
-    display_ranks = {}
-    if code.rstrip('w').endswith('h'):
-        if (recorded_standard_thps(result, overall.get('map'), overall.get('boss'))[0] is not None
-                and quality.get('rankEligible', {}).get('thps', True)):
-            if axis_rank := rank.get('healer', {}).get('thps'):
-                display_ranks[name] = dict(axis_rank, scope='logs', metric='thps')
-    else:
-        # general.rdps is the personal skill population; stat.rdps uses the Logs leaderboard.
-        rdps_rank = rank.get('stat', {}).get('rdps')
-        if rdps_rank and quality.get('rankEligible', {}).get('rdps', True):
-            display_ranks[name] = dict(rdps_rank, scope='logs', metric='rdps', basis=quality.get('rdpsRankBasis'))
+    comparisons = {}
+    eligible = quality.get('rankEligible', {})
+    # Old replies may provide just one leaderboard metric. Skill distributions
+    # under general.* use a separate population and remain in the personal view.
+    for metric in ('rdps', 'ndps', 'mrdps', 'mndps', 'rhps', 'hps', 'thps'):
+        if not eligible.get(metric, True) or (metric == 'rhps' and rhps_absorb_only(result)):
+            continue
+        if metric == 'thps' and recorded_standard_thps(result, overall.get('map'), overall.get('boss'))[0] is None:
+            continue
+        group = 'healer' if metric == 'thps' else 'stat'
+        info = rank.get(group, {}).get(metric)
+        if not isinstance(info, dict):
+            continue
+        percent, count = info.get('percent'), info.get('num')
+        if is_valid_rank(percent) and percent <= 100 and type(count) is int and count > 0:
+            comparisons[metric] = dict(scope='logs', metric=metric, num=count, percent=percent)
+            if metric == 'rdps':
+                comparisons[metric]['basis'] = quality.get('rdpsRankBasis')
     return dict(bossAnalyseName=overall.get('boss'), mapDetail=overall.get('map'),
                 detail={'quality': quality}, attributeStatus=overall.get('attributeStatus', {}),
-                displayRanks=display_ranks,
+                displayRanks={name: comparisons} if comparisons else {},
                 occResult={name: {'occ': code, 'result': result, 'rank': rank}})
 
 

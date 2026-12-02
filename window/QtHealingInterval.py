@@ -5,7 +5,8 @@ from PySide6.QtWidgets import (
 )
 
 from Constants import OCC_NAME_DICT
-from replayer.HealingIntervals import interval_presets, interval_stats
+from replayer.HealingIntervals import interval_stats
+from tools.HealingSegments import comparable_ledger_metrics, ranked_presets
 from window.QtResults import _fill, _healing_guide_button, _table
 
 
@@ -27,7 +28,11 @@ class HealingIntervalDialog(QDialog):
         self.selector = QComboBox()
         self.selector.addItem('自定义区间')
         self.selector.addItem('全场', [[0, data['durationMs']]])
-        for name, spans in interval_presets(data, detail or {}):
+        tracker = getattr(parent, 'tracker', {})
+        self.comparable = comparable_ledger_metrics(data, tracker if isinstance(tracker,dict) else vars(tracker))
+        self.rank_parts = [None,None]
+        for part, name, spans in ranked_presets(data, detail or {}):
+            self.rank_parts.append(part if getattr(parent,'boss',None) == '田承嗣' else None)
             label = (f'{name} · {_time_label(spans[0][0] - self.origin)} – '
                      f'{_time_label(spans[0][1] - self.origin)}') if len(spans) == 1 else name
             self.selector.addItem(label, spans)
@@ -71,7 +76,8 @@ class HealingIntervalDialog(QDialog):
             ranges = self.selector.currentData()
         result = interval_stats(self.data, ranges)
         elapsed, effective = result['elapsedMs'], result['effectiveMs']
-        rows, occs = [], []
+        rows, occs, tips = [], [], {}
+        part = self.rank_parts[self.selector.currentIndex()]
         if elapsed:
             messages = [f'区间共 {elapsed / 1000:g} 秒，治疗有效时长 {effective / 1000:g} 秒。']
             if abs(result['panelTimeMs'] - elapsed) >= 1:
@@ -98,12 +104,17 @@ class HealingIntervalDialog(QDialog):
                         if metric == 'hps' and stats['panelMismatch'] and cell is not None:
                             cell += ' *'
                         row.append(cell)
+                if part:
+                    for col,metric in ((2,'rhps'),(4,'thps')):
+                        if stats['perSecond'][metric] is not None:
+                            tips[len(rows),col] = (self.parentWidget()._segment_tip(person['name'],part,metric)
+                                if metric in self.comparable else '旧区间账本缺少匹配的计算版本。重新解析 JCL 后可查看百分位。')
                 rows.append(row)
                 occs.append(occ)
         else:
             self.status.setText('结束时间须晚于开始时间。')
         _fill(self.table, ['玩家', '心法', 'rHPS', '贡献量', '标准 tHPS', '轴疗得分', '面板HPS', '有效治疗量'],
-              rows, occs)
+              rows, occs, tips=tips)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
 

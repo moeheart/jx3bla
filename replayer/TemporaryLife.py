@@ -1,6 +1,7 @@
 """Observed or reconstructed temporary HP ceilings for the chapter 79 raid windows."""
 from collections import defaultdict
 from dataclasses import dataclass, field
+from replayer.RaidHealing import HpLossEvent, window_denominator
 
 
 # Current formal-client Buff.tab / buff2.tab. 18816 is a festival NPC's namesake.
@@ -79,15 +80,13 @@ class LifeWindow:
             if hit is not None:
                 hit.temporary += amount
             spent += amount
-        supply = sum(p[-1] for p in self.payments)
-        # Positive heals and witnessed provider debits share a single window rate.
-        # Their net points must equal the extra HP that actually absorbed damage.
-        # A cut of unknown origin still reduces funded_damage, without charging a player.
-        net_supply = supply + sum(p[-1] for p in self.cuts)
-        if spent and net_supply > 0:
-            rate = spent / net_supply
-            audit["maxHpBudget"] += supply * rate
-            audit["budget"] += supply * rate
+        supply = sum(max(0, p[-1]) for p in self.payments)
+        direct_loss = sum(-p[-1] for p in self.payments if p[2] == "directHpLoss")
+        denominator = window_denominator(supply, direct_loss)
+        if spent and denominator:
+            rate = spent / denominator
+            audit["maxHpBudget"] += spent
+            audit["budget"] += spent
             audit["windows"] += 1
             for p in self.payments:
                 award(self.target, p, p[-1] * rate)
@@ -286,21 +285,33 @@ class TemporaryLife:
         self.hp[target] = min(hp, new_cap)
         if not enabled or not cut:
             return
+        loss = HpLossEvent(skill)
         for window, size in removed:
             part = min(size, cut)
-            if window.eligible and part:
-                window.clipped += part
-                local = window.trim_funding(max(0, heights[id(window)] - part))
-                window.local_clipped += local
-                self.audit["maxHpEstimatedClipped"] += part
-                if window.owner in self.players and id(e) not in self.ambiguous_drops:
-                    window.cuts.append((e.time, window.owner, "maxHpLoss", skill, -part, -local))
-                    if self.scorer is not None:
-                        self.scorer.adjustment(e.time, target, window.owner, "maxHpLoss", skill, -part,
-                                               window=window, scored_amount=-local)
-                else:
-                    self.audit["maxHpUnattributedCut"] += part
+            if not part:
+                continue
             cut -= part
+            self.audit["maxHpEstimatedClipped"] += part
+            window.clipped += part
+            local = window.trim_funding(max(0, heights[id(window)] - part))
+            window.local_clipped += local
+            if window.owner in self.players and id(e) not in self.ambiguous_drops:
+                loss.amount += part
+                if window.eligible:
+                    window.cuts.append((e.time, window.owner, "maxHpLoss", loss, -part, -local))
+                    if self.scorer is not None:
+                        self.scorer.adjustment(e.time, target, window.owner, "maxHpLoss", loss, -part,
+                                               window=window, scored_amount=-local)
+                # The closing bar values only HP funded in this fragment.
+                # Other covering windows witness the full loss at this instant,
+                # including the fall of a ceiling already active on entry.
+                self.raid.window_debit(e.time, target, window.owner, "maxHpLoss", loss, part)
+                for group in active.values():
+                    for other in group:
+                        if other is not window and other.eligible:
+                            other.payments.append((e.time, window.owner, "maxHpLoss", loss, -part))
+            else:
+                self.audit["maxHpUnattributedCut"] += part
 
     def needle(self, event, fallback, enabled):
         first = self.needle_first.get(id(event))
@@ -318,7 +329,7 @@ class TemporaryLife:
             if self.needle_ends.get((event.caster, event.target, buff.split(',')[1])) == getattr(event, 'frame', event.time):
                 return "needlePulse," + full
 
-    def change(self, target, amount, time, owner=None, skill=None, raw=0, hit=None):
+    def change(self, target, amount, time, owner=None, skill=None, raw=0, hit=None, direct_cost=False):
         before = self.hp.get(target)
         cap = self.cap.get(target)
         if cap is None or before is None:
@@ -349,6 +360,6 @@ class TemporaryLife:
                     reserved += fresh
             elif new_height < old_height:
                 spent = w.trim_funding(new_height)
-                if spent:
+                if spent and not direct_cost:
                     w.damage.append((hit, spent))
         return reserved

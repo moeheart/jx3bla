@@ -79,9 +79,10 @@ def standard_thps(data, map_name, boss):
 def personal_healing(tracker, player):
     """Keep the same measured healing models in specialist and generic healer reports."""
     report = {}
-    if revision := tracker.rhps.get("modelRevision"):
+    raid = getattr(tracker, "rhps", {})
+    if revision := raid.get("modelRevision"):
         report["rhpsModelRevision"] = revision
-    if revision := tracker.rhps.get("swordAnalysisRevision"):
+    if revision := raid.get("swordAnalysisRevision"):
         report["swordAnalysisRevision"] = revision
     for field in ("rhps", "thps", "thpsCustom"):
         metric = getattr(tracker, field, {})
@@ -91,6 +92,8 @@ def personal_healing(tracker, player):
                 **{k: metric[k] for k in ("halfLifeSeconds", "share", "effectiveTime", "modelRevision", "healthCoverage") if k in metric},
                 **{k: row[k] for k in ("hps", "sum", "channels", "rawChannels", "skill", "namedSkill") if k in row},
             }
+    if segments := getattr(tracker, "healingSegments", {}).get(player):
+        report["segments"] = segments
     return report
 
 
@@ -125,6 +128,14 @@ def rhps_revision(data):
         revision = _fields(data.get("overall")).get("rhpsModelRevision",
                                                      _fields(data.get("healer")).get("rhpsModelRevision", 1))
     return revision if type(revision) is int and revision >= 1 else 0
+
+
+def _has_segment_scores(data, map_name, boss):
+    if "act" in data or not sword_healing_encounter(map_name, boss):
+        return False
+    from tools.HealingSegments import segment_samples
+    rows = segment_samples(_fields(data.get("healer")).get("segments"), map_name, boss)
+    return next(rows, None) is not None
 
 
 def healing_capabilities(data, map_name, boss):
@@ -168,7 +179,7 @@ def _read_scores(path, signature, map_name, boss):
         window = rhps_revision(data)
     return (timing, window, panel_revision(data), *_marginal_scores(data),
             not rhps_absorb_only(data), _has_sword_analysis(data, map_name, boss), rdps_attribution_revision(data),
-            timing_revision)
+            timing_revision, _has_segment_scores(data, map_name, boss))
 
 
 def _stored_metrics(path, map_name, boss):
@@ -177,7 +188,7 @@ def _stored_metrics(path, map_name, boss):
         return _read_scores(os.path.abspath(path), (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size),
                             map_name, boss)
     except (OSError, UnicodeError, ValueError, SyntaxError):
-        return None, None, None, None, None, None, False, 1, 0
+        return None, None, None, None, None, None, False, 1, 0, False
 
 
 def stored_web_metrics(path, map_name, boss, *, include_coverage=False):
@@ -191,13 +202,14 @@ def stored_marginal_scores(path, map_name, boss):
 
 
 def healing_revision_change(path, incoming, map_name, boss):
-    _, old_window, old_panel, inner, outer, complete, sword, rdps, timing_revision = _stored_metrics(path, map_name, boss)
+    _, old_window, old_panel, inner, outer, complete, sword, rdps, timing_revision, segments = _stored_metrics(path, map_name, boss)
     incoming_complete = not rhps_absorb_only(incoming)
     old = (timing_revision, old_window if old_window is not None else 1, old_panel or 1,
-           inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword, rdps)
+           inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword, rdps, segments)
     new = (*healing_capabilities(incoming, map_name, boss), panel_revision(incoming),
            *(v is not None for v in _marginal_scores(incoming)), incoming_complete,
-           _has_sword_analysis(incoming, map_name, boss), rdps_attribution_revision(incoming))
+           _has_sword_analysis(incoming, map_name, boss), rdps_attribution_revision(incoming),
+           _has_segment_scores(incoming, map_name, boss))
     if any(a > b for a, b in zip(old, new)):
         return "downgrade"
     if any(b > a for a, b in zip(old, new)):

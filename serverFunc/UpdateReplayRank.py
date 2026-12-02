@@ -13,6 +13,7 @@ from itertools import islice
 import urllib.request
 from tools.Names import *
 from tools.Functions import parseEdition
+from tools.HealingSegments import segment_samples
 from tools.Rank import percentile_rank, rank_metric_value
 from tools.HealingRank import axis_group, healing_group, panel_group, panel_revision, recorded_standard_thps, rhps_revision, window_group
 from tools.OfficialRdps import ranking_quality
@@ -102,6 +103,9 @@ def _sample_data(record, d, battle_id):
     timing, timing_revision = recorded_standard_thps(d, key2, key3)
     if timing is not None:
         res[f"{key1}-{key2}-{key3}-{axis_group(key2, key3, timing_revision)}-thps-{key6}"] = timing
+    for _, metric, group, value in segment_samples((d.get("healer") or {}).get("segments"),key2,key3,
+                                                  complete=quality["rankEligible"]["rhps"]):
+        res[f"{key1}-{key2}-{key3}-{group}-{metric}-{key6}"] = value
     if MAP_DICT_RECORD_LOGS[key2] == 1:
         return res, allowed
     revision = rhps_revision(d)
@@ -328,7 +332,7 @@ def _publish_percentiles(db, connection_options, edition, dry_run=False):
         reader.close()
     # The map is the second field and the game stage is the last field.
     # Keep a same-named boss in another raid and all frozen stage keys intact.
-    key_pattern = r"^[^-]+-((835|836)-[^-]+-.+-.+|828-[^-]+-healerTiming[0-9]+B[0-9.]+Q[0-9.]+-thps)-%s$" % edition
+    key_pattern = r"^[^-]+-((835|836)-[^-]+-.+-.+|828-[^-]+-(healerTiming[0-9]+B[0-9.]+Q[0-9.]+-thps|segment[0-9]+[A-Za-z0-9.]+-(rhps|thps)))-%s$" % edition
     if any(not re.fullmatch(key_pattern, key) for key in percentiles):
         raise ValueError("Percentile sample outside the active official Luoyang scope")
     entries = [(key, data["num"], data["value"]) for key, data in percentiles.items()]

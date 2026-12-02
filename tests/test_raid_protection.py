@@ -4,11 +4,99 @@ from unittest.mock import Mock
 
 from data.DataContent import SingleDataSkill
 from replayer.JclTimingHps import JclTimingHps
+from replayer.Longkui import shield_evidence
 from replayer.RaidProtection import meihua_capacity, shield_capacity
 from test_jcl_timing_hps import action, buff
 
 
 class RaidProtectionTests(unittest.TestCase):
+    def skill_event(self, frame, raw, skill='1'):
+        e = action(frame, raw)
+        e.dataType, e.id = 'Skill', skill
+        return e
+
+    def test_tongmeng_cast_and_removal_restore_only_the_matched_shield(self):
+        cast = self.skill_event(10, {}, '28699')
+        hit = self.skill_event(55, {'9': 520, '13': 4})
+        clear = buff('2,20398,1', 'healer', 8, 55, dataType='Buff', end=122, stack=0, delete=True)
+        self.adapter.index_health([cast, clear, hit])
+        self.adapter.health_snapshots['target'] = [(0, 0, 1024)]
+        self.adapter.skill(cast, False)
+        self.adapter.buff(clear)
+        self.assertEqual(self.adapter._raid_shield(hit, 520, []), {('healer','2,20398,1'): 520})
+        self.assertFalse(shield_evidence([cast, NS(dataType='Death', id='target', time=900), clear, hit], {})[0])
+        self.assertFalse(shield_evidence([cast, self.skill_event(11, {}, '28699'), clear, hit], {})[0])
+
+    def test_same_caster_field_shield_uses_each_grants_actual_cast(self):
+        for empowered, expected in ((False, 512), (True, 768)):
+            with self.subTest(empowered=empowered):
+                field = self.skill_event(10, {}, '39919')
+                grant = buff('2,20398,1', 'healer', 2, 14, dataType='Buff', end=122)
+                flag = buff('2,24223,1', 'other', 3, 9, dataType='Buff')
+                self.adapter.index_health(([flag] if empowered else []) + [field, grant])
+                self.adapter.longkui_talents['healer'] = {'28700'}
+                self.adapter.health_snapshots['target'] = [(0, 0, 1024)]
+                self.adapter.shields.clear()
+                self.adapter.skill(field, False)
+                self.adapter.buff(grant)
+                self.assertEqual(self.adapter.shields['target'][2]['raidShield'].capacity, expected)
+
+    def test_floor_from_repeated_cleared_stacks_reserves_only_required_absorb(self):
+        cast = self.skill_event(1, {}, '28699')
+        shield = buff('2,20398,1','healer',1,2,dataType='Buff',end=113)
+        early = self.skill_event(20, {'9': 100})
+        late = self.skill_event(60, {'9': 80})
+        debt = lambda fr, st, slot: buff('2,20399,4','healer',slot,fr,dataType='Buff',end=fr+128,
+                                          stack=st,delete=st==0)
+        ds = [debt(30,8,3), debt(31,0,3), debt(63,5,4)]
+        clear = buff('2,20398,1','healer',1,113,dataType='Buff',end=113,stack=0,delete=True)
+        events = [cast, shield, early, ds[0], ds[1], late, ds[2], clear]
+        self.adapter.index_health(events)
+        self.adapter.health_snapshots['target'] = [(0,0,1000)]
+        self.grant('2,20398,1','other',99,0)    # earlier competing large shield
+        self.adapter.skill(cast,False)
+        self.adapter.buff(shield)
+        # HP 1,000 and 13 new layers prove at least 130 from 龙葵; only 80 is
+        # still available after the first hit. Preserve the competitor's 50.
+        self.assertEqual(self.adapter._raid_shield(early,100,[]),
+                         {('healer','2,20398,1'):50, ('other','2,20398,1'):50})
+        self.assertEqual(self.adapter._raid_shield(late,80,[]), {('healer','2,20398,1'):80})
+        with_life_change = events[:4]+[buff('2,17894,1','other',5,32,dataType='Buff')]+events[4:]
+        self.assertEqual(shield_evidence(with_life_change,{})[1][id(early),1,'healer'].layers,0)
+
+    def test_flat_shield_breaking_on_same_hit_keeps_its_proven_share(self):
+        cast = self.skill_event(10, {}, '28699')
+        first = buff('2,20398,1', 'healer', 1, 12, dataType='Buff', end=122)
+        flat = buff('2,15600,1', 'other', 2, 15, dataType='Buff', end=100)
+        remove = lambda e: NS(**dict(vars(e), frame=40, time=2520, stack=0, delete=True))
+        hit = self.skill_event(40, {'9': 250, '13': 2})
+        events = [cast, first, flat, remove(first), hit, remove(flat)]
+        self.adapter.index_health(events)
+        self.adapter.health_snapshots['target'] = [(0,0,1000)]
+        self.adapter.skill(cast, False)
+        self.adapter.buff(first)
+        self.adapter.buff(flat)
+        self.adapter.buff(remove(first))
+        self.assertEqual(self.adapter._raid_shield(hit,250,[]),
+                         {('healer','2,20398,1'):150, ('other','2,15600,1'):100})
+
+    def test_transferred_self_debt_or_inconsistent_hp_does_not_force_a_split(self):
+        cast = self.skill_event(10, {}, '28699')
+        first = buff('2,20398,1','healer',1,12,dataType='Buff',end=122)
+        hit = self.skill_event(40,{'9':20})
+        debt = buff('2,20399,4','healer',2,42,dataType='Buff',end=170,stack=9)
+        events = [cast,first,hit,debt]
+        self.adapter.index_health(events)
+        self.adapter.health_snapshots['target'] = [(0,0,1000)]
+        self.grant('2,15600,1','other',4,1)
+        self.adapter.skill(cast,False)
+        self.adapter.buff(first)
+        self.assertEqual(self.adapter._raid_shield(hit,20,[]), {('other','2,15600,1'):20})
+        self.assertEqual(self.adapter.audit['longkuiInconsistentHits'],1)
+        for event in events:
+            event.target = 'healer'
+        self.assertEqual(shield_evidence(events,{'healer':{'28704'}})[1][id(hit),1,'healer'].layers,0)
+
     def setUp(self):
         self.adapter = JclTimingHps(Mock(), {'healer', 'other', 'target'}, [])
         self.adapter.health_snapshots['target'] = [(0, 0, 1024)]

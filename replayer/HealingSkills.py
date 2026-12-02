@@ -49,6 +49,8 @@ def skill_details(credits, info, total, skill_name):
             name = "自苦（自然消失）"
         elif channel == "maxHpLoss":
             name = skill_name(skill) + "（上限回落截血）"
+        elif channel == "directHpLoss":
+            name = skill_name(skill) + "（直接扣血）"
         else:
             name = skill_name(skill)
         key = healing_credit_key(skill, channel)

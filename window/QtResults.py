@@ -766,6 +766,19 @@ class BattleView(QWidget):
                 return rank, f'{rank:.0f}%', tip
         return None, '暂无线上样本', f'{title} 暂无可比较的线上百分位。需要本场实测值与同版本、同难度、同首领、同心法的对应分布。'
 
+    def _segment_tip(self, name, part, metric):
+        from tools.HealingSegments import segment_label
+        mapping = _mapping(_get(self.actor, 'segmentRanks')).get(name, {})
+        if not mapping.get(part, {}).get(metric):
+            report = self.occ_results.get(name, {})
+            mapping = (report.get('rank') or report.get('result', {}).get('rank') or {}).get('segments', {})
+        row = mapping.get(part, {}).get(metric, {})
+        value, count = row.get('percent'), row.get('num')
+        title = f'{segment_label(part)} · {METRICS[metric]}'
+        if is_valid_rank(value) and value <= 100 and isinstance(count,int) and count > 0:
+            return f'{title} 第 {value:.0f} 百分位，样本 {count} 人\n同版本、同难度、同首领、同心法、同区间和计算版本'
+        return f'{title} 暂无同口径线上样本。'
+
     def refresh_display_ranks(self, mapping):
         """Apply a new Logs distribution in place without disturbing navigation."""
         self.display_ranks = _mapping(mapping)
@@ -785,10 +798,12 @@ class BattleView(QWidget):
                 model.set_bars(0, (row[2] for row in model.rows))
                 model.dataChanged.emit(model.index(0, 0), model.index(model.rowCount()-1, 6))
         if self.current_player and getattr(self, 'personal_rank', None):
-            self._update_personal_rank()
-            row = next((r for r in self.roster if r.get('name') == self.current_player), {'name': self.current_player})
-            value = self._team_rdps(row)
-            self.personal_rdps.setText(f'{int(value):,}' if value is not None else '—')
+            bar = self.personal_scroll.verticalScrollBar()
+            position = bar.value()
+            self._change_player()
+            bar.setValue(position)
+        if hasattr(self,'combat_selector'):
+            self.combat_selector.currentIndexChanged.emit(self.combat_selector.currentIndex())
 
     def _mistakes(self, body):
         self.pot_table = _table()
@@ -1040,7 +1055,10 @@ class BattleView(QWidget):
                     value, p.get('sum'), duration_for(p)]
                    for p, value in zip(players, amount)),
                   [p.get('occ') for p in players],
-                  bars={0: amount})
+                  bars={0: amount},
+                  tips={(i,2): (self._segment_tip(healer_name(p), f'Sword{sword}', key) if sword
+                                else self._logs_rank(p.get('name'),key)[2])
+                        for i,p in enumerate(players) if key in TEAM_METRICS})
             self.combat_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             def select():
                 i = self.combat_table.currentIndex().row()
@@ -1229,7 +1247,8 @@ class BattleView(QWidget):
     def open_player(self, name):
         if name not in self.occ_results:
             return False
-        self.tabs.setCurrentIndex(self.tabs.count() - 1)
+        if hasattr(self, "tabs"):
+            self.tabs.setCurrentIndex(self.tabs.count() - 1)
         index = self.player_selector.findData(name)
         if index != self.player_selector.currentIndex():
             self.player_selector.setCurrentIndex(index)
@@ -1317,33 +1336,38 @@ class BattleView(QWidget):
         rdps = self._team_rdps(roster_row)
         if healer:
             axis = _mapping(_mapping(self.result.get('healer')).get('thps')) or self._tracker_player('thps')
-            figures = (('rHPS', healing.get('rhps', self._tracker_player('rhps').get('hps'))),
-                       ('tHPS', axis.get('hps', healing.get('thps'))), ('面板HPS', healing.get('hps')), ('rDPS', rdps))
+            figures = [('healer', 'rhps', 'rHPS', healing.get('rhps', self._tracker_player('rhps').get('hps'))),
+                       ('healer', 'thps', 'tHPS', axis.get('hps', healing.get('thps'))),
+                       ('healer', 'hps', '面板HPS', healing.get('hps')), ('general', 'rdps', 'rDPS', rdps)]
         else:
-            figures = (('rDPS', rdps), ('nDPS', general.get('ndps')),
-                       ('主目标 rDPS', general.get('mrdps')), ('主目标 nDPS', general.get('mndps')))
+            figures = [('general', key, METRICS[key], rdps if key == 'rdps' else general.get(key))
+                       for key in ('rdps', 'ndps', 'mrdps', 'mndps')]
         if 'efficiency' in general:
             label = '仅GCD效率' if 'efficiencyNonGcd' in general else '战斗效率'
-            figures += ((label, _format('efficiency', general['efficiency'])),)
+            figures.append(('general', 'efficiency', label, _format('efficiency', general['efficiency'])))
         if 'efficiencyNonGcd' in general:
-            figures += (('战斗效率', _format('efficiencyNonGcd', general['efficiencyNonGcd'])),)
+            figures.append(('general', 'efficiencyNonGcd', '战斗效率', _format('efficiencyNonGcd', general['efficiencyNonGcd'])))
         rank_label = 'tHPS 百分位' if healer else 'rDPS 百分位'
-        figures += ((rank_label, None),)
+        figures.append((None, None, rank_label, None))
         band = QFrame()
         band.setStyleSheet('QFrame {background:#edf3f2; border:0;}')
         metrics = QGridLayout(band)
         metrics.setContentsMargins(9, 4, 9, 5)
         metrics.setVerticalSpacing(0)
-        for col, (label, value) in enumerate(figures):
+        for col, (group, key, label, value) in enumerate(figures):
             caption = _label(label)
             caption.setStyleSheet('color:#476562; font-size:11px')
             number = _label(f'{int(value):,}' if isinstance(value, (int, float)) and math.isfinite(value) else _text(value))
             number.setStyleSheet('color:#183e37; font-weight:600')
-            if label == 'rDPS':
+            if key == 'rdps':
                 self.personal_rdps = number
-            if label == rank_label:
+            if key is None:
                 self.personal_rank = number
                 self._update_personal_rank()
+            elif value is not None:
+                tip = self._personal_comparison(group, key, label)[2]
+                caption.setToolTip(tip)
+                number.setToolTip(tip)
             metrics.addWidget(caption, 0, col)
             metrics.addWidget(number, 1, col)
             metrics.setColumnStretch(col, 1)
@@ -1358,7 +1382,10 @@ class BattleView(QWidget):
                     continue
                 detail = (f"{title} {value:,.1f} · 时间半衰期 {params['halfLifeSeconds']:g} 秒"
                           f" · 份额 {params['share']:g}")
-                body.addWidget(_label(detail))
+                axis_label = _label(detail)
+                if key == 'thps':
+                    axis_label.setToolTip(self._personal_comparison('healer', 'thps', title)[2])
+                body.addWidget(axis_label)
 
         equip = _mapping(self.result.get('equip'))
         equip_line = []
@@ -1435,17 +1462,34 @@ class BattleView(QWidget):
         players = _get(self.tracker, metric, {}).get('player', {})
         return next((p for p in players.values() if p.get('name') == self.current_player), {})
 
+    def _personal_comparison(self, group, key, label):
+        info = _mapping(_mapping(self.rank.get(group)).get(key))
+        if ((group == 'general' and key in ('rdps', 'ndps', 'mrdps', 'mndps')) or
+                (group == 'healer' and key in ('rhps', 'thps', 'hps'))):
+            comparison = self._metric_comparison(self.current_player, key)
+            if comparison or key in ('rdps', 'thps'):
+                percent, _, tip = self._logs_rank(self.current_player, key)
+                return percent, comparison.get('num') if percent is not None else None, tip
+            info = _mapping(_mapping(self.rank.get('stat')).get(key)) or info
+        percent, count = info.get('percent'), info.get('num')
+        if (self.personal_quality['rankEligible'].get(key, True) and is_valid_rank(percent)
+                and percent <= 100 and type(count) is int and count > 0):
+            return percent, count, (f'线上 Logs · 同版本、同难度、同首领、同心法\n'
+                                   f'{SKILLS.get(group, group)} · {label} 第 {percent:.0f} 百分位，样本 {count} 人')
+        return None, None, f'{label} 暂无可比较的线上百分位。'
+
     def _compact_skills(self, skills, healer):
         groups = [(key, _mapping(value)) for key, value in skills.items()
                   if key not in ('general', 'healer') and isinstance(value, Mapping) and value]
         if groups:
             selected = [(k, skills[k]) for k in SKILL_ICONS if k in skills]
             cards = []
-            for key, fields in selected or groups:
+            for key, raw_fields in selected or groups:
                 name = SKILLS.get(key, key)
                 count_key = 'num'
+                fields = raw_fields
                 if key == 'zxyz':
-                    fields = {ZXYZ_DISPLAY_FIELDS.get(k, k): v for k, v in fields.items()}
+                    fields = {ZXYZ_DISPLAY_FIELDS.get(k, k): v for k, v in raw_fields.items()}
                     count_key = 'allNum'
                 title = name + (f' ×{fields[count_key]}' if count_key in fields else '')
                 metrics = [(caption, self._render(field, fields[field]))
@@ -1459,8 +1503,18 @@ class BattleView(QWidget):
                 lines = [title] + [f'{caption} {value}' for caption, value in metrics[:2]]
                 if 'ticks' in fields and len(lines) > 1:
                     lines[1] = f"{fields['ticks']}跳 · {lines[1]}"
-                tooltip = '\n'.join([name] + [f'{LABELS.get(k,k)}  {self._render(k,v)}'
-                                              for k,v in fields.items() if k != 'score'])
+                details = [name]
+                for field, value in raw_fields.items():
+                    if field == 'score':
+                        continue
+                    display_key = ZXYZ_DISPLAY_FIELDS.get(field, field) if key == 'zxyz' else field
+                    label = LABELS.get(display_key, display_key)
+                    line = f'{label}  {self._render(display_key, value)}'
+                    percent, count, _ = self._personal_comparison(key, field, label)
+                    if percent is not None:
+                        line += f' · 线上第 {percent:.0f} 百分位，样本 {count} 人'
+                    details.append(line)
+                tooltip = '\n'.join(details)
                 icon = QIcon(get_icon_path(SKILL_ICONS[key])) if key in SKILL_ICONS else QIcon()
                 cards.append(('\n'.join(lines), icon, tooltip))
             return _SkillCards(cards)
@@ -1526,10 +1580,6 @@ class BattleView(QWidget):
                 if key in ('score', 'exp', 'experience', 'ahps', 'chps'):
                     continue
                 value = fields[key]
-                rank = _mapping(_mapping(self.rank.get(group)).get(key))
-                percentile = rank.get('percent')
-                eligible = self.personal_quality['rankEligible'].get(key, True)
-                valid = eligible and is_valid_rank(percentile) and (rank.get('num') or 0) > 0
                 display_key = ZXYZ_DISPLAY_FIELDS.get(key, key) if group == 'zxyz' else key
                 label = LABELS.get(display_key, display_key)
                 if key == 'num' and 'ticks' in fields:
@@ -1543,12 +1593,8 @@ class BattleView(QWidget):
                 if group == 'general' and key == 'rdps':
                     roster_row = next((r for r in self.roster if r.get('name') == self.current_player), {'name': self.current_player})
                     value = self._team_rdps(roster_row)
-                    percentile, _, _ = self._rdps_rank(self.current_player)
-                    samples = self._metric_comparison(self.current_player, key).get('num') if percentile is not None else None
-                else:
-                    percentile = percentile if valid and percentile <= 100 else None
-                    samples = rank.get('num') if percentile is not None else None
-                rows.append([SKILLS.get(group, group), label, self._render(display_key, value), percentile, samples])
+                percentile, samples, tip = self._personal_comparison(group, key, label)
+                rows.append([SKILLS.get(group, group), label, self._render(display_key, value), percentile, samples, tip])
         filter_bar = QHBoxLayout()
         filter_bar.addWidget(_label('技能'))
         selector = QComboBox()
@@ -1563,6 +1609,7 @@ class BattleView(QWidget):
             filtered = [r for r in rows if group is None or r[0] == group]
             _fill(table, ['技能', '指标', '数值', '指标百分位', '样本数'],
                   ([*r[:3], f'{r[3]:.0f}%' if r[3] is not None else None, r[4]] for r in filtered),
+                  tips={(i, col): r[5] for i, r in enumerate(filtered) for col in (2, 3, 4)},
                   ranks={(i, 3): r[3] for i, r in enumerate(filtered) if r[3] is not None})
         selector.currentIndexChanged.connect(populate)
         populate()
@@ -1629,6 +1676,13 @@ class BattleView(QWidget):
                     if rows:
                         sections.setdefault(section, rows if n == 0 else [])
                         healing_sections.add(section)
+        from tools.HealingSegments import segment_label
+        scores = self.result.get('healer',{}).get('segments',{}).get('scores',{})
+        if not scores:
+            scores = _mapping(_get(self.actor,'segmentScores')).get(self.current_player,{})
+        if scores:
+            sections['区间治疗'] = [{'name':segment_label(part),'part':part,**values} for part,values in scores.items()]
+            healing_sections.add('区间治疗')
         for key, title in [('boost', '增益贡献'), ('fraction', '伤害构成')]:
             data = self.result.get(key)
             if key == 'fraction':
@@ -1668,12 +1722,25 @@ class BattleView(QWidget):
                            ('score', 'scoreRank', 'exp', 'experience', 'heal', 'healEff', 'occ')))
             first = [k for k in ('name', '技能', 'rhps', 'thps', 'hps', 'damage', 'sum', 'num', 'percent') if k in visible]
             keys = first + [k for k in visible if k not in first]
-            if selector.currentText() == '团队治疗':
+            tips = {}
+            if section == '区间治疗':
+                keys = [k for k in ('name','rhps','thps') if k in visible]
+                for i,r in enumerate(rows):
+                    for col,metric in enumerate(keys[1:],1):
+                        if metric in r:
+                            tips[i,col] = self._segment_tip(self.current_player,r['part'],metric)
+            if section == '团队治疗':
                 keys = [k for k in ('name', 'rhps', 'thps', 'hps', 'ohps') if k in visible]
+                for i,r in enumerate(rows):
+                    for col,metric in enumerate(keys):
+                        if metric in ('rhps','thps') and metric in r:
+                            name = healer_name(r)
+                            tips[i,col] = (self._segment_tip(name,f'Sword{sword}',metric) if sword
+                                           else self._logs_rank(name,metric)[2])
             _fill(self.support_table, [LABELS.get(k, k) for k in keys],
                   ([self._render(k, healer_name(r) if sword and k == 'name' else r.get(k))
                     for k in keys] for r in rows),
-                  [self.occupations.get(r.get('name')) or r.get('occ') for r in rows] if 'name' in keys else None)
+                  [self.occupations.get(r.get('name')) or r.get('occ') for r in rows] if 'name' in keys else None, tips=tips)
         selector.currentIndexChanged.connect(populate)
         self.support_swords.group.idClicked.connect(populate)
         populate()

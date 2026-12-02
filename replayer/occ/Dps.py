@@ -97,6 +97,7 @@ class DpsReplayer(ReplayerBase):
             table = [row, *sword_healer_rows(self.act, self.bld.info, self.mykey)]
             self.result["healer"] = {**personal, "table": table}
 
+
         self.getRankFromStat(self.occ)
         self.result["rank"] = self.rank
         # sumWeight = 0

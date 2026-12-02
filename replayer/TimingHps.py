@@ -4,7 +4,7 @@ import math
 import sys
 from collections import defaultdict
 from replayer.HealingSkills import credit_table, protection_entries, skill_details
-from replayer.RaidHealing import BoostedHeal
+from replayer.RaidHealing import BoostedHeal, HpLossEvent
 
 
 _LN2 = math.log(2)
@@ -121,16 +121,16 @@ class TimingHps:
 
     @staticmethod
     def _funded_life(segments, share):
-        """Use one signed rate for each temporary ceiling. Only HP actually consumed earns utility."""
+        """Value each fill and cut against the same positive supply for this ceiling."""
         windows = {}
-        signed_supply = defaultdict(float)
+        positive_supply = defaultdict(float)
         for _, events in segments:
             for event in events:
                 if event[1] in ("lifeFill", "adjustment") and event[-1] is not None:
                     window = event[-1]
                     windows[id(window)] = window
-                    # Fills are positive. Only an attributable cut produced a negative event.
-                    signed_supply[id(window)] += event[-2]
+                    if event[1] == "lifeFill":
+                        positive_supply[id(window)] += event[-2]
         absorbed = defaultdict(float)
         rates = {}
         for key, window in windows.items():
@@ -140,7 +140,7 @@ class TimingHps:
                 if hit is not None:
                     absorbed[id(hit)] += amount
             capacity = min(share * window.original_size, sys.float_info.max)
-            supply = signed_supply[key]
+            supply = positive_supply[key]
             rates[key] = _utility(consumed, capacity) / supply if consumed and supply > 0 and capacity else 0.
         return absorbed, rates
 
@@ -229,6 +229,7 @@ class TimingHps:
             seconds, share = _parameters(parameters["halfLifeSeconds"], parameters["share"])
         raw, credited = defaultdict(_channels), defaultdict(_channels)
         details = credit_table()
+        losses = defaultdict(float)
         def record(time, caster, channel, skill, amount, points):
             inputs = raw[caster]
             inputs[channel] = inputs.get(channel, 0.) + amount
@@ -244,6 +245,9 @@ class TimingHps:
                     on_detail(time, caster, target, channel, skill, points)
 
         def award(time, caster, channel, skill, amount, points):
+            if isinstance(skill, HpLossEvent):
+                losses[time, caster, channel, id(skill), skill] += points
+                return
             if isinstance(skill, BoostedHeal):
                 remaining, raw_remaining = points, amount
                 for owner, buff, fraction in skill.shares:
@@ -259,6 +263,9 @@ class TimingHps:
         absorbed, life_rates = self._funded_life(segments, share)
         for target, events in segments:
             self._score_segment(events, award, seconds, share, absorbed, life_rates)
+            for (time, caster, channel, _, event), points in losses.items():
+                record(time, caster, channel, str(event), -event.amount, points)
+            losses.clear()
         for caster in include_players:
             raw.setdefault(caster, _channels())
         players = {}

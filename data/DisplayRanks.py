@@ -115,3 +115,45 @@ def desktop_percentiles(result, rates):
                 item['percent'] = percentile_rank(value if metric == 'thps' else int(value), thresholds)
             comparisons.setdefault(name, {})[metric] = item
     return comparisons
+
+
+def refresh_personal_percentiles(result, rates):
+    """Refresh saved skill and interval comparisons using the same edition as the team table."""
+    from replayer.ReplayerBase import RankCalculator
+    from tools.HealingSegments import collect_segments, segment_samples
+
+    map_id, boss = getIDFromMap(result.mapDetail), result.bossAnalyseName
+    edition = getGameEditionFromTime(map_id, result.timestamp)
+    tracker = result.combatTracker
+    blocks = collect_segments(tracker, getattr(result,"detail",{}), map_id, boss)
+    info = tracker.get("healingIntervals",{}).get("players",{})
+    sources = {player:row for key in ("rhps","thps") for player,row in tracker.get(key,{}).get("player",{}).items()}
+    by_name = {}
+    result.segmentScores = {}
+    result.segmentRanks = {}
+    for player, block in blocks.items():
+        row = info.get(player) or sources.get(player,{})
+        name, occ = row.get("name"), OCC_PINYIN_DICT.get(str(row.get("occ")))
+        if not name or not occ:
+            continue
+        by_name[name]=block
+        for part, metric, group, value in segment_samples(block,map_id,boss,complete=not rhps_absorb_only({"act":tracker})):
+            sample = _distribution(rates.get(f"{occ}-{map_id}-{boss}-{group}-{metric}-{edition}"))
+            if sample:
+                thresholds, count = sample
+                result.segmentRanks.setdefault(name,{}).setdefault(part,{})[metric] = {
+                    "num":count, "percent":percentile_rank(value,thresholds)}
+    for name,entry in getattr(result,"occResult",{}).items():
+        data = entry.get("result",entry)
+        overall = data.get("overall",{})
+        occ = OCC_PINYIN_DICT.get(str(entry.get("occ")))
+        if not (occ and overall.get("map") and overall.get("boss") and overall.get("playerID") and isinstance(data.get("skill"),dict)):
+            continue
+        if name in by_name and not data.get("healer",{}).get("segments"):
+            result.segmentScores[name] = by_name[name]["scores"]
+            data = dict(data,healer={**data.get("healer",{}),"segments":by_name[name]})
+        rc = RankCalculator(data,rates,edition)
+        fresh = rc.getRankFromStat(occ)
+        if "review" in data:
+            fresh.setdefault("stat",{}).update(rc.getScoreRankFromStat(occ))
+        entry["rank"] = fresh

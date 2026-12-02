@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 
 from replayer.TimingHps import TimingHps
-from replayer.RaidHealing import BoostedHeal, Hit
+from replayer.RaidHealing import BoostedHeal, Hit, HpLossEvent
 from replayer.TemporaryLife import LifeWindow
 from replayer.JclTimingHps import JclTimingHps
 from test_jcl_timing_hps import action, buff
@@ -20,6 +20,20 @@ class TimingHpsTest(unittest.TestCase):
 
     def export(self):
         return self.score.export(20000, self.info, {})
+
+    def test_two_window_parts_of_one_cap_drop_export_one_raw_loss(self):
+        loss = HpLossEvent('2,6214,1', 24)
+        for at, cut in ((1,10),(2,14)):
+            window = LifeWindow('target','a','2,6214,1',50,1,filled=50)
+            window.damage.append((None,20))
+            self.score.life_fill(at,'target','a','heal',50,window)
+            self.score.adjustment(3,'target','a','maxHpLoss',loss,-cut,window=window)
+        details = []
+        row = self.score.export(20000,self.info,{},on_detail=lambda *args: details.append(args))['player']['a']
+        cuts = [d for d in details if d[3]=='maxHpLoss']
+        self.assertEqual(len(cuts),1)
+        self.assertEqual(row['rawChannels']['maxHpLoss'],-24)
+        self.assertAlmostEqual(cuts[0][-1],-24*utility(20,10)/50)
 
     def test_protection_is_bound_and_ordinary_is_personal(self):
         self.score.heal(0, "target", "a", 500)
@@ -188,7 +202,7 @@ class TimingHpsTest(unittest.TestCase):
         self.score.heal(60, 'target', 'a', 50)
         self.score.adjustment(90, 'target', 'b', 'maxHpLoss', w.skill, -30, window=w)
         a, b = (self.export()['player'][k] for k in ('a', 'b'))
-        rate = utility(50, 16)/50
+        rate = utility(50, 16)/80
         self.assertAlmostEqual(a['sum'], 64*rate + utility(50, 8))
         self.assertEqual(a['rawChannels']['ordinary'], 64+50)
         self.assertEqual(b['rawChannels']['maxHpLoss'], -30)

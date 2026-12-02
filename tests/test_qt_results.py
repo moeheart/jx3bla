@@ -403,6 +403,38 @@ class BattleViewTests(unittest.TestCase):
         self.assertNotIn('×', card)
         self.assertNotIn('%', card)
 
+    def test_personal_metric_hover_uses_each_recorded_group_and_original_field(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QWidget, QVBoxLayout
+        actor = fixture()
+        name = '云裳乙'
+        person = actor.occResult[name]
+        person['result']['skill'].update(zxyz={'cover': 4.5, 'coverAll': .6}, healer={'hps': 520})
+        person['rank'].update(zxyz={'cover': {'percent': 0, 'num': 17},
+                                    'coverAll': {'percent': 83, 'num': 22}},
+                              healer={'hps': {'percent': 42, 'num': 13}},
+                              hxpy={'delay': {'percent': 0, 'num': 0}})
+        view = self.view(actor)
+        view.open_player(name)
+        numbers = view.personal_dashboard.findChildren(QLabel)
+        self.assertIn('第 42 百分位，样本 13 人', next(item for item in numbers if item.text() == '520').toolTip())
+        cards = view.skill_table.model().cards
+        skill_tip = next(tip for title, _, tip in cards if title.startswith('左旋右转'))
+        self.assertIn('全程平均层数  4.5 · 线上第 0 百分位，样本 17 人', skill_tip)
+        self.assertIn('覆盖率  60% · 线上第 83 百分位，样本 22 人', skill_tip)
+        self.assertNotIn('第 0 百分位', next(tip for title, _, tip in cards if title.startswith('回雪飘摇')))
+        details = QWidget()
+        self.addCleanup(details.deleteLater)
+        view._skills(QVBoxLayout(details))
+        model = details.findChild(QTableView).model()
+        for row in range(model.rowCount()):
+            group, label = (model.index(row, col).data() for col in (0, 1))
+            tip = model.index(row, 2).data(Qt.ItemDataRole.ToolTipRole)
+            if group == '左旋右转' and label == '覆盖率':
+                self.assertIn('第 83 百分位，样本 22 人', tip)
+            if group == '回雪飘摇' and label == '平均延迟（毫秒）':
+                self.assertIn('暂无可比较', tip)
+
     def test_bars_and_live_rank_refresh_preserve_player_and_selection(self):
         from PySide6.QtCore import Qt
         from window.QtResults import BAR_ROLE, _rank_color

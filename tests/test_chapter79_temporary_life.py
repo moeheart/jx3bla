@@ -64,7 +64,8 @@ class TemporaryLifeTests(unittest.TestCase):
         ])
         a = result.raid.score()[1]
         self.assertEqual(a, result.raid.score()[1])
-        self.assertEqual((a['physicalBudget'], a['maxHpBudget'], a['maxHpLoss'], a['budget']), (30, 56, -16, 56))
+        self.assertEqual((a['physicalBudget'], a['maxHpBudget'], a['budget']), (30, 40, 40))
+        self.assertAlmostEqual(a['maxHpLoss'], -16 * 40 / 56)
 
     def test_unknown_hp_prevents_inventing_a_cut(self):
         model = JclTimingHps(None, {'a','p'}, [])
@@ -103,12 +104,12 @@ class TemporaryLifeTests(unittest.TestCase):
             self.buff(4, '2,6214,1', 0)])
         events = []
         credits, audit = model.raid.score(on_credit=events.append)
-        rate = 40 / (156 - 16)
+        rate = 40 / 156
         self.assertAlmostEqual(credits['b']['p','1,5,1','ordinary'][0], 156*rate)
         cut, = [e for e in events if e['channel'] == 'maxHpLoss']
         self.assertEqual((cut['time'], cut['caster'], cut['amount']), (248, 'a', -16))
         self.assertAlmostEqual(cut['points'], -16*rate)
-        self.assertAlmostEqual(audit['maxHpBudget'] + audit['maxHpLoss'], 40)
+        self.assertEqual(audit['maxHpBudget'], 40)
 
     def test_overhealing_an_unused_ceiling_has_no_gain_or_provider_penalty(self):
         model = self.replay([
@@ -133,14 +134,79 @@ class TemporaryLifeTests(unittest.TestCase):
         events = []
         model.raid.score(on_credit=events.append)
         first = [e['points'] for e in events if e['skill'] == 'needleFirst,1,23951,70']
-        cut, = [e for e in events if e['channel'] == 'maxHpLoss']
+        cuts = [e for e in events if e['channel'] == 'maxHpLoss']
         # Of 70 extra HP, damage consumes 40 and expiry clips 30. The same first
         # heal also falls between 90 and 75 ordinary damage against 100 base HP.
-        rate = 40 / (160 - 30)
+        rate = 40 / 160
         self.assertEqual(len(first), 2)
         self.assertAlmostEqual(sum(first), 160 * rate + 65)
-        self.assertEqual((cut['time'], cut['amount']), (4 * 62, -30))
-        self.assertAlmostEqual(cut['points'], -30 * rate)
+        self.assertEqual(len(cuts), 1)
+        self.assertTrue(all((e['time'], e['amount']) == (4 * 62, -30) for e in cuts))
+        self.assertAlmostEqual(sum(e['points'] for e in cuts), -30 * (rate + 65/160))
+
+    def test_inherited_hp_cut_enters_covering_window_in_full(self):
+        whole = self.replay([self.state(0,100,100), self.buff(1,'2,6214,1'),
+                             self.skill(2,'1,5,1',owner='b',**{'6':56,'14':56})])
+        whole.scorer = None
+        scoped = whole.start_raid_window('p')
+        scoped.skill(self.skill(3,'1,6,1',owner='npc',**{'0':20,'13':20}),False)
+        scoped.skill(self.skill(4,'1,5,1',owner='b',**{'6':10,'14':10}),False)
+        scoped.buff(self.buff(5,'2,6214,1',0))
+        scoped.skill(self.skill(6,'1,6,1',owner='npc',**{'0':90,'13':90}),False)
+        windows, credits = [], []
+        scoped.raid.score(on_window=windows.append,on_credit=credits.append)
+        self.assertEqual(scoped.raid.life_windows[0].cuts[0][-2:], (-46,-10))
+        self.assertEqual((windows[0]['supply'],windows[0]['ceilingLoss']), (10,46))
+        cuts = [c for c in credits if c['channel']=='maxHpLoss']
+        self.assertEqual([(c['amount'],c['points']) for c in cuts], [(-46,-46)])
+
+    def test_two_different_debits_in_one_frame_count_once_each_across_two_windows(self):
+        def debit():
+            event = self.skill(6,'1,423,1',owner='p',**{'0':5,'13':5})
+            event.resultType = 0
+            return event
+        model = self.replay([
+            self.state(0,100,100), self.buff(1,'2,6214,1'), self.buff(2,'2,17894,1',slot=2),
+            self.skill(3,'1,5,1',owner='b',**{'6':180,'14':165}),
+            self.skill(5,'1,6,1',owner='npc',**{'0':90,'13':90}), debit(), debit(),
+            self.skill(7,'1,5,1',owner='b',**{'6':80,'14':80}),
+            self.skill(8,'1,6,1',owner='npc',**{'0':150,'13':150}),
+            self.skill(9,'1,5,1',owner='b',**{'6':130,'14':130}),
+            self.skill(10,'1,6,1',owner='npc',**{'0':99,'13':99})])
+        credits = []
+        totals, audit = model.raid.score(on_credit=credits.append)
+        debits = [c for c in credits if c['channel']=='directHpLoss']
+        self.assertEqual([(c['time'],c['amount']) for c in debits], [(6*62,-5)]*2)
+        self.assertEqual(totals['p']['p','1,423,1','directHpLoss'][1],2)
+        self.assertAlmostEqual(sum(c['points'] for c in debits),audit['directHpLoss'])
+
+    def test_observed_fall_of_preexisting_ceiling_enters_only_current_covering_windows(self):
+        initial = self.buff(1,'2,6214,1')
+        initial.isInitial = True
+        model = self.replay([
+            self.state(0,156,156), initial,
+            self.skill(3,'1,6,1',owner='npc',**{'0':20,'13':20}),
+            self.skill(4,'1,5,1',owner='b',**{'6':10,'14':10}), self.buff(5,'2,6214,1',0),
+            self.skill(6,'1,6,1',owner='npc',**{'0':90,'13':90})])
+        windows = []
+        totals, _ = model.raid.score(on_window=windows.append)
+        self.assertEqual(model.raid.life_windows, [])
+        self.assertEqual(windows[0]['ceilingLoss'],46)
+        self.assertEqual(totals['a']['p','2,6214,1','maxHpLoss'],[-46,1])
+        model.scorer.adjustment.assert_not_called()
+
+    def test_simultaneous_same_source_cuts_do_not_duplicate_physical_loss(self):
+        first = self.buff(5,'2,6214,1',0)
+        second = self.buff(5,'2,17894,1',0,slot=2)
+        model = self.replay([
+            self.state(0,100,100), self.buff(1,'2,6214,1'), self.buff(2,'2,17894,1',slot=2),
+            self.skill(3,'1,5,1',owner='b',**{'6':165,'14':165}),
+            self.skill(4,'1,6,1',owner='npc',**{'0':20,'13':20}), first, first, second])
+        flat, needle = model.raid.life_windows
+        self.assertEqual([p[-2] for w in (flat,needle) for p in w.cuts],[-36,-109])
+        self.assertEqual([p[-1] for p in needle.payments if p[2]=='maxHpLoss'],[-36])
+        physical = [p for _,_,hits in model.raid.segments for h in hits for p in h.payments if p[2]=='maxHpLoss']
+        self.assertEqual(sum(p[-1] for p in physical),-145)
 
     def test_repeated_fills_across_health_snapshots_fund_only_visible_later_damage(self):
         # The HP-only rise after the drop has no observed healer. Later healing
@@ -176,3 +242,26 @@ class TemporaryLifeTests(unittest.TestCase):
                              self.skill(2,'1,23951,115', **{'6':40,'14':40}),
                              self.skill(3,'1,7,1', **{'0':60,'13':60})])
         self.assertEqual(model.raid.score()[0]['a']['p','1,23951,115','ordinary'], [20,1])
+
+    def test_witnessed_player_hp_cost_does_not_open_a_second_damage_window(self):
+        for skill, caster, result_type, is_cost in (
+                ('1,423,1', 'p', 0, True), ('1,423,2', 'p', 0, False),
+                ('1,423,1', 'npc', 0, False), ('1,423,1', 'p', 1, False),
+                ('1,45847,1', 'p', 0, False), ('1,32215,1', 'p', 0, False)):
+            with self.subTest(skill=skill, caster=caster, result_type=result_type):
+                debit = self.skill(3, skill, owner=caster, **{'0':30, '13':30})
+                debit.resultType = result_type
+                model = self.replay([
+                    self.state(0, 100, 100), self.skill(1, '1,6,1', owner='npc', **{'0':70, '13':70}),
+                    self.skill(2, '1,5,1', owner='b', **{'6':70,'14':70}), debit,
+                    self.skill(4, '1,6,1', owner='npc', **{'0':70, '13':70}),
+                ])
+                windows = []
+                _, audit = model.raid.score(on_window=windows.append)
+                self.assertEqual(model.temporary.hp['p'], 0)
+                self.assertEqual(audit['physicalBudget'], 40 if is_cost else 70)
+                self.assertEqual(audit['directHpLoss'] < 0, is_cost)
+                if is_cost:
+                    self.assertEqual(len(windows), 1)
+                    self.assertEqual((windows[0]['supply'], windows[0]['directLoss']), (70,30))
+                    model.scorer.adjustment.assert_called_once_with(186, 'p', 'p', 'directHpLoss', skill, -30)

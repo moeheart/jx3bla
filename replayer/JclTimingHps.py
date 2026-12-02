@@ -6,7 +6,8 @@ from dataclasses import replace
 from replayer import Name
 from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS, absorb_capacity
 from replayer.HealingPenetration import raid_penetration
-from replayer.RaidHealing import BoostedHeal, RaidHealing
+from replayer.Longkui import shield_evidence
+from replayer.RaidHealing import BoostedHeal, HpLossEvent, RaidHealing
 from replayer.ReceivedHealing import ReceivedHealing
 from replayer.RaidProtection import RaidShield, meihua_capacity, shield_capacity
 from replayer.TemporaryLife import TemporaryLife, CAP_EFFECTS
@@ -85,6 +86,7 @@ class JclTimingHps:
         self.raid_shield_estimates = set()
         self.meihua_casts = {}
         self.tongmeng_sources = set()
+        self.longkui_starts, self.longkui_hits, self.shield_closures, self.longkui_fractions = {}, {}, {}, {}
         self.longkui_talents = {}
         if hasattr(players, 'items'):
             for player, data in players.items():
@@ -131,6 +133,7 @@ class JclTimingHps:
             'raidAbsorbPressureGrants', 'raidAbsorbPressureAmount', 'raidAbsorbPressureUnknown',
             'raidAbsorbPressureFromPayments', 'raidZikuGrants', 'raidZikuNominal', 'raidZikuExpiry',
             'earlyZikuPaid', 'earlyZikuPartialLayer',
+            'longkuiInconsistentHits', 'longkuiObservedGrants',
             'maxHpObservedGrants', 'maxHpEstimatedGrants', 'maxHpUnknownCuts',
             'maxHpEstimatedClipped', 'maxHpUnattributedCut',
         ), 0)
@@ -146,7 +149,8 @@ class JclTimingHps:
                   self.shield_panels, self.longkui_talents, self.health_snapshots, self.meihua_casts,
                   self.tongmeng_sources, self.logged_gu_huo, self.absorbed_gu_huo, self.received.fengxiu,
                   self.temporary.needle_first, self.temporary.observed, self.temporary.deferred,
-                  self.temporary.ambiguous_drops, self.early_ziku)
+                  self.temporary.ambiguous_drops, self.early_ziku, self.longkui_starts, self.longkui_hits,
+                  self.shield_closures, self.longkui_fractions)
         memo = {id(index): index for index in shared}
         memo[id(self.early_ziku_credits)] = {}
         raid = RaidHealing()
@@ -176,6 +180,8 @@ class JclTimingHps:
         self.absorbed_gu_huo.clear()
         if self.game_edition >= 161:
             self.early_ziku = payments_before_snapshot(events, self.absorb_buffs)
+            (self.longkui_starts, self.longkui_hits, self.shield_closures,
+             self.longkui_fractions) = shield_evidence(events, self.longkui_talents)
         if self.game_edition >= 160:
             self.temporary.index(events)
             self.received.index(events)
@@ -521,14 +527,17 @@ class JclTimingHps:
                 cast = casts[0] if len(casts) == 1 else None
                 capacity = meihua_capacity(self.shield_panels.get(source), cast)
             else:
-                maximum, _ = self.health_at(event.target, event.time, self.source_order)
-                maximum = self.temporary.cap.get(event.target, maximum)
+                snapshot, _ = self.health_at(event.target, event.time, self.source_order)
+                maximum = self.temporary.cap.get(event.target, snapshot)
                 capacity = shield_capacity(full_id, maximum, self.shield_panels.get(event.target),
                                            self.shield_panels.get(source))
                 if full_id == '2,20398,1' and maximum:
                     # 龙葵子技能添加一管盾后按奇穴实际扣除70%（同梦）或25%（零尘）。
                     talents = self.longkui_talents.get(source, ())
-                    if '28700' in talents or source in self.tongmeng_sources:
+                    fraction = self.longkui_fractions.get((event.target, source, state['slot'], state['end']))
+                    if fraction is not None:
+                        capacity -= int(maximum * (1 - fraction))
+                    elif '28700' in talents or source in self.tongmeng_sources:
                         capacity -= int(maximum * .7)
                     elif '34943' in talents:
                         capacity -= int(maximum * .25)
@@ -543,18 +552,65 @@ class JclTimingHps:
         self.audit['raidShieldCapacityUnknown' if capacity is None else 'raidShieldCapacityEstimated'] += 1
         state['raidShield'] = RaidShield(self.protection_sequence, None if capacity is None else capacity * state['stack'],
                                         meihua, bool(getattr(event, 'isInitial', False)))
+        if full_id == '2,20398,1' and self.game_edition >= 160:
+            state['raidShield'].max_health = min(snapshot, maximum) if snapshot and maximum else maximum
 
     def _raid_shield(self, event, absorb, schools, record=True):
         """Allocate observed damage absorption in activation order, spending each shield once."""
         credited = {}
-        buffs = [b for _, b in self._active(self.shields, event)
-                 if (not b['profile'] or not schools or any(s in b['profile'] for s in schools))
-                 and b['raidShield'].remaining != 0]
+        observed = [b for _, b in self._active(self.shields, event)
+                    if not b['profile'] or not schools or any(s in b['profile'] for s in schools)]
+        buffs = [b for b in observed if b['raidShield'].remaining != 0]
+        constrained = [(b, self.longkui_hits[id(event), b['slot'], b['source']]) for b in observed
+                       if b['id'] == '2,20398,1' and (id(event), b['slot'], b['source']) in self.longkui_hits]
+        fixed = set()
+        reserved = 0
+        if len(constrained) == 1:
+            b, evidence = constrained[0]
+            shield = b['raidShield']
+            if len(observed) == 1 and evidence.breaks:
+                # The parser estimates HP between snapshots. A sole witnessed
+                # shield that actually breaks on a hit to HP supplies its [9].
+                reserved = absorb
+            elif shield.max_health and shield.remaining is not None:
+                lower = (evidence.layers * shield.max_health + 99) // 100
+                # If the HP estimate contradicts the entire [9] budget, the
+                # layer estimate cannot uniquely locate it on this hit.
+                if lower <= min(evidence.total_absorb, shield.capacity):
+                    reserved = min(shield.remaining, max(0, lower - shield.spent - evidence.later_absorb))
+                elif record:
+                    self.audit['longkuiInconsistentHits'] += 1
+                if evidence.breaks:
+                    reserved = max(reserved, min(shield.remaining, absorb))
+                # A flat, fixed-capacity competitor that also broke through to HP
+                # must retain its remaining balance. Panel- and HP-based shields
+                # only have estimated capacities and do not give this guarantee.
+                closures = self.shield_closures.get(id(event), ())
+                for other in buffs:
+                    other_shield = other['raidShield']
+                    terms = Name.DAMAGE_SHIELD_CAPACITY.get(other['id'], ())
+                    if ((other['slot'], other['source']) in closures and terms and all(not t[2] for t in terms)
+                            and not other_shield.initial_snapshot and other_shield.remaining is not None):
+                        fixed.add(other_shield.order)
+                if fixed:
+                    other_amount = sum(o['raidShield'].remaining for o in buffs if o['raidShield'].order in fixed)
+                    reserved = min(reserved, max(0, absorb - other_amount))
+            reserved = min(reserved, absorb)
+            if reserved:
+                shield.observe(reserved)
+                if b['source'] in self.players:
+                    credited[b['source'], b['id']] = reserved
+                    if record and len(observed) > 1:
+                        self.raid_shield_estimates.add((b['source'], b['id']))
         if record:
             self.audit['raidShieldObserved'] += absorb
             self.audit['raidShieldOverlappingHits'] += int(len(buffs) > 1)
-        remaining = absorb
-        for index, buff in enumerate(sorted(buffs, key=lambda b: b['raidShield'].order)):
+        remaining = absorb - reserved
+        if reserved:
+            buffs = [b for b in buffs if b['raidShield'].remaining != 0]
+        for index, buff in enumerate(sorted(buffs, key=lambda b: (b['raidShield'].order not in fixed, b['raidShield'].order))):
+            if remaining <= 0:
+                break
             shield = buff['raidShield']
             if shield.remaining is None and index + 1 < len(buffs):
                 # Unknown preceding capacity makes this and later pieces indistinguishable.
@@ -859,11 +915,19 @@ class JclTimingHps:
         self.advance(event.time)
         target, caster = event.target, event.caster
         result = event.fullResult
+        if id(event) in self.longkui_starts:
+            self.buff(self.longkui_starts[id(event)])
+            if not self.excluded:
+                self.audit['longkuiObservedGrants'] += 1
         if event.id == '3579' and target in self.players and caster in self.players:
             update_gu_huo_host(self.gu_huo_hosts, event)
         # 游戏实际扣血 [13] 和实际回血 [14] 更新宿主缺口，只用于个人蛊惑有效量估计。
         effective = max(0, int(result.get("14", 0)))
         damage = int(result.get("13", 0))
+        # Current formal-client 天策·灭 explicitly calls CustomDamage on its caster.
+        # Boss mechanics can also show the player hitting themself, including on healers.
+        direct_cost = (damage > 0 and self.game_edition >= 161 and caster == target and caster in self.players
+                       and event.full_id.strip('"') == '1,423,1' and getattr(event, 'resultType', None) == 0)
         if (damage or effective) and target in self.players:
             deficit = max(0, self.deficits.get(target, 0) + damage - effective)
             self.deficits[target] = min(deficit, self.deficit_caps.get(target, deficit))
@@ -877,7 +941,7 @@ class JclTimingHps:
                 self._raid_shield(event, absorb, schools, record=False)
             self._fill_meihua(event, effective)
             if damage or effective:
-                self.temporary.change(target, effective-damage, event.time)
+                self.temporary.change(target, effective-damage, event.time, direct_cost=direct_cost)
             if stolen:
                 self.temporary.change(caster, stolen, event.time)
             return
@@ -895,10 +959,19 @@ class JclTimingHps:
                 debt_skill = self._raid_heal_skill(debt_skill, debt_shares)
                 raid_skill = self._raid_heal_skill(raid_skill, heal_shares)
             hit = None
-            if event.damage > 0 or int(result.get('13', 0)) > 0 or int(result.get('9', 0)) > 0:
+            if direct_cost:
+                loss = HpLossEvent(event.full_id, damage)
+                self.raid.window_debit(event.time, target, caster, "directHpLoss", loss, damage)
+                for group in self.temporary.live.get(target, {}).values():
+                    for window in group:
+                        if window.eligible:
+                            window.payments.append((event.time, caster, "directHpLoss", loss, -damage))
+                if self.scorer is not None:
+                    self.scorer.adjustment(event.time, target, caster, "directHpLoss", event.full_id, -damage)
+            elif event.damage > 0 or int(result.get('13', 0)) > 0 or int(result.get('9', 0)) > 0:
                 hit = self._hit(event, penetration)
             if damage:
-                self.temporary.change(target, -damage, event.time, hit=hit)
+                self.temporary.change(target, -damage, event.time, hit=hit, direct_cost=direct_cost)
             ordinary_packet = event.effect != 7 and event.full_id.strip('"') != '1,23951,70'
             reserved = 0
             if effective or event.heal:

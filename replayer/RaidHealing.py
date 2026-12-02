@@ -1,10 +1,28 @@
 """逐目标的满血致死窗口及同格治疗分摊。所有时间均为 JCL 毫秒。"""
 from dataclasses import dataclass, field
+from collections import defaultdict
 from itertools import accumulate
+from math import hypot
 
 from replayer.HealingSkills import credit_table, protection_entries
 
 RHPS_MODEL_REVISION = 10
+
+
+class HpLossEvent(str):
+    """Preserve the skill ID in ledgers and give one observed loss its own identity."""
+    def __new__(cls, skill, amount=0):
+        event = super().__new__(cls, skill)
+        event.amount = amount
+        return event
+
+
+def window_denominator(positive, direct_loss):
+    """Only a direct HP cost reduces supply. Smooth its cancellation with positive heals."""
+    if not direct_loss:
+        return positive
+    overlap = 2 * min(positive, direct_loss) / (1 + min(positive, direct_loss) / max(positive, direct_loss))
+    return hypot(positive - direct_loss, overlap)
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,13 +145,19 @@ class RaidHealing:
         if amount:
             self._without_cap.append((target, (time, owner, channel, skill, amount)))
 
+    def window_debit(self, time, target, owner, channel, skill, loss):
+        """A witnessed loss belongs to windows covering this event in replay order."""
+        if loss > 0:
+            self._payment(target, (time, owner, channel, skill, -loss), False)
+
     def score(self, on_window=None, on_credit=None, only_target=None):
         """回调为本地逐层、逐口审计；正常复盘仅保存可直接展示的技能与目标汇总。"""
         totals = credit_table()
+        losses = defaultdict(float)
         audit = dict(windows=0, budget=0., unclaimed=0., ordinary=0., debt=0., shield=0., ziku=0.,
                      mitigation=0., missingHealthHits=self.missing_hits, lethalSingleHits=0,
                      physicalWindows=0, physicalBudget=0., zikuExpiry=0., maxHpLoss=0., maxHpBudget=0.,
-                     healBoost=0., healBoostByBuff={}, healBoostByChannel={},
+                     directHpLoss=0., healBoost=0., healBoostByBuff={}, healBoostByChannel={},
                      debtByOrigin=dict(playerApplied=0., nonPlayerApplied=0., unknown=0.))
 
         def record(target, time, caster, channel, skill, raw, points):
@@ -150,6 +174,11 @@ class RaidHealing:
                 return
             time, caster, channel, skill = payment[:4]
             raw = payment[-1]
+            if isinstance(skill, HpLossEvent):
+                # Overlapping windows each price this loss; the source JCL
+                # event and its raw HP amount still appear once in the result.
+                losses[target, time, caster, channel, id(skill), skill] += points
+                return
             if isinstance(skill, BoostedHeal):
                 # Split this payment's final window credit. The supply, budget and
                 # split among competing heals were already computed on the full heal.
@@ -223,19 +252,35 @@ class RaidHealing:
                     pending_payments.append([])
                 if pending_payments:
                     for p in hit.payments:
-                        if p[2] == "ordinary":
+                        if p[2] in ("ordinary", "maxHpLoss", "directHpLoss"):
                             pending_payments[-1].append(p)
                         elif p[2] == "debt" and p[-1] > p[-2]:
                             pending_payments[-1].append((*p[:-1], p[-1] - p[-2]))
             self._ordinary(target, cap, ordinary_hits, pending_payments, award, audit, on_window)
+        for (target, time, caster, channel, _, event), points in losses.items():
+            record(target, time, caster, channel, str(event), -event.amount, points)
         return totals, audit
 
     @staticmethod
     def _ordinary(target, cap, hits, payments, award, audit, on_window):
         # 第 i 格收入第 i 击之后、下一击之前的治疗；同毫秒依照原日志顺序。
         # 使用可回血原量（含过量），窗口供给是全队前缀和之差。
-        healing = (sum(event[-1] for event in cell) for cell in payments)
-        prefix = list(accumulate(healing, initial=0))
+        positive = [0.]
+        direct = [0.]
+        ceiling = [0.]
+        for cell in payments:
+            gains = losses = cuts = 0.
+            for event in cell:
+                value = event[-1]
+                if value > 0:
+                    gains += value
+                elif event[2] == "directHpLoss":
+                    losses -= value
+                else:
+                    cuts -= value
+            positive.append(positive[-1] + gains)
+            direct.append(direct[-1] + losses)
+            ceiling.append(ceiling[-1] + cuts)
         windows = []
         # Non-Ziku therapy absorption opens a wound with its own budget. Its payment
         # participates alongside ordinary healing, giving the same budget out once.
@@ -251,16 +296,23 @@ class RaidHealing:
             if not has_absorb:
                 audit["physicalWindows"] += 1
                 audit["physicalBudget"] += weight
-            supply = prefix[right] - prefix[left]
+            supply = positive[right] - positive[left]
+            loss = direct[right] - direct[left]
+            denominator = window_denominator(supply, loss)
             audit["windows"] += 1
             audit["budget"] += weight
-            if supply:
-                windows.append((left, right, weight / supply))
+            if denominator:
+                windows.append((left, right, weight / denominator))
             else:
                 audit["unclaimed"] += weight
             if on_window:
+                cut = ceiling[right] - ceiling[left]
+                assigned = weight if denominator else 0.
+                if denominator and (loss or cut):
+                    assigned = (supply - loss - cut) * weight / denominator
                 on_window(dict(target=target, start=hits[left].time, end=hits[right].time,
-                               required=weight, budget=weight, supply=supply, assigned=weight if supply else 0.))
+                               required=weight, budget=weight, supply=supply, denominator=denominator,
+                               directLoss=loss, ceilingLoss=cut, assigned=assigned))
         if windows:
             for cell, rate in zip(payments, _cell_rates(windows, len(payments))):
                 if rate:

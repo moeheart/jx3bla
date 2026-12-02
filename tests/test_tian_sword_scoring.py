@@ -49,14 +49,16 @@ class SwordScoringTest(unittest.TestCase):
             self.assertEqual(sum(v for _, v in w.funded_damage()), spent)
             credits = []
             _, audit = scoped.raid.score(on_credit=credits.append)
-            self.assertEqual((audit['maxHpBudget'],audit['maxHpLoss']), (20,-eligible_cut))
+            rate = spent/20
+            self.assertEqual((audit['maxHpBudget'],audit['maxHpLoss']), (spent,-eligible_cut*rate))
             if eligible_cut:
                 cut, = [ev for ev in credits if ev['channel'] == 'maxHpLoss']
-                self.assertEqual((cut['amount'],cut['points']), (-raw_cut,-eligible_cut))
+                self.assertEqual((cut['amount'],cut['points']), (-raw_cut,-eligible_cut*rate))
             axis = scoped.scorer.export(1000, info, {})['player']['healer']
             self.assertEqual(axis['rawChannels']['maxHpLoss'], -raw_cut)
             capacity = .2*56
-            self.assertAlmostEqual(axis['sum'], -capacity*math.expm1(-math.log(2)*spent/capacity)/math.log(2))
+            utility = -capacity*math.expm1(-math.log(2)*spent/capacity)/math.log(2)
+            self.assertAlmostEqual(axis['sum'], utility*(20-eligible_cut)/20)
 
     def test_new_windows_one_target_all_sources_compete_only_healers_copied(self):
         roles = {'bearer': '3t', 'other': '4p', 'healer': '5h', 'idle': '22hw'}

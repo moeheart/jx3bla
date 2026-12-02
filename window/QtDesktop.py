@@ -261,14 +261,15 @@ class DesktopWindow(QMainWindow):
         self.rail = rail
         rail.setMinimumWidth(136)
         sidebar = QVBoxLayout(rail)
-        sidebar.setContentsMargins(14, 28, 14, 16)
+        sidebar.setContentsMargins(14, 22, 14, 12)
+        sidebar.setSpacing(4)
         brand = QLabel('剑三警长')
         brand.setObjectName('brand')
         sidebar.addWidget(brand)
         version = QLabel(EDITION)
         version.setObjectName('version')
         sidebar.addWidget(version)
-        sidebar.addSpacing(25)
+        sidebar.addSpacing(17)
         self.nav = []
         for index, name in enumerate(('战斗记录', '团队总结')):
             btn = self._button(name, lambda checked=False, i=index: self._page(i), 'nav')
@@ -1193,11 +1194,15 @@ class DesktopWindow(QMainWindow):
         threading.Thread(target=load, name='replay-metadata', daemon=True).start()
 
     def _refresh_ranks(self, result):
-        from data.DisplayRanks import desktop_percentiles
+        from data.DisplayRanks import desktop_percentiles, refresh_personal_percentiles
         # Reopening an older snapshot with the same published generation also
         # rebuilds its former single-metric comparisons from the cached rates.
-        if self.rates and self.rate_edition >= getattr(result, 'rankEdition', -1):
+        previous = getattr(result,'rankEdition', -1)
+        if self.rates and (self.rate_edition > previous or
+                           self.rate_edition == previous and getattr(result,'rankSchema',0) < 2):
             result.displayRanks = desktop_percentiles(result, self.rates)
+            refresh_personal_percentiles(result,self.rates)
+            result.rankSchema = 2
             result.rankEdition = self.rate_edition
             return True
         return False

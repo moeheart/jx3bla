@@ -16,7 +16,7 @@ class AnalysisCancelled(Exception):
 def display_result(actor):
     """Keep processed views and shared upload anchors, release raw event streams."""
     from data.PersonalTimeline import build_personal_timelines
-    from data.DisplayRanks import desktop_percentiles
+    from data.DisplayRanks import desktop_percentiles, refresh_personal_percentiles
     from data.RecountWriteback import encounter_identity
     metrics = ('rhps', 'hps', 'ohps', 'rdps', 'ndps', 'mrdps', 'mndps', 'rdpsStatus')
     result = SimpleNamespace(
@@ -38,6 +38,9 @@ def display_result(actor):
             result.combatTracker[name] = getattr(actor.combatTracker, name)
     result.rankEdition = getattr(actor.window, 'rate_edition', -1)
     result.displayRanks = desktop_percentiles(result, actor.window.stat_percent)
+    if actor.window.stat_percent:
+        refresh_personal_percentiles(result,actor.window.stat_percent)
+        result.rankSchema = 2
     return result
 
 

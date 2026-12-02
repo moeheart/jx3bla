@@ -1633,6 +1633,12 @@ class ActorProReplayer(ReplayerBase):
             combatTracker.recordSwordHealing(sword_starts[len(self.bld.log)], self.bld.log)
         combatTracker.export(self.battleTime, self.bh.sumTime("dps"), self.bh.sumTime("healer"), self.stunCounter,
                              panel_time=panel_ms, panel_away=panel_away)
+        from tools.HealingSegments import collect_segments, interval_models
+        ledger = getattr(combatTracker, "healingIntervals", None)
+        if isinstance(ledger, dict):
+            ledger["rankModels"] = interval_models(vars(combatTracker))
+        combatTracker.healingSegments = collect_segments(
+            vars(combatTracker), self.detail, getattr(self, "mapDetail", None), getattr(self, "bossAnalyseName", None))
         self.combatTracker = combatTracker
         if combatTracker.rdpsStatus.get("status") in ("incomplete", "estimated"):
             self.attributeStatus.update(combatTracker.rdpsStatus)

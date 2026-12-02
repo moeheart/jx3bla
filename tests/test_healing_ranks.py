@@ -20,6 +20,54 @@ class HealingRankTests(unittest.TestCase):
                 "healer": {"thps": axis, "thpsCustom": dict(axis, hps=9999), "rhpsModelRevision": 2,
                            "table": [{"name": row[1], "heal": 150, "healEff": 50, "rhps": 88, "thps": 123}]}}
 
+    def test_huajian_specialization_keeps_observed_zero_and_personal_segment(self):
+        from replayer.TimingHps import TimingHps
+        from replayer.occ.HuaJianYou import HuaJianYouReplayer
+        row = replay_record("9.0.0", "161")
+        row[5:7] = ["25人英雄洛阳之战", "田承嗣"]
+        actor = object.__new__(HuaJianYouReplayer)
+        actor.result = {"overall": {"playerID":row[1], "boss":row[6], "map":row[5]}, "skill":{"general":{}}}
+        actor.window, actor.gameEdition, actor.mykey = SimpleNamespace(stat_percent={}), "161", "p"
+        info = SimpleNamespace(player={"p":None}, getName=lambda _:row[1])
+        axis = TimingHps(10,0.2).export(1000,info,{"p":"2d"},include_players=info.player)
+        axis["modelRevision"] = THPS_MODEL_REVISION
+        block = {"revision":1,"rhpsRevision":10, "timing":{k:axis[k] for k in ("halfLifeSeconds","share","modelRevision")},
+                 "scores":{"Phase1Part1":{"rhps":0.0,"thps":0.0}}}
+        actor.act = SimpleNamespace(rhps={},thps=axis,healingSegments={"p":block})
+        actor.getRankFromStat("huajianyou")
+        self.assertEqual(actor.result["healer"]["segments"],block)
+        self.assertEqual(actor.result["healer"]["thps"]["hps"],0.0)
+        self.assertEqual(actor.result["skill"]["healer"]["thps"],0)
+        actor.act = SimpleNamespace(rhps={},thps={"status":"unavailable","player":{}})
+        actor.result.pop("healer")
+        actor.result["skill"].pop("healer")
+        actor.getRankFromStat("huajianyou")
+        self.assertNotIn("healer",actor.result)
+
+    def test_segment_percentiles_keep_targets_timing_and_phase_generations_separate(self):
+        row = replay_record("9.0.0", "161")
+        row[5:7] = ["25人英雄洛阳之战", "田承嗣"]
+        report = self.report(row)
+        axis = report["healer"]["thps"]
+        seg = {"revision": 1, "rhpsRevision": 10, "timing": axis,
+               "scores": {"Sword1": {"rhps": 88.5, "thps": 250.25},
+                          "Phase3Part1": {"rhps": 44.1, "thps": 125.4}}}
+        report["healer"]["segments"] = seg
+        keys, _ = daily._sample_data(row,report,row[16])
+        fixed = {k:v for k,v in keys.items() if "-segment" in k}
+        self.assertEqual(sorted(fixed.values()), [44.1,88.5,125.4,250.25])
+        rates = daily._percentiles((key, [value, value + 100]) for key,value in fixed.items())
+        rank = RankCalculator(report,rates,"161").getRankFromStat(row[2])["segments"]
+        self.assertEqual(set(rank), {"Sword1","Phase3Part1"})
+        self.assertEqual(rank["Sword1"]["thps"]["num"], 2)
+        self.assertEqual(rank["Phase3Part1"]["rhps"]["percent"], 0)
+        self.assertNotIn("Sword2",rank)
+        seg["timing"] = dict(axis,share=0.831)
+        self.assertNotIn("thps",RankCalculator(report,rates,"161").getRankFromStat(row[2])["segments"]["Sword1"])
+        seg["revision"] = 2
+        keys, _ = daily._sample_data(row,report,row[16])
+        self.assertFalse(any("-segment" in k for k in keys))
+
     def test_sword_copies_upgrade_reports_without_changing_rank_samples(self):
         row = replay_record("8.16.8", "161")
         row[5:7] = ["25人英雄洛阳之战", "田承嗣"]
