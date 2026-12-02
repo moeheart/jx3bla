@@ -3,8 +3,8 @@
 
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
-EDITION = "9.0.1"
-ANNOUNCEMENT = "剑三警长 9.0.1 已发布。大针和大针·悟的首跳治疗现在参与与气劲持续时间相交的 rHPS 窗口，每个窗口计入一次。重新解析战斗后，可在团队、个人复盘以及田承嗣的巨剑区间查看新结果，并与同口径的线上样本比较。"
+EDITION = "9.0.2"
+ANNOUNCEMENT = "剑三警长 9.0.2 已发布。修复缺装备时的 rDPS 归因，优先用本场同职能队友的平均装备估算，并标注来源。护盾和减伤按防护前伤害参与 rHPS 分摊，修正盾壁、梅花三弄等技能占比。请用新版重新解析原始 JCL。今后有更新时，左下角会显示红点，启动时也会提醒；历次改动可在「公告与更新」查看。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

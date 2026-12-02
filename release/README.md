@@ -1,5 +1,9 @@
 # 发布构建说明
 
+## 9.0.2
+
+本版包含已实测的同职能装备估算、rHPS 防护分摊和启动更新提示。Windows 正式包使用 `MainWindow.spec` 的正常启动入口。[9.0.2 发布记录](../docs/9.0/9.0.2发布记录.md) · [下载 9.0.2](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.2.exe)
+
 ## 9.0.1
 
 大针首跳的持续窗口归属使用 rHPS 模型 11。正式包校验、本机重跑范围和正式服榜单核验见[9.0.1 发布记录](../docs/9.0/9.0.1发布记录.md)。[下载 9.0.1](https://jx3bla.moeheart.cn/downloads/j3jz-9.0.1.exe)
