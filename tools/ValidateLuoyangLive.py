@@ -110,8 +110,8 @@ def actor_summary(actor, entry, healers=False, ui=False):
         # leaves the DPS clock. The healer clock keeps the complete interval.
         exclusions = [row["dpsExclusion"] for row in transitions if row.get("dpsExclusion", {}).get("affectDps")]
         check("observed no-target duration", [row["end"]-row["start"] for row in exclusions] == [7570])
-        check("transition clock adjustment", actor.battleTime-actor.bh.sumTime("dps") == 7570
-              and actor.battleTime == actor.bh.sumTime("healer"))
+        check("transition clock adjustment", abs(actor.battleTime-actor.bh.sumTime("dps")-7570) < 1e-6
+              and abs(actor.battleTime-actor.bh.sumTime("healer")) < 1e-6)
     check("event UI contract", all(len(record) == 7 for record in actor.potList))
     metrics = {key: getattr(tracker, key)["sum"] for key in ("ndps", "mndps", "rdps", "mrdps", "hps", "rhps")}
     check("finite combat metrics", all(math.isfinite(value) and (key in ("hps", "rhps") or value >= 0) for key, value in metrics.items()))
