@@ -9,7 +9,7 @@ import sqlite3
 import time
 import mmap
 
-from data.LootCatalog import BOSSES, MAPS, REGULAR, SEASON_START, battle_id, catalog, expected, regular_counts, sources
+from data.LootCatalog import BOSSES, MAPS, REGULAR, SEASON_START, battle_id, can_replace_previous, catalog, expected, regular_counts, sources
 from data.RecorderProfiles import _file_time
 
 CHESTS={'秘境宝藏·洛阳之战':828,'秘境宝藏·普通洛阳之战':835,'秘境宝藏·英雄洛阳之战':836}
@@ -167,8 +167,10 @@ def by_gap(rows,seconds):
     return groups
 
 
-def raid_sessions(events,fights):
+def raid_sessions(events,fights, *, auction_maps=True):
     """A foreign map overrides coincident seasonal items. Chests cover roles without JCL."""
+    if auction_maps:
+        fights = with_auction_maps(events, fights)
     starts=[f[0] for f in fights]
     parts=by_gap([e for e in events if e.kind not in ('pickup','clear')],1800)
     groups=defaultdict(list)
@@ -181,6 +183,12 @@ def raid_sessions(events,fights):
                 if mid not in MAPS:continue
             else:
                 candidates={CHESTS[x.name] for x in chests if abs(x.ts-e.ts)<=4200}
+                if (auction_maps and not candidates and i+1 < len(fights)
+                        and 0 <= fights[i+1][0]-e.ts <= 120 and e.kind in ('open','assign')
+                        and catalog()[e.name]['kind'] in REGULAR and sources(e.name, fights[i+1][2])):
+                    # A separately offered regular item can immediately precede the first full display.
+                    groups[fights[i+1][2:4]].append(e)
+                    continue
                 if len(candidates)!=1:continue
                 mid=candidates.pop();session=part[0].ts
                 nearby={f[3] for f in fights if f[2]==mid and f[0]-120<=e.ts<=f[1]+2100}
@@ -224,6 +232,70 @@ def display_blocks(opens):
                 pieces[-1].append(e)
             result.append((wave,pieces))
     return result
+
+
+def with_auction_maps(events, fights):
+    """Add map evidence from a host displaying distinct regular drops of one difficulty."""
+    starts = [f[0] for f in fights]
+    boundaries = sorted([(f[0], f[2]) for f in fights] +
+                        [(e.ts, CHESTS[e.name]) for e in events if e.kind == 'chest'])
+    boundary_times = [ts for ts, _ in boundaries]
+    markers = []
+    displays = []
+    parts = by_gap([e for e in events if e.kind not in ('clear', 'pickup')], 1800)
+    for part in parts:
+        chest_maps = {CHESTS[e.name] for e in part if e.kind == 'chest'}
+        opens = [e for e in part if e.kind == 'open' and catalog()[e.name]['kind'] in REGULAR]
+        for wave, _ in display_blocks(opens):
+            displays.append((wave[0].ts, part[0].ts, chest_maps, wave))
+    last_time = last_map = last_session = None
+    last_chest_part = None
+    seen_bosses = set()
+    first_boss_items = None
+    for ts, part_start, chest_maps, wave in sorted(displays, key=lambda row: row[0]):
+        names = {e.name for e in wave}
+        if len(names) < 2:
+            continue
+        maps = set.intersection(*(set(catalog()[name]['sources']) for name in names))
+        if len(maps) != 1:
+            continue
+        mid = int(maps.pop())
+        boss = identify(wave, mid)
+        if chest_maps and mid not in chest_maps and not boss:
+            continue
+        first_items = Counter(e.name for e in wave) if boss == 1 else None
+        i = bisect_right(starts, ts) - 1
+        if i >= 0 and ts <= fights[i][1] + 2100:
+            if fights[i][2] != mid:
+                continue
+            session = fights[i][3]
+        else:
+            # Match the 90-minute break used for recorded fights. Boss five
+            # followed by a fresh first boss also separates adjacent runs. A
+            # reoffer of the same first-boss lots at payout is still one run.
+            restarted = boss == 1 and 5 in seen_bosses and (
+                first_boss_items is None or bool(first_items - first_boss_items))
+            same_run = last_map == mid and ts - last_time <= 5400 and not restarted
+            if boss and mid in chest_maps and last_chest_part not in (None, part_start) and boss in seen_bosses:
+                same_run = False
+            if same_run:
+                crossed = boundaries[bisect_right(boundary_times, last_time):bisect_right(boundary_times, ts)]
+                same_run = all(other_map == mid for _, other_map in crossed)
+            session = last_session if same_run else ts
+        if (mid, session) != (last_map, last_session):
+            seen_bosses.clear()
+            last_chest_part = None
+            first_boss_items = None
+        if mid in chest_maps:
+            last_chest_part = part_start
+        if boss:
+            seen_bosses.add(boss)
+        if boss == 1 and first_boss_items is None:
+            first_boss_items = first_items
+        markers.append((ts, wave[-1].ts, mid, session, 0, ()))
+        last_time, last_map, last_session = ts, mid, session
+    # Prefer the real JCL when the two timestamps coincide.
+    return sorted(markers + list(fights), key=lambda f: f[0])
 
 
 def identify(rows,mid):
@@ -436,6 +508,28 @@ def analyse_session(events, mid, fights=()):
     return battles, incomplete, loose, ranged
 
 
+def previous_battles(events, fights, groups):
+    """Locate a revision-2 anchor in the corrected run using the very same chat events."""
+    owners = {event: key for key, rows in groups.items() for event in rows}
+    previous = defaultdict(list)
+    for (mid, session), rows in raid_sessions(events, fights, auction_maps=False).items():
+        if rows == groups.get(owners.get(rows[0])):
+            continue
+        relocated = defaultdict(set)
+        for event in rows:
+            key = owners.get(event)
+            if key and key[0] == mid and event.kind in ('open', 'clear', 'assign'):
+                for boss in sources(event.name, mid):
+                    relocated[event.ts, boss].add(key)
+        old_fights = [f for f in fights if (f[2], f[3]) == (mid, session)]
+        records, _, _, _ = analyse_session(rows, mid, old_fights)
+        for record in records:
+            keys = relocated[record['opened'], record['boss']]
+            if len(keys) == 1:
+                previous[keys.pop(), record['boss']].append(record)
+    return previous
+
+
 def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
     root=Path(root)
     paths=sorted(root.glob('*/userdata/chat_log/chatlog*.db'))
@@ -457,7 +551,9 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
             context_start = SEASON_START
             events = read_chat(shards,context_start,start-1) + events
         fights=encounters(account/'userdata/combat_logs',account.name.split('@')[0],context_start,now)
-        sessions=sorted(raid_sessions(events,fights).items(),key=lambda entry:entry[1][0].ts)
+        groups=raid_sessions(events,fights)
+        previous=previous_battles(events,fights,groups)
+        sessions=sorted(groups.items(),key=lambda entry:entry[1][0].ts)
         with_auctions={key for key,rows in sessions if any(e.kind in ('open','assign','clear') for e in rows)}
         silent=defaultdict(set)
         for first,end,mid,session,boss,_ in fights:
@@ -478,17 +574,25 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
                 local_sessions.append({'map':mid,'start':rows[0].ts,'records':records,
                                        'incomplete':missing,'unassigned':dict(loose),'ranged':ranged})
             for rec in records:
-                previous=result.get(rec['battle'])
-                if previous is None:
+                predecessors = [r for r in previous[(mid, session), rec['boss']] if
+                                can_replace_previous(rec['opened'], rec['items'], r['opened'], r['items'])]
+                if len(predecessors) == 1 and predecessors[0]['battle'] != rec['battle']:
+                    old = predecessors[0]
+                    rec['previous'] = dict(battle=old['battle'], opened=old['opened'],
+                                           items={n:q for n,q in old['items'].items() if catalog()[n]['kind'] in REGULAR})
+                saved=result.get(rec['battle'])
+                if saved is None:
                     result[rec['battle']]=dict(rec)
                 else:
+                    if 'previous' in rec:
+                        saved.setdefault('previous', rec['previous'])
                     for field in ('items','bonus','inferred'):
-                        previous[field]=dict(Counter(previous[field]) | Counter(rec[field]))
-                    for name in previous['items'].keys() & previous['bonus'].keys():
-                        previous['items'][name]=max(previous['items'][name],previous['bonus'].pop(name))
-                    for name, limit in (*previous['items'].items(), *previous['bonus'].items()):
-                        if previous['inferred'].get(name, 0) <= limit:
-                            previous['inferred'].pop(name, None)
+                        saved[field]=dict(Counter(saved[field]) | Counter(rec[field]))
+                    for name in saved['items'].keys() & saved['bonus'].keys():
+                        saved['items'][name]=max(saved['items'][name],saved['bonus'].pop(name))
+                    for name, limit in (*saved['items'].items(), *saved['bonus'].items()):
+                        if saved['inferred'].get(name, 0) <= limit:
+                            saved['inferred'].pop(name, None)
     return {'battles':sorted(result.values(),key=lambda r:(r['opened'],r['boss'])),
             'checkpoint':max(checkpoint,watermark),'incomplete':incomplete,'unassigned':dict(unassigned),
             'sessions':local_sessions,'combat_only':combat_only}

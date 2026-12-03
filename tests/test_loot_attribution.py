@@ -68,3 +68,63 @@ def test_foreign_map_stops_delayed_attribution():
               (TIME + 800, TIME + 900, 794, TIME + 800, 1, ())]
     groups = raid_sessions([chests, late], fights)
     assert all(late not in rows for rows in groups.values())
+
+
+def test_heroic_auctions_identify_new_raid_before_late_crystal():
+    heroic_loot = ['万箫过竹', '万里逐', '不令戒·悟', '不晓魂归', '元元衣·七秀', '元元衣·万灵', '元元衣·万花']
+    normal_time = TIME
+    heroic_time = TIME + 2 * 86400
+    events = [Event(normal_time - 1, 'chest', '秘境宝藏·普通洛阳之战', '队员', 1)]
+    events.extend(Event(normal_time, 'open', n, '团长', i) for i, n in enumerate(FIFTH))
+    events.extend(Event(heroic_time, 'open', n, '团长', i) for i, n in enumerate(heroic_loot))
+    events.extend([Event(heroic_time + 37, 'open', CRYSTAL, '团长', 21),
+                   Event(heroic_time + 37 + 2542, 'assign', CRYSTAL, '队员', 22)])
+    result = {mid: analyse_session(rows, mid)[0] for (mid, _), rows in raid_sessions(events, []).items()}
+    assert len(result[835]) == len(result[836]) == 1
+    assert result[835][0]['inferred'].get(CRYSTAL, 0) == 0
+    assert (result[836][0]['boss'], result[836][0]['inferred'][CRYSTAL]) == (5, 1)
+    foreign = [(heroic_time - 10, heroic_time + 10, 794, heroic_time - 10, 1, ())]
+    assert all(mid != 836 for mid, _ in raid_sessions(events, foreign))
+
+
+def test_repeated_boss_with_separate_chests_stays_two_raids():
+    events = []
+    for ts in (TIME, TIME + 3600):
+        events.append(Event(ts, 'chest', '秘境宝藏·普通洛阳之战', '队员', 0))
+        events.extend(Event(ts + 1, 'open', n, '团长', i) for i, n in enumerate(FOURTH))
+    groups = raid_sessions(events, [])
+    assert len(groups) == 2
+    assert [analyse_session(rows, mid)[0][0]['opened'] for (mid, _), rows in groups.items()] == [TIME + 1, TIME + 3601]
+
+
+def test_reoffering_first_boss_loot_after_final_boss_does_not_start_another_raid():
+    first = ['候秀项饰', '击明项饰', '合烁项饰', '吼峰项饰']
+    events = [Event(ts, 'open', name, '团长', i)
+              for ts, names in ((TIME, first), (TIME + 600, FIFTH), (TIME + 900, first[:2]))
+              for i, name in enumerate(names)]
+    assert len(raid_sessions(events, [])) == 1
+
+
+def test_rescan_links_the_old_distribution_time_to_the_original_display(tmp_path):
+    path = tmp_path / 'account/userdata/chat_log/chatlog.db'
+    path.parent.mkdir(parents=True)
+    with sqlite3.connect(path) as db:
+        db.execute('CREATE TABLE ChatLog(time,hash,type,talker,text,msg)')
+        def add(ts, channel, who, text):
+            db.execute('INSERT INTO ChatLog VALUES(?,?,?,?,?,?)', (ts, db.total_changes, channel, who, text, ''))
+        def display(ts, names):
+            for name in names:
+                add(ts, 'MSG_ROOM', '团长', f'[房间][团长]：[{name}]开始拍卖')
+        add(TIME, 'MSG_ITEM', '', '队员获得：[秘境宝藏·普通洛阳之战]。')
+        display(TIME + 1, FOURTH)
+        raid = TIME + 2 * 86400
+        display(raid, FOURTH)
+        add(raid + 3600, 'MSG_ITEM', '', '队员获得：[秘境宝藏·普通洛阳之战]。')
+        display(raid + 3601, FIFTH)
+        for i, name in enumerate(FOURTH):
+            add(raid + 3700 + i, 'MSG_ITEM', '', f'分配者将：[{name}]分配给队员。')
+    battles = scan(tmp_path, until=raid + 7200)['battles']
+    assert [b['opened'] for b in battles] == [TIME + 1, raid, raid + 3601]
+    corrected = [b for b in battles if 'previous' in b]
+    assert len(corrected) == 1 and corrected[0]['boss'] == 4
+    assert corrected[0]['opened'] == raid and corrected[0]['previous']['opened'] == raid + 3700

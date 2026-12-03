@@ -1,14 +1,17 @@
 import hashlib
+import json
+import sqlite3
 import time
 from threading import Event
 from unittest.mock import patch
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox, QWidget
 
 from ConfigTools import Config
 from data import LootClient
+from data.LootCatalog import LOOT_REVISION, SEASON_START
 from window.QtLootRates import LootDialog, PRIVACY, local_report, offer_loot
 from test_loot_rates import TIME, app_for, make_logs
 
@@ -80,6 +83,86 @@ def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
         assert not window.send_button.isEnabled() and '没有新的' in window.status.text()
     window.close()
     parent.close()
+    window.deleteLater()
+    parent.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_upgrade_from_903_reuploads_whole_season_after_interrupted_batch(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    app = QApplication.instance() or QApplication([])
+    chat_db = make_logs(tmp_path)
+    opened = [SEASON_START + 1 + i * 7200 for i in range(257)]
+    with sqlite3.connect(chat_db) as db:
+        template = db.execute('SELECT time,hash,type,talker,text,msg FROM ChatLog').fetchall()
+        db.execute('DELETE FROM ChatLog')
+        for stamp in [SEASON_START - 3600, *opened]:
+            db.executemany('INSERT INTO ChatLog VALUES(?,?,?,?,?,?)',
+                           [(stamp + ts - TIME, *fields) for ts, *fields in template])
+
+    settings = tmp_path / 'settings.ini'
+    old_scope = hashlib.sha256(f'{str(tmp_path).casefold()}\n{LootClient.origin()}\n2'.encode()).hexdigest()
+    old_checkpoint = opened[-1] + 900
+    Config(settings, offline=True).saveSettings({'general': {
+        'lootscanscope': old_scope, 'lootscanneduntil': old_checkpoint}})
+    stamp = old_checkpoint + 86400
+    monkeypatch.setattr('data.LootScanner.time.time', lambda: stamp)
+    monkeypatch.setattr('window.QtLootRates.find_recorder_root', lambda _: tmp_path)
+    stats_db = tmp_path / 'stats.db'
+    client = app_for(stats_db).test_client()
+    attempts = []
+
+    def deliver(path, data, key):
+        attempts.append(data)
+        if len(attempts) == 2:
+            raise OSError('模拟第二批中断')
+        response = client.post('/loot/' + path, data=data, content_type='application/json',
+                               headers={'Authorization': 'Bearer ' + key})
+        assert response.status_code == 200
+        return response.get_json()
+
+    monkeypatch.setattr('data.LootClient.post', deliver)
+    first = LootDialog(Config(settings, offline=True))
+    first.scan_button.click()
+    await_job(app, first)
+    preview = list(first.batches)
+    bodies = [json.loads(body) for body in preview]
+    assert [len(body['battles']) for body in bodies] == [256, 1]
+    assert LOOT_REVISION > 2 and all(body['revision'] == LOOT_REVISION for body in bodies)
+    assert [r['opened'] for body in bodies for r in body['battles']] == opened
+    headers = {'Authorization': 'Bearer ' + LootClient.identity(first.config)}
+    for body in bodies:
+        ack = client.post('/loot/upload', json={**body, 'revision': 2}, headers=headers)
+        assert ack.get_json()['newBattles'] == len(body['battles'])
+    first.send_button.click()
+    await_job(app, first)
+    assert '第二批中断' in first.status.text()
+    with sqlite3.connect(stats_db) as db:
+        assert dict(db.execute('SELECT revision,count(*) FROM encounter GROUP BY revision')) == {2: 1, LOOT_REVISION: 256}
+    first.close()
+    saved = Config(settings, offline=True)
+    assert (saved.item['general']['lootscanscope'], saved.item['general']['lootscanneduntil']) == (old_scope, old_checkpoint)
+
+    retry = LootDialog(saved)
+    retry.scan_button.click()
+    await_job(app, retry)
+    assert retry.batches == preview
+    retry.send_button.click()
+    await_job(app, retry)
+    assert '上传完成' in retry.status.text() and attempts == preview + preview
+    saved = Config(settings, offline=True).item['general']
+    assert saved['lootscanscope'] != old_scope and saved['lootscanneduntil'] == stamp
+    with sqlite3.connect(stats_db) as db:
+        assert db.execute('SELECT opened,revision FROM encounter ORDER BY opened').fetchall() == [
+            (t, LOOT_REVISION) for t in opened]
+        assert db.execute('SELECT count(*) FROM credit').fetchone() == (len(opened),)
+    retry.scan_button.click()
+    await_job(app, retry)
+    assert not retry.batches
+    retry.close()
+    first.deleteLater()
+    retry.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_desktop_entry_closes_and_reopens_during_jobs(tmp_path, monkeypatch):

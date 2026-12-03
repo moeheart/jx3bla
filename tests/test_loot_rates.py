@@ -11,7 +11,7 @@ from flask import Flask, request
 
 from ConfigTools import Config
 from data import LootClient
-from data.LootCatalog import SEASON_START, battle_id
+from data.LootCatalog import REGULAR, SEASON_START, battle_id, catalog
 from data.LootScanner import damaged_boss, read_chat, scan
 from serverFunc.LootRates import WEEK, api
 
@@ -118,6 +118,26 @@ def test_local_scan_checkpoint_and_privacy(tmp_path):
         conn.execute('DELETE FROM ChatLog WHERE hash=2')
     partial = scan(tmp_path, until=TIME + 900)
     assert partial['battles'] == [] and partial['incomplete'] == ['突利和顺']
+
+
+def test_prepare_allows_only_a_valid_public_previous_battle(record):
+    mid, boss, opened = (record[k] for k in ('map', 'boss', 'opened'))
+    core = {name: count for name, count in record['items'].items() if catalog()[name]['kind'] in REGULAR}
+
+    def previous(ts, counts):
+        return {'opened': ts, 'items': counts, 'battle': battle_id(mid, boss, ts, counts)}
+
+    old = previous(opened - 120, core)
+    body = LootClient.prepare([dict(record, previous=old, chat=HOST)])[0]
+    assert json.loads(body)['battles'][0]['previous'] == old
+    assert HOST not in body.decode()
+    invalid = [dict(old, chat=HOST), dict(old, battle=HOST),
+               dict(old, items={HOST: 1}), previous(opened - 120, {**core, '泽天陨铁': 1}),
+               previous(opened - 120, {}), previous(opened - 13 * 3600, core),
+               previous(SEASON_START - 1, core)]
+    for value in invalid:
+        with pytest.raises(ValueError):
+            LootClient.prepare([dict(record, previous=value)])
 
 
 def test_gate_stats_quantity_retries_and_expiry(tmp_path, record):

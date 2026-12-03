@@ -9,7 +9,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 from ConfigTools import Config, _identity_lock
 from ServerAddress import FALLBACK_ADDRESS
-from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, sources
+from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, sources, validated_previous
 
 
 def origin():
@@ -66,6 +66,8 @@ def prepare(battles):
                 raise ValueError('掉落清单含有图鉴范围以外的物品或数量')
             entry[field] = dict(items)
         entry['battle'] = battle_id(mid, boss, opened, entry['items'])
+        if 'previous' in row:
+            entry['previous'] = validated_previous(mid, boss, opened, entry['items'], row['previous'])
         public.append(entry)
     return [json.dumps({'revision':LOOT_REVISION, 'battles':public[i:i+256]},ensure_ascii=False,indent=2).encode('utf8')
             for i in range(0,len(public),256)]

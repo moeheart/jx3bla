@@ -4,6 +4,7 @@ from collections import Counter
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
+from typing import NamedTuple
 import json
 import re
 import secrets
@@ -13,7 +14,7 @@ import time
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
 from werkzeug.exceptions import BadRequest, Forbidden, Unauthorized
 
-from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, catalog, expected, fingerprint, regular_counts, sources
+from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, catalog, expected, fingerprint, regular_counts, sources, validated_previous
 
 api=Blueprint('loot_rates',__name__,url_prefix='/loot')
 WEEK=7*86400
@@ -23,6 +24,10 @@ CREATE TABLE IF NOT EXISTS encounter(
  id TEXT PRIMARY KEY, map INTEGER NOT NULL, boss INTEGER NOT NULL, opened INTEGER NOT NULL, core TEXT NOT NULL,
  revision INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS encounter_match ON encounter(map,boss,core,opened);
+CREATE TABLE IF NOT EXISTS encounter_alias(
+ map INTEGER NOT NULL, boss INTEGER NOT NULL, core TEXT NOT NULL, opened INTEGER NOT NULL, encounter TEXT NOT NULL,
+ PRIMARY KEY(map,boss,core,opened));
+CREATE INDEX IF NOT EXISTS encounter_alias_target ON encounter_alias(encounter);
 CREATE TABLE IF NOT EXISTS drop_item(
  encounter TEXT NOT NULL, name TEXT NOT NULL, quantity INTEGER NOT NULL, inferred INTEGER NOT NULL,
  PRIMARY KEY(encounter,name,inferred));
@@ -70,7 +75,8 @@ def body(limit):
 
 
 def validate(row,stamp,revision):
-    if not isinstance(row,dict) or set(row)!={'map','boss','opened','battle','items','bonus','inferred'}:
+    required = {'map','boss','opened','battle','items','bonus','inferred'}
+    if not isinstance(row,dict) or (set(row) != required and not (revision >= 3 and set(row) == required | {'previous'})):
         raise BadRequest('战斗字段有误')
     mid,boss,ts=(row[k] for k in ('map','boss','opened'))
     if any(type(v) is not int for v in (mid,boss,ts)) or mid not in MAPS or not 1<=boss<=len(BOSSES) or not SEASON_START<=ts<=stamp+120:
@@ -86,6 +92,92 @@ def validate(row,stamp,revision):
     if set(row['items']) & set(row['bonus']) or regular_counts(row['items'])!=Counter(expected(mid,boss)):
         raise BadRequest('常规掉落不完整或重复')
     if row['battle']!=battle_id(mid,boss,ts,row['items']):raise BadRequest('战斗标识不一致')
+    if 'previous' in row:
+        try:
+            previous = validated_previous(mid, boss, ts, row['items'], row['previous'])
+        except ValueError as exc:
+            raise BadRequest(str(exc)) from exc
+        if previous['opened'] > stamp + 120:
+            raise BadRequest('旧战斗时间无效')
+
+
+class Encounter(NamedTuple):
+    id: str
+    revision: int
+    core: str
+    opened: int
+
+    def matches(self, core, opened):
+        return self.core == core and abs(self.opened - opened) <= 15
+
+
+def match_encounter(db, mid, boss, core, opened):
+    args = (mid, boss, core, opened - 15, opened + 15, opened)
+    row = db.execute('''SELECT id,revision,core,opened FROM encounter
+                        WHERE map=? AND boss=? AND core=? AND opened BETWEEN ? AND ?
+                        ORDER BY abs(opened-?),id LIMIT 1''', args).fetchone()
+    if not row:
+        row = db.execute('''SELECT e.id,e.revision,e.core,e.opened FROM encounter_alias a
+                            JOIN encounter e ON e.id=a.encounter
+                            WHERE a.map=? AND a.boss=? AND a.core=? AND a.opened BETWEEN ? AND ?
+                            ORDER BY abs(a.opened-?),e.id LIMIT 1''', args).fetchone()
+    return Encounter(*row) if row else None
+
+
+def remember_alias(db, mid, boss, core, opened, encounter):
+    db.execute('INSERT OR IGNORE INTO encounter_alias(map,boss,core,opened,encounter) VALUES(?,?,?,?,?)',
+               (mid, boss, core, opened, encounter))
+
+
+def absorb_previous(db, mid, boss, old, current):
+    """Both identities were already uploaded. Keep the corrected snapshot and all contributors."""
+    db.execute('INSERT OR IGNORE INTO credit(user,encounter) SELECT user,? FROM credit WHERE encounter=?',
+               (current.id, old.id))
+    db.execute('DELETE FROM credit WHERE encounter=?', (old.id,))
+    db.execute('UPDATE encounter_alias SET encounter=? WHERE encounter=?', (current.id, old.id))
+    remember_alias(db, mid, boss, old.core, old.opened, current.id)
+    db.execute('DELETE FROM drop_item WHERE encounter=?', (old.id,))
+    db.execute('DELETE FROM encounter WHERE id=?', (old.id,))
+
+
+def store_encounter(db, record, revision):
+    mid, boss, opened = record['map'], record['boss'], record['opened']
+    core = fingerprint(mid, boss, record['items'])
+    found = match_encounter(db, mid, boss, core, opened)
+    previous = record.get('previous')
+    reanchored = False
+    if previous:
+        old_core = fingerprint(mid, boss, previous['items'])
+        old = match_encounter(db, mid, boss, old_core, previous['opened'])
+        if old and not found:
+            found = old
+            # A new observer may already have uploaded revision 3 using the old anchor.
+            reanchored = old.matches(old_core, previous['opened'])
+        elif old and found.id != old.id and old.revision <= revision and old.matches(old_core, previous['opened']):
+            absorb_previous(db, mid, boss, old, found)
+    encounter = found.id if found else record['battle']
+    if not found:
+        db.execute('INSERT INTO encounter(id,map,boss,opened,core,revision) VALUES(?,?,?,?,?,?)',
+                   (encounter, mid, boss, opened, core, revision))
+    elif revision > found.revision or (reanchored and revision == found.revision):
+        if not found.matches(core, opened):
+            remember_alias(db, mid, boss, found.core, found.opened, encounter)
+            db.execute('UPDATE encounter SET opened=?,core=? WHERE id=?', (opened, core, encounter))
+        db.execute('DELETE FROM drop_item WHERE encounter=?', (encounter,))
+        db.execute('UPDATE encounter SET revision=? WHERE id=?', (revision, encounter))
+    elif revision < found.revision or not found.matches(core, opened):
+        # A replay under a superseded identity still acknowledges this contributor.
+        if previous and revision == found.revision:
+            # Two corrected observations can share a predecessor yet report different anchors.
+            # Remember this association for a later replay that omits its predecessor.
+            remember_alias(db, mid, boss, core, opened, encounter)
+        return encounter, False
+    if previous:
+        remember_alias(db, mid, boss, old_core, previous['opened'], encounter)
+    for field in ('items','bonus','inferred'):
+        db.executemany('INSERT INTO drop_item VALUES(?,?,?,?) ON CONFLICT(encounter,name,inferred) DO UPDATE SET quantity=max(quantity,excluded.quantity)',
+                       ((encounter,n,q,int(field=='inferred')) for n,q in record[field].items()))
+    return encounter, found is None
 
 
 @api.after_request
@@ -119,22 +211,8 @@ def upload():
         if 'revision' not in {col[1] for col in db.execute('PRAGMA table_info(encounter)')}:
             db.execute('ALTER TABLE encounter ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
         for record in rows:
-            mid,boss,ts=record['map'],record['boss'],record['opened']
-            core=fingerprint(mid,boss,record['items'])
-            found=db.execute('SELECT id,revision FROM encounter WHERE map=? AND boss=? AND core=? AND opened BETWEEN ? AND ? ORDER BY abs(opened-?),id LIMIT 1',
-                             (mid,boss,core,ts-15,ts+15,ts)).fetchone()
-            encounter=found[0] if found else record['battle']
-            if not found:
-                db.execute('INSERT INTO encounter(id,map,boss,opened,core,revision) VALUES(?,?,?,?,?,?)',
-                           (encounter,mid,boss,ts,core,revision))
-                created+=1
-            elif revision > found[1]:
-                db.execute('DELETE FROM drop_item WHERE encounter=?', (encounter,))
-                db.execute('UPDATE encounter SET revision=? WHERE id=?', (revision,encounter))
-            if not found or revision >= found[1]:
-                for field in ('items','bonus','inferred'):
-                    db.executemany('INSERT INTO drop_item VALUES(?,?,?,?) ON CONFLICT(encounter,name,inferred) DO UPDATE SET quantity=max(quantity,excluded.quantity)',
-                                   ((encounter,n,q,int(field=='inferred')) for n,q in record[field].items()))
+            encounter, is_new = store_encounter(db, record, revision)
+            created += is_new
             credited+=db.execute('INSERT OR IGNORE INTO credit VALUES(?,?)',(user,encounter)).rowcount
         if credited:
             db.execute('INSERT INTO access VALUES(?,?) ON CONFLICT(user) DO UPDATE SET expires=max(expires,excluded.expires)',(user,stamp+WEEK))
