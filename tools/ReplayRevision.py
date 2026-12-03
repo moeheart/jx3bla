@@ -2,7 +2,7 @@
 from tools.Names import getIDFromMap, getNickToBoss
 
 
-RDPS_ATTRIBUTION_REVISION = 3
+RDPS_ATTRIBUTION_REVISION = 4
 LUOYANG_EFFECTIVE_TIME = 'luoyang-effective-time-20261114'
 RELEASE = 8016008  # parseEdition('8.16.8'); not a new client version.
 MAPS = frozenset(('828', '835', '836'))

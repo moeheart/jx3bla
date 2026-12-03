@@ -264,6 +264,7 @@ class ActorProReplayer(ReplayerBase):
 
         # 记录具体心法的表.
         occDetailList = {}
+        self.lidiProcSources = set()
         for key in self.bld.info.player:
             occDetailList[key] = self.bld.info.player[key].occ
             # 如果是jcl数据，立刻进行心法推断（由于直接从游戏中读取，这个心法推断是准确的）
@@ -285,6 +286,9 @@ class ActorProReplayer(ReplayerBase):
         for event in self.bld.log:
 
             if event.dataType == "Skill":
+
+                if event.id == "24883" and event.scheme == 1 and event.level == 1 and event.target in self.bld.info.npc:
+                    self.lidiProcSources.add(event.caster)
 
                 if self.bossAnalyseName == "未知" and event.target in self.bld.info.npc:
                     targetName = self.bld.info.getName(event.target)
@@ -1606,7 +1610,8 @@ class ActorProReplayer(ReplayerBase):
                                       custom_thps=get_custom_thps(getattr(self, "config", None)),
                                       healing_bounds=(self.startTime, self.finalTime), panel_bounds=panel_bounds,
                                       shield_panels=getattr(self, "panelAttribDict", None),
-                                      collect_recount=getattr(self, "collectRecountCredits", False))
+                                      collect_recount=getattr(self, "collectRecountCredits", False),
+                                      lidi_proc_sources=getattr(self, "lidiProcSources", ()))
 
         timing = getattr(combatTracker, "timing", None)
         sword_starts = {}

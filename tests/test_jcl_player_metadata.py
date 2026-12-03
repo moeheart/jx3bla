@@ -25,8 +25,9 @@ class JclPlayerMetadataTests(unittest.TestCase):
         TEST_TEMP.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=TEST_TEMP) as directory:
             path = Path(directory) / JCL_NAME
+            start = (1, '{true,"Recount::测试_测试服:100:1793664964:0",0}')
             lines = []
-            for index, record in enumerate(records):
+            for index, record in enumerate([start, *records]):
                 kind, payload = record if isinstance(record, tuple) else (4, record)
                 lines.append("%d\t%d\t1793664964\t%d\t%d\t%s" %
                              (index, index, 1000 + index, kind, payload))
@@ -45,12 +46,56 @@ class JclPlayerMetadataTests(unittest.TestCase):
                 self.assertEqual(player.qx, {"5": {"1": "1", "2": "44566", "3": "1"}})
                 self.assertEqual(player.xf, "10389")
 
-    def test_later_nonempty_talent_snapshot_replaces_the_previous_snapshot(self):
+    def test_later_choice_replaces_the_previous_choice_for_the_same_slot(self):
         battle = self.load([WITH_EQUIPMENT, SHUBIAN, EMPTY_TALENTS, NO_TALENTS,
                             OTHER_TALENT, EMPTY_TALENTS, NO_TALENTS])
         player = battle.info.player["100"]
         self.assertEqual(player.qx, {"5": {"1": "3", "2": "39045", "3": "1"}})
         self.assertEqual(player.equip, {"1": {"1": "24", "2": "8", "3": "17561"}})
+
+    def test_merged_segments_keep_the_latest_talent_snapshot_for_the_same_kungfu(self):
+        earlier = self.load([OTHER_TALENT])
+        for record, expected in ((EMPTY_TALENTS, "39045"), (SHUBIAN, "44566")):
+            with self.subTest(record=record):
+                current = self.load([record])
+                self.assertEqual(current.merge(earlier), 0)
+                self.assertEqual(current.info.player["100"].qx["5"]["2"], expected)
+
+    def test_merged_segments_require_a_known_matching_character_and_kungfu_for_talents(self):
+        unknown = "21,0,"
+        for earlier_records, current_record in (
+                ([OTHER_TALENT], EMPTY_TALENTS.replace("tank", "other")),
+                ([OTHER_TALENT], EMPTY_TALENTS.replace("10389", "10390")),
+                ([OTHER_TALENT.replace("21,10389,", unknown)], EMPTY_TALENTS.replace("21,10389,", unknown)),
+                ([WITH_EQUIPMENT, OTHER_TALENT.replace("21,10389,", unknown)], EMPTY_TALENTS)):
+            with self.subTest(earlier=earlier_records, current=current_record):
+                current = self.load([current_record])
+                self.assertEqual(current.merge(self.load(earlier_records)), 0)
+                self.assertEqual(current.info.player["100"].qx, {})
+
+    def test_sparse_and_unknown_kungfu_reports_preserve_known_talent_slots(self):
+        def monk(slots, xinfa=10002):
+            return '{100,"monk",1,%d,18000,{}, {%s}}' % (xinfa, slots)
+
+        first = monk("[6]={1,5933,1}")
+        second_slot = monk("[2]={1,23972,1}")
+        selected = "[6]={4,17750,1}"
+        for updates, expected in (
+                ([second_slot], {"2": "23972", "6": "5933"}),
+                ([monk("[6]={0,0,0}")], {"6": "5933"}),
+                ([monk(selected, xinfa=0)], {"6": "5933"}),
+                ([monk(selected, xinfa=10003)], {"6": "5933"}),
+                ([second_slot, monk(selected)], {"2": "23972", "6": "17750"})):
+            for split in (False, True):
+                with self.subTest(updates=updates, split=split):
+                    if split:
+                        battle = self.load([monk(""), *updates])
+                        self.assertEqual(battle.merge(self.load([first])), 0)
+                    else:
+                        battle = self.load([first, *updates])
+                    player = battle.info.player["100"]
+                    self.assertEqual(player.qxXinfa, "10002")
+                    self.assertEqual({slot: row["2"] for slot, row in player.qx.items()}, expected)
 
     def test_midfight_slots_score_and_gems_survive_late_partial_and_empty_updates(self):
         records = [

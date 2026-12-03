@@ -11,6 +11,7 @@ import unittest
 
 from data.DataContent import OverallData
 from replayer.CombatTracker import CombatTracker
+from tools.Functions import checkOccDetailBySkill
 
 
 MAPS = ("25人普通洛阳之战",)
@@ -19,9 +20,9 @@ PROFILE = {"level": 53, "shieldBase": {school: 6399 for school in
 
 
 class TargetBoostSourceTests(unittest.TestCase):
-    def tracker(self, map_name):
+    def tracker(self, map_name, lidi_proc_sources=()):
         occupations = {"self": "3d", "solar": "1d", "fs": "21d", "fs2": "21d", "fs3": "21d",
-                       "tg": "21t", "monk_a": "1d", "monk_b": "1d",
+                       "tg": "21t", "monk_a": "1t", "monk_b": "1t",
                        "ax": "3d", "tc": "3t", "tc2": "3t"}
         info = OverallData()
         info.map, info.battleTime, info.skill = map_name, 1793577600, {}
@@ -43,7 +44,7 @@ class TargetBoostSourceTests(unittest.TestCase):
                 for source in occupations}
         tracker = CombatTracker(info, history, occupations, {}, {},
                                 {key: {"id": "0", "stack": 0}
-                                 for key in ("zxyz", "qs", "zzm")}, base)
+                                 for key in ("zxyz", "qs", "zzm")}, base, lidi_proc_sources=lidi_proc_sources)
         for counter in tracker.boostCounter.values():
             # Isolate the effect under test from the inferred team buff.
             counter.boost.clear()
@@ -61,6 +62,68 @@ class TargetBoostSourceTests(unittest.TestCase):
     def sources(self, tracker, player="self", target="boss"):
         return {record["source"]: record for record in
                 tracker.boostCounter[player].targetBoost.get(target, {}).values()}
+
+    def test_lidi_requires_xisui_even_when_the_talent_table_is_missing(self):
+        tracker = self.tracker(MAPS[0])
+        self.assertEqual(checkOccDetailBySkill("1", "203", 100), "1")
+        self.assertEqual(checkOccDetailBySkill("1", "24883", 100), "1t")
+        self.assertEqual(checkOccDetailBySkill("1d", "24883", 100), "1d")
+        for identifier in ("201", "202", "203", "24883"):
+            with self.subTest(skill=identifier):
+                hit = self.skill(identifier, "solar")  # 易筋经
+                hit.level = 1
+                tracker.recordSkill(hit)
+                self.assertNotIn("solar", self.sources(tracker))
+        tracker.info.player["solar"].qx = {"6": {"1": "4", "2": "17750", "3": "1"}}
+        tracker.recordSkill(self.skill("203", "solar"))
+        self.assertEqual(self.sources(tracker), {})
+
+    def test_lidi_uses_the_reported_talent_or_defaults_for_missing_data(self):
+        selected = {"1": "4", "2": "17750", "3": "1"}
+        cases = [({}, True), ({"2": {"1": "1", "2": "23972", "3": "1"}}, True),
+                 ({"6": selected}, True), ({"6": {}}, True), ({"6": {"2": "nil"}}, True)]
+        for choice, skill in enumerate(("5933", "17745", "18623"), 1):
+            cases.append(({"6": {"1": str(choice), "2": skill, "3": "1"}}, False))
+        for talents, applies in cases:
+            with self.subTest(talents=talents):
+                tracker = self.tracker(MAPS[0])
+                tracker.info.player["monk_a"].qx = talents
+                tracker.recordSkill(self.skill("201", "monk_a"))
+                tracker.recordSkill(self.skill("202", "monk_b", 2000))
+                tracker.recordSkill(self.skill("203", "solar", 3000))
+                tracker.recordSkill(self.skill("999", "solar", 4000, damage=100000, school="1"))
+                self.assertEqual(set(self.sources(tracker)), {"monk_a", "monk_b"} if applies else {"monk_b"})
+                for table in (tracker.rdpsCast, tracker.mrdpsCast):
+                    self.assertEqual("6,2,566,6" in table["monk_a"].skill, applies)
+                    self.assertGreater(table["monk_b"].skill["6,2,566,6"]["sum"], 0)
+                    self.assertNotIn("6,2,566,6", table["solar"].skill)
+
+    def test_recorded_lidi_proc_sets_its_own_twenty_second_window(self):
+        tracker = self.tracker(MAPS[0], lidi_proc_sources={"monk_a"})
+        tracker.recordSkill(self.skill("203", "monk_a", 1000))
+        self.assertEqual(self.sources(tracker), {})
+        proc = self.skill("24883", "monk_a", 2000)
+        proc.level = 1
+        tracker.recordSkill(proc)
+        tracker.recordSkill(self.skill("203", "monk_a", 21000))
+        tracker.recordSkill(self.skill("203", "monk_b", 21500))
+        self.assertEqual(set(self.sources(tracker)), {"monk_a", "monk_b"})
+        tracker.checkRemoveBuff(22000)
+        self.assertEqual(set(self.sources(tracker)), {"monk_b"})
+        tracker.info.player["monk_a"].qx = {"6": {"1": "2", "2": "17745", "3": "1"}}
+        proc.time = 23000
+        tracker.recordSkill(proc)
+        self.assertEqual(set(self.sources(tracker)), {"monk_b"})
+
+    def test_talent_report_without_kungfu_only_rules_out_identifiable_xisui_choices(self):
+        tracker = self.tracker(MAPS[0])
+        player = tracker.info.player["monk_a"]
+        player.qxXinfa = "0"
+        for choice, skill, applies in ((1, "5933", False), (2, "17745", False), (3, "18623", False),
+                                       (4, "18623", True), (4, "17750", True)):
+            with self.subTest(choice=choice, skill=skill):
+                player.qx = {"6": {"1": str(choice), "2": skill, "3": "1"}}
+                self.assertEqual(tracker.hasLidiTalent("monk_a"), applies)
 
     def test_two_source_window_keeps_independent_refresh_and_expiry(self):
         for map_name in MAPS:

@@ -6,6 +6,16 @@ from tools.LoadData import *
 from tools.Names import *
 from tools.Functions import *
 
+def _merge_talents(previous, reported):
+    """Fill sparse JCL talent slots, keeping the latest identified choice."""
+    merged = previous.copy()
+    for slot, talent in reported.items():
+        skill = str(talent.get("2", "")) if isinstance(talent, dict) else ""
+        if skill.isdecimal() and (skill != "0" or slot not in merged):
+            merged[slot] = talent
+    return merged
+
+
 class RawDataLoader():
     '''
     直接读取数据文件的类。
@@ -201,16 +211,22 @@ class BattleLogData():
                         self.info.sumTime = int(jclItem[5]["3"])
                 elif jclItem[4] == "4":
                     # print("[PlayerTest]", jclItem[5])
-                    self.info.addPlayer(jclItem[5]["1"], jclItem[5]["2"], jclItem[5]["3"], jclItem[5]["4"])
+                    xinfa = jclItem[5]["4"]
+                    self.info.addPlayer(jclItem[5]["1"], jclItem[5]["2"], jclItem[5]["3"], xinfa)
                     player = self.info.player[jclItem[5]["1"]]
-                    if jclItem[5]["4"] not in ("", "0") and player.xf in ("", "0"):
-                        player.xf = player.xinfaCode = jclItem[5]["4"]
-                    if player.xf == jclItem[5]["4"] or jclItem[5]["4"] in ("", "0"):
+                    known_xinfa = xinfa not in ("", "0")
+                    if known_xinfa and player.xf in ("", "0"):
+                        player.xf = player.xinfaCode = xinfa
+                    if player.xf == xinfa or not known_xinfa:
                         player.updateEquipment(jclItem[5].get("5"), jclItem[5].get("6"))
-                        if jclItem[5].get("7"):
-                            player.qx = jclItem[5]["7"]
+                        talents = jclItem[5].get("7")
+                        previous_xinfa = getattr(player, "qxXinfa", None)
+                        if isinstance(talents, dict) and talents and (known_xinfa or previous_xinfa in (None, "", "0")):
+                            previous = player.qx if known_xinfa and xinfa == previous_xinfa else {}
+                            player.qx = _merge_talents(previous, talents)
+                            player.qxXinfa = xinfa
                     else:
-                        player.observeOtherEquipment(jclItem[5]["4"], jclItem[5].get("6"))
+                        player.observeOtherEquipment(xinfa, jclItem[5].get("6"))
                     playerNameDict[player.name] = jclItem[5]["1"]
                 elif jclItem[4] == "8":
                     first = False
@@ -368,6 +384,10 @@ class BattleLogData():
         for key in self.info.player.keys() & bld2.info.player.keys():
             current, earlier = self.info.player[key], bld2.info.player[key]
             if current.name == earlier.name and current.xf == earlier.xf:
+                if current.xf not in ("", "0") and getattr(earlier, "qxXinfa", None) == current.xf:
+                    latest = current.qx if getattr(current, "qxXinfa", None) == current.xf else {}
+                    current.qx = _merge_talents(earlier.qx, latest)
+                    current.qxXinfa = current.xf
                 score, equipment = current.equipScore, current.equip
                 current.equipScore, current.equip = earlier.equipScore, earlier.equip
                 current._changedLoadout = earlier._changedLoadout

@@ -34,12 +34,13 @@ class RevisionReceiptTests(unittest.TestCase):
                 pending.replace(path)
                 self.assertEqual(healing_revision_change(path, old, '835', '史朝义'), 'downgrade')
                 self.assertIsNone(healing_revision_change(path, new, '835', '史朝义'))
+                previous_revision = RDPS_ATTRIBUTION_REVISION - 1
                 previous = copy.deepcopy(new)
                 if 'act' in previous:
-                    previous['act']['rdps']['attributionRevision'] = 2
+                    previous['act']['rdps']['attributionRevision'] = previous_revision
                 else:
-                    previous['overall']['rdpsAttributionRevision'] = 2
-                self.assertEqual(rdps_attribution_revision(previous), 2)
+                    previous['overall']['rdpsAttributionRevision'] = previous_revision
+                self.assertEqual(rdps_attribution_revision(previous), previous_revision)
                 self.assertEqual(healing_revision_change(path, previous, '835', '史朝义'), 'downgrade')
                 pending.write_text(json.dumps(previous), encoding='utf8')
                 pending.replace(path)

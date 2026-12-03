@@ -1589,6 +1589,24 @@ class CombatTracker():
         # print(self.buffRemove)
         # print(self.boostRemove)
 
+    def hasLidiTalent(self, caster):
+        # 洗髓经第六层第四项为立地成佛。缺失或不可读的该层按常用选择推定。
+        player = self.info.player[caster]
+        talents = getattr(player, "qx", None)
+        slot = talents.get("6") if isinstance(talents, dict) else None
+        if not isinstance(slot, dict):
+            return True
+        talent_id = str(slot.get("2", ""))
+        xinfa = getattr(player, "qxXinfa", "10002")
+        if xinfa == "10002":
+            return not talent_id.isdecimal() or talent_id in ("0", "17750")
+        # 未标心法的快照中，明心和不畏为洗髓独有。两心法均有狮啸，洗髓选项为三。
+        if xinfa in ("", "0"):
+            if talent_id == "18623":
+                return str(slot.get("1")) != "3"
+            return talent_id not in ("5933", "17745")
+        return True
+
     def addSourceTargetBoost(self, event, effect_id, duration):
         """Infer an Exclude=0 NPC debuff from its triggering skill.
 
@@ -1821,9 +1839,14 @@ class CombatTracker():
                 self.boostCounter[player].addTargetBoost(event.target, effect_id, boostValue, source, 1, event.time)
                 self.boostRemove[effect_id + event.target] = {"time": event.time + 10000, "target": event.target, "boost": effect_id}
                 self.updateRemoveTime()
-        # elif event.id in ["211", "212", "213"]:  # 立地成佛
-        elif event.id in ["201", "202", "203"]:  # 立地成佛，改为由韦陀献杵触发
-            self.addSourceTargetBoost(event, "2,566,6", 20000)
+        elif event.id in ("201", "202", "203", "24883") and self.occDetailList.get(event.caster) == "1t":
+            # 能读到被动额外命中（24883/1）时，普通韦陀不刷新覆盖。
+            if event.id == "24883":
+                triggered = event.level == 1
+            else:
+                triggered = event.caster not in self.lidiProcSources
+            if triggered and event.scheme == 1 and event.target in self.info.npc and self.hasLidiTalent(event.caster):
+                self.addSourceTargetBoost(event, "2,566,6", 20000)
         elif event.id in ["13050"]:  # 盾飞
             lvl = 1
             # Archived 13540 Lua checks 戍边 (44566/1), not specialization.
@@ -1980,7 +2003,8 @@ class CombatTracker():
                 self.boostRemove[effect_id + bossid] = {"time": event.time + 40000, "target": bossid, "boost": effect_id}
 
     def __init__(self, info, bh, occDetailList, zhenyanInfer, stunCounter, boostPredict, baseAttribDict, boss=None,
-                 custom_thps=None, healing_bounds=None, panel_bounds=None, shield_panels=None, collect_recount=False):
+                 custom_thps=None, healing_bounds=None, panel_bounds=None, shield_panels=None, collect_recount=False,
+                 lidi_proc_sources=()):
         '''
         构造方法，需要读取角色或玩家信息。
         params:
@@ -1994,6 +2018,7 @@ class CombatTracker():
         - TODO 还要扩充装备表，之后应该会整理成一个全的
         '''
         self.info = info
+        self.lidiProcSources = lidi_proc_sources
         self.recountCredits = RecountCredits() if collect_recount else None
         self.healingIntervalRecorder = HealingIntervalRecorder(info, bh, occDetailList, healing_bounds, panel_bounds)
         self.standard_thps = get_thps_config(info.map, boss or getattr(info, "boss", ""))

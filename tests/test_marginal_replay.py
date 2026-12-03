@@ -75,7 +75,8 @@ class MarginalReplayTests(unittest.TestCase):
         self.assertEqual(data["seconds"], 198.277)
         self.assertAlmostEqual(data["benchmarkDps"], 72133.76, delta=.01)
         self.assertAlmostEqual(data["benchmarkDps"], fmean(self.candidate_damage.values()), places=7)
-        self.assertAlmostEqual(data["multiplier"], 1.3603718894, places=8)
+        # P22's 17 recorded Lidi procs (24883/1) set the debuff windows for the per-hit probe.
+        self.assertAlmostEqual(data["multiplier"], 1.3601310656, places=8)
         self.assertAlmostEqual(sum(row["sum"] for row in tracker.rdps["player"].values()), 255052904, delta=1e-5)
         # Full-coefficient counterfactual replay, independently obtained with
         # docs/9.0/整人移除回放实验.py, on unscaled traces and fixed raid actions.
@@ -108,7 +109,7 @@ class MarginalReplayTests(unittest.TestCase):
         old_strength = data['teamDps'] / len(self.ids)
         pure = [q for q in self.dps if not self.tracker.marginalStats.support[q]]
         self.assertEqual(len(pure), 12)
-        for scaled, expected_reversals, expected_mae in ((True, 60, 20374.68), (False, 35, 5091.72)):
+        for scaled, expected_reversals, expected_mae in ((True, 64, 20374.90), (False, 42, 5091.96)):
             errors = []
             reversals = 0
             correct_first = 0

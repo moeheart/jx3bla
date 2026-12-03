@@ -191,9 +191,9 @@ class LibraryTests(unittest.TestCase):
     def test_earlier_rdps_attribution_is_recomputed_with_notes_preserved(self):
         from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
         self.result.potList = [['队友', '2h', 3, '首领', '手动批注', [], 0]]
-        # The shipped 9.0.1 marks attribution revision 2. An rDPS-only
+        # 9.0.1 used revision 2 and 9.0.4 used revision 3. An rDPS-only
         # replay must also be recalculated when its original JCL is opened.
-        for metadata in ({}, {'attributionRevision': 2}):
+        for metadata in ({}, {'attributionRevision': 2}, {'attributionRevision': 3}):
             self.result.combatTracker = {'rdps': {'player': {}, **metadata}}
             self.library.save(self.path, self.stamp, 'v', self.result, self.session)
             self.assertNotIn(self.path, self.library.summaries(self.root, {self.path: self.stamp}, 'v'))

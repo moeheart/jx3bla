@@ -1064,7 +1064,7 @@ def checkOccDetailBySkill(default, skillID, damage):
         return '5h'
     elif skillID in ["2572"]:
         return '1d'
-    elif skillID in ["2589", "246", "15195"]:
+    elif skillID in ["2589", "246", "15195"] or (default == '1' and skillID == '24883'):
         return '1t'
     elif skillID in ["3979", "26916", "6735"]:
         return '10d'
