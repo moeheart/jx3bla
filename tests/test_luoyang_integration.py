@@ -41,6 +41,7 @@ class EncounterTests(unittest.TestCase):
 
     def test_hit_target_aliases_are_only_consulted_until_the_boss_is_known(self):
         from data.BattleLogData import BattleLogData
+        from data.DataContent import SingleDataSkill
         from replayer.ActorReplayPro import ActorProReplayer
         from tools.ValidateLuoyang import make_config, ValidationWindow
 
@@ -54,8 +55,12 @@ class EncounterTests(unittest.TestCase):
                 for time, name in enumerate(('无关目标', '張法雷', '李倓'), start=1):
                     target = str(time)
                     bld.info.addNPC(target, name)
-                    bld.log.append(SimpleNamespace(dataType='Skill', time=time * 1000,
-                                                   target=target, caster='player'))
+                    hit = SingleDataSkill()
+                    hit.setByJcl([0, time * 16, bld.info.battleTime + time, time * 1000, 21, {
+                        '1': 'player', '2': target, '4': '1', '5': '16', '6': '1',
+                        '9': {'0': '1', '13': '1'},
+                    }])
+                    bld.log.append(hit)
                 actor = ActorProReplayer(make_config(), ['log', 0, 1], '',
                                          {'log': bld}, ValidationWindow())
                 with patch.object(bld.info, 'getName', wraps=bld.info.getName) as get_name:
