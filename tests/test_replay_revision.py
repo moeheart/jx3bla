@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import test_luoyang_heroic_upload as fixtures
 from tools.RecordQuality import get_record_quality, load_record_quality, invalidate_quality_cache
@@ -17,6 +17,28 @@ class RevisionReceiptTests(unittest.TestCase):
     battle=fixtures.HeroicUploadTests.battle
     replay=fixtures.HeroicUploadTests.replay
     _upload=fixtures.HeroicUploadTests._upload
+
+    def test_upload_comparison_reads_latest_file_when_stat_signature_repeats(self):
+        from tools.HealingRank import healing_revision_change, stored_web_metrics
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'report'
+            for kind in ('team', 'personal'):
+                def report(revision):
+                    if kind == 'team':
+                        return {'act': {'rdps': {'attributionRevision': revision}}}
+                    return {'overall': {'rdpsAttributionRevision': revision}}
+                with self.subTest(kind=kind):
+                    path.write_text(json.dumps(report(4)), encoding='utf8')
+                    identity = path.stat()
+                    stored_web_metrics(path, '828', '田承嗣')
+                    for revision in (5, 6):
+                        pending = path.with_suffix('.next')
+                        pending.write_text(json.dumps(report(revision)), encoding='utf8')
+                        pending.replace(path)
+                        # Linux can reuse an inode and timestamps for same-size atomic replacements.
+                        with patch('tools.HealingRank.os.stat', return_value=identity):
+                            self.assertIsNone(healing_revision_change(path, report(revision), '828', '田承嗣'))
+                            self.assertEqual(healing_revision_change(path, report(revision - 1), '828', '田承嗣'), 'downgrade')
 
     def test_rdps_revision_upgrades_team_and_personal_reports_once(self):
         from tools.HealingRank import healing_revision_change

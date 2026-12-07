@@ -168,8 +168,7 @@ def _marginal_scores(data):
     return tuple(0 if any(row[i] is not None for row in values) else None for i in (0, 1))
 
 
-@lru_cache(maxsize=4096)
-def _read_scores(path, signature, map_name, boss):
+def _read_scores(path, map_name, boss):
     with open(path, encoding="utf-8-sig") as stream:
         data = parse_statistics(stream.read())
     if "act" in data:
@@ -183,11 +182,18 @@ def _read_scores(path, signature, map_name, boss):
             timing_revision, _has_segment_scores(data, map_name, boss))
 
 
-def _stored_metrics(path, map_name, boss):
+@lru_cache(maxsize=4096)
+def _cached_scores(path, signature, map_name, boss):
+    return _read_scores(path, map_name, boss)
+
+
+def _stored_metrics(path, map_name, boss, *, cached=True):
     try:
+        if not cached:
+            return _read_scores(path, map_name, boss)
         stat = os.stat(path)
-        return _read_scores(os.path.abspath(path), (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size),
-                            map_name, boss)
+        return _cached_scores(os.path.abspath(path), (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size),
+                              map_name, boss)
     except (OSError, UnicodeError, ValueError, SyntaxError):
         return None, None, None, None, None, None, False, 1, 0, False
 
@@ -203,7 +209,10 @@ def stored_marginal_scores(path, map_name, boss):
 
 
 def healing_revision_change(path, incoming, map_name, boss):
-    _, old_window, old_panel, inner, outer, complete, sword, rdps, timing_revision, segments = _stored_metrics(path, map_name, boss)
+    # A replacement decision must use the stored report even when rapid atomic
+    # writes recycle an inode within the same filesystem timestamp tick.
+    _, old_window, old_panel, inner, outer, complete, sword, rdps, timing_revision, segments = _stored_metrics(
+        path, map_name, boss, cached=False)
     incoming_complete = not rhps_absorb_only(incoming)
     old = (timing_revision, old_window if old_window is not None else 1, old_panel or 1,
            inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword, rdps, segments)
