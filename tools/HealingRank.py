@@ -7,7 +7,7 @@ from functools import lru_cache
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 from tools.RecordQuality import parse_statistics, rhps_absorb_only
-from tools.ReplayRevision import rdps_attribution_revision
+from tools.ReplayRevision import SWORD_ANALYSIS_REVISION, rdps_attribution_revision
 
 
 def axis_group(map_name, boss, revision=THPS_MODEL_REVISION):
@@ -114,11 +114,12 @@ def sword_healing_encounter(map_name, boss):
     return boss == "田承嗣" and get_thps_config(map_name, boss) is not None
 
 
-def _has_sword_analysis(data, map_name, boss):
+def _sword_revision(data, map_name, boss):
     if not sword_healing_encounter(map_name, boss):
-        return False
+        return 0
     metric = (_fields(data.get("act")).get("rhps") if "act" in data else data.get("healer"))
-    return _fields(metric).get("swordAnalysisRevision") == 1
+    revision = _fields(metric).get("swordAnalysisRevision")
+    return revision if type(revision) is int and 1 <= revision <= SWORD_ANALYSIS_REVISION else 0
 
 
 def rhps_revision(data):
@@ -178,7 +179,7 @@ def _read_scores(path, signature, map_name, boss):
         timing, timing_revision = recorded_standard_thps(data, map_name, boss)
         window = rhps_revision(data)
     return (timing, window, panel_revision(data), *_marginal_scores(data),
-            not rhps_absorb_only(data), _has_sword_analysis(data, map_name, boss), rdps_attribution_revision(data),
+            not rhps_absorb_only(data), _sword_revision(data, map_name, boss), rdps_attribution_revision(data),
             timing_revision, _has_segment_scores(data, map_name, boss))
 
 
@@ -208,7 +209,7 @@ def healing_revision_change(path, incoming, map_name, boss):
            inner is not None, outer is not None, complete if old_window is not None else incoming_complete, sword, rdps, segments)
     new = (*healing_capabilities(incoming, map_name, boss), panel_revision(incoming),
            *(v is not None for v in _marginal_scores(incoming)), incoming_complete,
-           _has_sword_analysis(incoming, map_name, boss), rdps_attribution_revision(incoming),
+           _sword_revision(incoming, map_name, boss), rdps_attribution_revision(incoming),
            _has_segment_scores(incoming, map_name, boss))
     if any(a > b for a, b in zip(old, new)):
         return "downgrade"

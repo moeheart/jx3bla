@@ -72,6 +72,25 @@ class HeroicFirstThreeTests(unittest.TestCase):
         self.assertEqual([row["duration"] for row in replay.detail["swords"]], [2, 2])
         self.assertTrue(all(row["killed"] for row in replay.detail["swords"]))
 
+    def test_carrier_call_recovered_from_matching_pressure_preserves_control_union(self):
+        replay = encounter(TianChengsiReplayer, {"boss": ("139382", "田承嗣"), "s2": ("141799", "天陨巨剑")})
+        events = [event("Buff", 2000, id="34329", caster="boss", target="q", stack=1),
+                  event("Scene", 3000, id="s2", enter=1),
+                  event("Skill", 3100, id="46438", caster="boss", target="q", damage=500),
+                  event("Skill", 3600, id="46438", caster="boss", target="q", damage=500),
+                  event("Death", 5000, id="s2"),
+                  event("Buff", 5010, id="34329", caster="boss", target="q", stack=0),
+                  event("Buff", 5050, id="34866", caster="boss", target="q", stack=0, delete="true")]
+        replay.bld.log = events
+        replay.initBattle()
+        for row in events:
+            replay.analyseSecondStage(row)
+        finish(replay)
+        calls = [c for c in replay.detail["mechanics"] if c["id"] == "34866"]
+        self.assertEqual([(c["playerID"], c["start"], c["end"]) for c in calls], [("q", 3100, 5050)])
+        self.assertEqual(replay.statDict["q"]["swordCalls"], 1)
+        self.assertEqual(replay.stunCounter["q"].buffTimeIntegral(), 3050)
+
     def test_heroic_tian_carrier_buff_counts_second_sword_and_merges_control(self):
         replay = encounter(TianChengsiReplayer, {"boss": ("139382", "田承嗣")})
         for time, player, skill, stack in ((2000, "p", "34329", 1), (3000, "p", "34866", 1),

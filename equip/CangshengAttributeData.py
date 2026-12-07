@@ -11,6 +11,7 @@ import re
 
 from tools.Attribute import ATTRIB_TYPE, COEFF50, CURRENT_GAME_EDITION
 from tools.Functions import getOccType, haste_coefficient
+from tools.Names import MAP_TRADITIONAL, getIDFromMap
 
 RESOURCE_ROOT = Path(__file__).parent / 'resources' / 'cangshengtf'
 SCHOOLS = {1: 'Physics', 2: 'Solar', 3: 'Lunar', 4: 'Neutral', 5: 'Poison'}
@@ -53,21 +54,28 @@ def get_profile(occ):
     return profiles[occ]
 
 
-@lru_cache(maxsize=1)
-def npc_data():
-    return json.loads((RESOURCE_ROOT / 'luoyang_npc_defense.json').read_text(encoding='utf-8'))
+NPC_PROFILE_FILES = {
+    '828': 'luoyang_ten_npc_defense.json',
+    '835': 'luoyang_npc_defense.json',
+    '836': 'luoyang_heroic_npc_defense.json',
+}
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=3)
+def npc_data(map_id='835'):
+    return json.loads((RESOURCE_ROOT / NPC_PROFILE_FILES[map_id]).read_text(encoding='utf-8'))
+
+
 def heroic_npc_data():
-    return json.loads((RESOURCE_ROOT / 'luoyang_heroic_npc_defense.json').read_text(encoding='utf-8'))
+    return npc_data('836')
 
 
 def get_target_profiles(info):
-    data = heroic_npc_data() if info.map == '25人英雄洛阳之战' else npc_data()
-    if info.map != data['map']:
+    map_name = str(info.map)
+    map_id = map_name if map_name in NPC_PROFILE_FILES else getIDFromMap(MAP_TRADITIONAL.get(map_name, map_name))
+    if map_id not in NPC_PROFILE_FILES:
         return {}
-    rows = data['profiles']
+    rows = npc_data(map_id)['profiles']
 
     def complete(profile):
         level = profile.get('level')

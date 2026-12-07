@@ -75,13 +75,15 @@ class MarginalReplayTests(unittest.TestCase):
         self.assertEqual(data["seconds"], 198.277)
         self.assertAlmostEqual(data["benchmarkDps"], 72133.76, delta=.01)
         self.assertAlmostEqual(data["benchmarkDps"], fmean(self.candidate_damage.values()), places=7)
-        # P22's 17 recorded Lidi procs (24883/1) set the debuff windows for the per-hit probe.
-        self.assertAlmostEqual(data["multiplier"], 1.3601310656, places=8)
+        # Independent per-hit probe includes the 100-stack tank/healer opening grants
+        # and P22's 17 recorded Lidi procs (24883/1).
+        self.assertAlmostEqual(data["multiplier"], 1.3593042196, places=8)
         self.assertAlmostEqual(sum(row["sum"] for row in tracker.rdps["player"].values()), 255052904, delta=1e-5)
         # Full-coefficient counterfactual replay, independently obtained with
         # docs/9.0/整人移除回放实验.py, on unscaled traces and fixed raid actions.
-        for i, inner, outer, net in ((5, 42774.77, 44939.07, 27194.70), (10, 86171.08, 86171.08, -14037.32),
-                                     (15, 86086.43, 89916.98, -17783.22), (23, 73738.54, 77914.24, -5780.48)):
+        for i, inner, outer, net in ((5, 42774.77, 44939.07, 27194.70), (22, 57988.71, 60745.74, 11388.02),
+                                     (10, 86171.08, 86171.08, -14037.32),
+                                     (15, 86097.76, 89928.31, -17794.55), (23, 73787.39, 77963.08, -5829.32)):
             with self.subTest(member=i):
                 row = players[self.ids[i - 1]]
                 self.assertAlmostEqual(row["innerDps"], inner, delta=.01)
@@ -109,7 +111,7 @@ class MarginalReplayTests(unittest.TestCase):
         old_strength = data['teamDps'] / len(self.ids)
         pure = [q for q in self.dps if not self.tracker.marginalStats.support[q]]
         self.assertEqual(len(pure), 12)
-        for scaled, expected_reversals, expected_mae in ((True, 64, 20374.90), (False, 42, 5091.96)):
+        for scaled, expected_reversals, expected_mae in ((True, 46, 20374.88), (False, 30, 5091.96)):
             errors = []
             reversals = 0
             correct_first = 0

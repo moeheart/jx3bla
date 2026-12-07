@@ -26,6 +26,42 @@ class HealerReplay(ReplayerBase):
     gcdChannelShells = ()
     gcdChannelImmediate = False
 
+    def raidBoostStats(self, effect_id):
+        """Measure the raid's maintained buff using the same stack history as rDPS."""
+        start, end = self.startTime, self.finalTime
+        bad_periods = IntervalCounter(start, end)
+        bad_periods.recordLog(self.bh.badPeriodDpsLog)
+        raid_excluded = bad_periods.export()
+
+        def in_window(counter):
+            # The boss history can extend past the killing blow used by the personal replay.
+            bounded = BuffCounter(counter.buffid, start, end)
+            bounded.setState(start, counter.checkState(start))
+            bounded.log.extend([t, value] for t, value in counter.log if start < t < end)
+            return bounded
+
+        eligible_ms = covered_ms = stack_ms = observed_stacks = 0
+        for player, presence in self.battleDict.items():
+            presence = in_window(presence)
+            excluded = raid_excluded
+            # The existing player-time convention allows brief gaps in combat flags.
+            if presence.sumTime(excluded) - presence.buffTimeIntegral(excluded) >= 8000:
+                mask = IntervalCounter(self.startTime, self.finalTime)
+                mask.recordLog(excluded)
+                mask.recordLog([(time, int(not active)) for time, active in presence.log])
+                excluded = mask.export()
+            eligible_ms += presence.sumTime(excluded)
+            counter = self.act.boostCounter[player].boostCover.get(effect_id)
+            if counter is None:
+                continue
+            counter = in_window(counter)
+            stack_ms += counter.buffTimeIntegral(excluded)
+            observed_stacks += counter.averageStack()
+            covered_ms += counter.buffTimeIntegral(excluded, presence_only=True)
+        return {"cover": roundCent(stack_ms / eligible_ms) if eligible_ms else 0,
+                "coverAll": roundCent(covered_ms / eligible_ms) if eligible_ms else 0,
+                "stack": roundCent(safe_divide(observed_stacks, len(self.battleDict)), 2)}
+
     def channelUseStats(self, casts):
         """Count starts and pulses independently, using the healer's valid periods."""
         exclusions = self.bh.badPeriodHealerLog

@@ -114,7 +114,8 @@ class BattleViewTests(unittest.TestCase):
         actor.detail['boss'] = '田承嗣'
         rows = actor.combatTracker['rhps']['player']
         rows['environment'] = dict(name='*团队增益', hps=20)
-        rows['s2'] = dict(name='*云裳乙（剑2）', hps=800, swordNumber=2)
+        rows['s2'] = dict(name='*云裳乙（剑2）', hps=800, swordNumber=2,
+                          swordTarget='123', swordStartEvidence='pressure')
         view = self.view(actor)
         view.tabs.setCurrentIndex(2)
         view.combat_selector.setCurrentIndex(view.combat_selector.findData('rhps'))
@@ -122,6 +123,7 @@ class BattleViewTests(unittest.TestCase):
         self.assertEqual([r[0] for r in cells(view.combat_table)], ['云裳乙', '*团队增益'])
         view.combat_swords.group.button(2).click()
         self.assertEqual([r[0] for r in cells(view.combat_table)], ['云裳乙'])
+        self.assertIn('起点按首次压剑受伤推定', view.combat_detail_for.text())
         actor.detail['boss'] = '史朝义'
         other = self.view(actor)
         other.tabs.setCurrentIndex(2)
@@ -366,11 +368,21 @@ class BattleViewTests(unittest.TestCase):
         view.open_player('花间甲')
         self.assertIn('本次未记录该玩家装备，属性采用估算',view.equipment_summary.text())
         incomplete = fixture()
-        incomplete.attributeStatus = {'status':'incomplete', 'targetProfileUnavailable':True}
+        incomplete.attributeStatus = {'status':'incomplete', 'targetProfileUnavailable':True,
+                                      'estimatedPlayers': {'234': {}}}
+        for metric in ('rdps', 'mrdps', 'ndps'):
+            incomplete.combatTracker[metric] = {
+                'player': {'234': {'name': '花间甲', 'occ': '2d', 'dps': 900, 'sum': 9000}}}
         incomplete.displayRanks = {'花间甲': {'scope': 'logs', 'metric': 'rdps', 'basis': 'unavailable'}}
         other = self.view(incomplete)
         self.assertEqual(cells(other.team_table)[0][2], '—')
         self.assertIn('无法归因', cells(other.team_table)[0])
+        other.tabs.setCurrentIndex(2)
+        for metric in ('rdps', 'mrdps'):
+            other.combat_selector.setCurrentIndex(other.combat_selector.findData(metric))
+            self.assertEqual(cells(other.combat_table), [])
+        other.combat_selector.setCurrentIndex(other.combat_selector.findData('ndps'))
+        self.assertEqual(cells(other.combat_table)[0][0], '花间甲')
 
     def test_left_turn_skill_card_and_details_separate_casts_ticks_stacks_and_coverage(self):
         from PySide6.QtWidgets import QWidget, QVBoxLayout
@@ -384,7 +396,7 @@ class BattleViewTests(unittest.TestCase):
         self.assertTrue(any(c[0].startswith('回雪飘摇 ×2\n7跳') for c in view.skill_table.model().cards))
         card, _, tooltip = next(c for c in view.skill_table.model().cards if c[0].startswith('左旋右转'))
         self.assertIn('左旋右转 ×5', card)
-        self.assertIn('覆盖 83%', card)
+        self.assertIn('覆盖 82.87%', card)
         self.assertIn('全程平均层数  46.48', tooltip)
         details = QWidget()
         self.addCleanup(details.deleteLater)
@@ -392,9 +404,9 @@ class BattleViewTests(unittest.TestCase):
         metrics = {r[1]: r[2] for r in cells(details.findChild(QTableView)) if r[0] == '左旋右转'}
         self.assertEqual(metrics['治疗结算次数'], '532')
         self.assertEqual(metrics['运功次数'], '5')
-        self.assertEqual(metrics['覆盖率'], '83%')
+        self.assertEqual(metrics['覆盖率'], '82.87%')
         self.assertEqual(metrics['全程平均层数'], '46.48')
-        self.assertEqual(metrics['非零记录平均层数'], '57')
+        self.assertEqual(metrics['队员记录平均层数'], '57')
         skills['zxyz'] = {'num': 532, 'cover': .25}
         old = self.view(actor)
         old.open_player('云裳乙')
@@ -402,6 +414,47 @@ class BattleViewTests(unittest.TestCase):
         self.assertIn('全程平均层数 0.25', card)
         self.assertNotIn('×', card)
         self.assertNotIn('%', card)
+
+    def test_stacking_healer_buff_cards_use_presence_for_coverage_and_preserve_rank_fields(self):
+        from PySide6.QtWidgets import QWidget, QVBoxLayout
+        actor = fixture()
+        person = actor.occResult['云裳乙']
+        for group in ('qiusu', 'zzm', 'piaohuang', 'xwgd'):
+            person['result']['skill'][group] = {'cover': 94.5589, 'coverAll': .947, 'stack': 100}
+            person['rank'][group] = {'cover': {'percent': 53, 'num': 21}, 'coverAll': {'percent': 82, 'num': 37}}
+        view = self.view(actor)
+        view.open_player('云裳乙')
+        details = QWidget()
+        self.addCleanup(details.deleteLater)
+        view._skills(QVBoxLayout(details))
+        table = cells(details.findChild(QTableView))
+        for name in ('秋肃', '庄周梦', '飘黄', '仙王蛊鼎'):
+            with self.subTest(name=name):
+                card, _, tip = next(c for c in view.skill_table.model().cards if c[0].startswith(name))
+                self.assertIn('覆盖 94.7%', card)
+                self.assertIn('全程平均层数  94.56 · 线上第 53 百分位，样本 21 人', tip)
+                self.assertIn('覆盖率  94.7% · 线上第 82 百分位，样本 37 人', tip)
+                metrics = {r[1]: r[2] for r in table if r[0] == name}
+                self.assertEqual(metrics, {'全程平均层数': '94.56', '覆盖率': '94.7%', '队员记录平均层数': '100'})
+
+    def test_boost_source_table_displays_percentage_up_to_one_stack_and_stacks_above(self):
+        from PySide6.QtCore import Qt
+        actor = fixture()
+        sources = {'零': 0, '半程': .5, '接近全程': .99999, '全程': 1, '多层': 1.25, '秋肃': 94.5589, '缺记录': -1}
+        player = {'name': '花间甲', 'occ': '2d', 'dps': 900, 'sum': 9000,
+                  'namedSource': {n: {'sum': 0, 'cover': v} for n, v in sources.items()}}
+        player['namedSource']['短时百层'] = {'sum': 0, 'cover': .5, 'uptime': .005}
+        actor.combatTracker['rdps'] = actor.combatTracker['mrdps'] = {'player': {'p': player}}
+        view = self.view(actor)
+        view.tabs.setCurrentIndex(2)
+        for metric in ('rdps', 'mrdps'):
+            with self.subTest(metric=metric):
+                view.combat_selector.setCurrentIndex(view.combat_selector.findData(metric))
+                model = view.combat_targets.model()
+                self.assertEqual(model.headerData(4, Qt.Orientation.Horizontal), '覆盖率 / 平均层数')
+                self.assertEqual({r[0]: r[4] for r in cells(view.combat_targets)}, {
+                    '零': '0%', '半程': '50%', '接近全程': '99.99%', '全程': '100%',
+                    '多层': '1.25 层', '秋肃': '94.56 层', '缺记录': '—', '短时百层': '0.5%'})
 
     def test_personal_metric_hover_uses_each_recorded_group_and_original_field(self):
         from PySide6.QtCore import Qt

@@ -109,6 +109,30 @@ class HeroicDefenseTests(unittest.TestCase):
         self.assertEqual(heroic['139360']['shieldBase']['Physics'], 6592)
         self.assertEqual(get_target_profiles(NS(map='10人普通洛阳之战', npc=npcs)), {})
 
+    def test_ten_player_profiles_are_reproducible_and_route_by_map_and_template(self):
+        source = ROOT / 'docs/160/evidence/ten10082/sNpcTemplate.tab'
+        data = npc_data('828')
+        self.assertEqual(verify(data, source)['allProfiles'], 110)
+        runtime = ROOT / 'equip/resources/cangshengtf/luoyang_ten_npc_defense.json'
+        manifest = json.loads((runtime.parent / 'source_manifest.json').read_text(encoding='utf-8'))
+        row = next(row for row in manifest['files'] if row['name'] == runtime.name)
+        self.assertEqual(row['sha256'], hashlib.sha256(runtime.read_bytes()).hexdigest())
+
+        # Same boss name at other difficulties, known add with unequal defenses,
+        # real template with absent defenses, and a completely unknown template.
+        ids = ('139113', '139329', '139382', '138379', '138377', 'unknown')
+        npcs = {key: NS(templateID=key) for key in ids}
+        for alias in ('洛阳之战', '10人普通洛阳之战', '洛陽之戰', '10人普通洛陽之戰', 828, '828'):
+            with self.subTest(map=alias):
+                profiles = get_target_profiles(NS(map=alias, npc=npcs))
+                self.assertEqual(set(profiles), {'139113', '138379'})
+                self.assertEqual(profiles['139113']['shieldBase']['Physics'], 3841)
+                self.assertEqual(profiles['138379']['shieldBase']['Physics'], 28)
+                self.assertEqual(profiles['138379']['shieldBase']['Solar'], 3)
+        self.assertEqual(set(get_target_profiles(NS(map='835', npc=npcs))), {'139329'})
+        self.assertEqual(set(get_target_profiles(NS(map='836', npc=npcs))), {'139382'})
+        self.assertFalse(get_target_profiles(NS(map='其他副本', npc=npcs)))
+
 
 class HeroicSelectionTests(unittest.TestCase):
     def test_anonymous_fifth_boss_attempt_stays_in_heroic_batch(self):

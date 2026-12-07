@@ -101,9 +101,7 @@ class LingSuWindow(HealerDisplayWindow):
         info1Displayer.setSingle("int", "七情数量", "qqhh", "num")
         info1Displayer.setSingle("int", "七情HPS", "qqhh", "HPS")
         # info1Displayer.setSingle("int", "飘黄施展", "general", "PiaohuangAllNum")
-        info1Displayer.setSingle("percent", "飘黄覆盖率", "piaohuang", "cover")
-        info1Displayer.setSingle("digit2", "飘黄层数", "piaohuang", "stack")
-        info1Displayer.setSingle("percent", "飘黄存在", "piaohuang", "coverAll")
+        info1Displayer.setStackedBuff("piaohuang", "飘黄")
         info1Displayer.export_text(frame5, 6)
 
         info2Displayer = SingleSkillDisplayer(self.result["skill"], self.rank)

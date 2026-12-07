@@ -3,7 +3,7 @@
 
 from Constants import *
 from tools.Attribute import *
-from math import ceil
+from math import ceil, isfinite
 
 
 def haste_coefficient(rating, bonus=0, unlimited=0):
@@ -497,12 +497,13 @@ class BuffCounter():
         # print("[AverageStack]", sum, num, res, self.log)
         return res
 
-    def buffTimeIntegral(self, exclude=[]):
+    def buffTimeIntegral(self, exclude=[], *, presence_only=False):
         '''
         获取全程buff层数对时间的积分.
         这个方法可以用于计算覆盖率、平均层数等.
         params:
         - exclude: 不参与记录的时间段，同样用log形式表示.
+        - presence_only: 只累计至少有一层的时间，用于计算实际覆盖率.
         returns:
         - time: 积分结果.
         '''
@@ -531,7 +532,7 @@ class BuffCounter():
                 if not excluding:
                     sumTime += lastStack * (timeX - lastTime)
                 lastTime = timeX
-                lastStack = valueX
+                lastStack = int(valueX > 0) if presence_only else valueX
                 i += 1
             else:
                 if not excluding:
@@ -922,6 +923,16 @@ def parseCent(num, digit=2):
         return "%s.%s" % (n1, n2)
     else:
         return "%s" % n1
+
+
+def format_boost_coverage(average_stacks, uptime=None):
+    """Show time with the effect for low averages, or average layers above one."""
+    if type(average_stacks) not in (int, float) or not isfinite(average_stacks) or average_stacks < 0:
+        return None
+    if average_stacks <= 1:
+        coverage = uptime if type(uptime) in (int, float) and 0 <= uptime <= 1 else average_stacks
+        return parseCent(coverage).rstrip('0').rstrip('.') + '%'
+    return f'{average_stacks:.2f}'.rstrip('0').rstrip('.') + ' 层'
 
 def countCluster(teamLog, teamLastTime, event):
     '''

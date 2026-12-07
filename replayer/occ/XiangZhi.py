@@ -155,9 +155,7 @@ class XiangZhiProWindow(HealerDisplayWindow):
         info1Displayer.setSingle("int", "相依数量", "xiangyi", "num")
         info1Displayer.setSingle("int", "相依HPS", "xiangyi", "HPS")
         # info1Displayer.setDouble("rate", "暗香次数", "meihua", "anxiangNum", "anxiangNumPerSec")
-        info1Displayer.setSingle("percent", "庄周梦覆盖", "zzm", "cover")
-        info1Displayer.setSingle("digit2", "庄周梦层数", "zzm", "stack")
-        info1Displayer.setSingle("percent", "庄周梦存在", "zzm", "coverAll")
+        info1Displayer.setStackedBuff("zzm", "庄周梦")
         info1Displayer.export_text(frame5, 6)
 
         info2Displayer = SingleSkillDisplayer(self.result["skill"], self.rank)
@@ -453,14 +451,10 @@ class XiangZhiProReplayer(HealerReplay):
         xySkill = SkillHealCounter("21321", self.startTime, self.finalTime, self.haste, exclude=self.bossBh.badPeriodHealerLog)  # 相依
         jueOverallCounter = BuffCounter("9463", self.startTime, self.finalTime)  # 角的全局覆盖
 
-        zzmDict = {}
-        zzmAllDict = {}
 
         for line in self.bld.info.player:
             shangBuffDict[line] = HotCounter("9459", self.startTime, self.finalTime)  # 商，9460=殊曲，9461=洞天
             jueBuffDict[line] = HotCounter("9463", self.startTime, self.finalTime)  # 角，9460=殊曲，9461=洞天
-            zzmDict[line] = BuffCounter("23543", self.startTime, self.finalTime)
-            zzmAllDict[line] = BuffCounter("23543", self.startTime, self.finalTime)
 
         # 杂项
         fengleiActiveTime = self.startTime
@@ -609,21 +603,6 @@ class XiangZhiProReplayer(HealerReplay):
                     # 共潮生激活
                     gcsActive = 1
 
-                # if event.id in ["23543"] and event.target in self.bld.info.player:  # 庄周梦
-                #     if len(zzmDict[event.target].log) == 1 and event.time - self.startTime < 13000 and event.stack == 0:  # 推测起始时是不是有这个buff
-                #         zzmDict[event.target].log[0][1] = 1
-                #     zzmDict[event.target].setState(event.time, event.stack)
-
-                if event.id in ["23543"] and event.target in self.bld.info.player:  # 庄周梦
-                    if len(zzmDict[event.target].log) == 1 and event.time - self.startTime < 13000:  # 假设起始时有这个buff
-                        zzmDict[event.target].log[0][1] = 1
-                        zzmAllDict[event.target].log[0][1] = 1
-                    zzmDict[event.target].setState(event.time, event.stack)
-                    if event.stack > 0:
-                        zzmAllDict[event.target].setState(event.time, 1)
-                    else:
-                        zzmAllDict[event.target].setState(event.time, 0)
-
         self.completeSecondState()
         self.completeTeamDetect()
 
@@ -654,29 +633,7 @@ class XiangZhiProReplayer(HealerReplay):
         self.result["skill"] = {}
 
         # 庄周梦
-        self.result["skill"]["zzm"] = {}
-        num = 0
-        sum = 0
-        sumStack = 0
-        numStack = 0
-        for key in zzmDict:
-            singleDict = zzmDict[key]
-            num += self.battleTimeDict[key]
-            numStack += 1
-            sum += singleDict.buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
-            sumStack += singleDict.averageStack(exclude=self.bh.badPeriodDpsLog)
-        rate = roundCent(safe_divide(sum, num))
-        self.result["skill"]["zzm"]["cover"] = rate
-        self.result["skill"]["zzm"]["stack"] = roundCent(safe_divide(sumStack, numStack), 2)
-        num = 0
-        sum = 0
-        for key in zzmAllDict:
-            singleDict = zzmAllDict[key]
-            num += self.battleTimeDict[key]
-            sum += singleDict.buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
-            # print("[zzm]", key, num, sum, zzmAllDict[key].log, self.battleTimeDict[key], singleDict.buffTimeIntegral(exclude=self.bh.badPeriodDpsLog))
-        rate = roundCent(safe_divide(sum, num))
-        self.result["skill"]["zzm"]["coverAll"] = rate
+        self.result["skill"]["zzm"] = self.raidBoostStats("2,23543,1")
 
         # 梅花三弄
         mhsnSkill = self.calculateSkillInfo("meihua", "14231")

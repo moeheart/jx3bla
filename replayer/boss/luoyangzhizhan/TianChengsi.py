@@ -3,6 +3,7 @@ from replayer.boss.General import GeneralReplayer
 from window.SpecificBossWindow import SpecificBossWindow
 from replayer.boss.luoyangzhizhan.WinEvidence import LuoyangWinEvidence
 from replayer.boss.luoyangzhizhan.FirstThreeDowntime import FirstThreeDowntime
+from replayer.boss.luoyangzhizhan.SwordHealing import pressure_grants
 from replayer.boss.luoyangzhizhan.LuoyangEvidence import (
     npc_matches, record_target_damage, record_reflected_target_damage, record_call_buff, set_confirmed_win,
     is_ten_player, boss_chest,
@@ -17,7 +18,7 @@ class TianChengsiWindow(SpecificBossWindow):
             ("swordDamageDps", "巨剑DPS", "天陨巨剑有效伤害/有效战斗时间；不混入本体。"),
             ("arrowCalls", "鸣镝点名", "鸣镝连珠点名次数。"),
             ("hammerCalls", "千钧点名", "千钧锤落点名次数；不能仅凭点名判责。"),
-            ("swordCalls", "承剑次数", "普通按34329、英雄按34866实际承剑气劲计数；重叠气劲的控制时间合并。"),
+            ("swordCalls", "承剑次数", "普通按34329、英雄按34866计数。英雄缺少施加记录时，用同一人的压剑受伤与气劲移除确认承剑。"),
             ("slashHits", "横斩命中", "断岳横斩实际命中，观察记录。"),
             ("spearHits", "突刺命中", "枪林突刺实际命中，观察记录。"),
         ])
@@ -78,6 +79,9 @@ class TianChengsiReplayer(GeneralReplayer):
         self.combatEndCandidate = None
         self.openingSeen = False
         self.heroic = any(npc_matches(self, npc_id, ("139382",)) for npc_id in self.bld.info.npc)
+        events = getattr(self.bld, 'log', ())
+        recovered = pressure_grants(events, self.bld.info, len(events)) if self.heroic else {}
+        self.pressureCalls = {id(events[index]): grant for index, grant in recovered.items()}
         self.controlBuffs = {player: set() for player in self.statDict}
         self.detail["phaseTransitions"] = [{"time": self.startTime, "phase": 1, "name": "交战"}]
         self.detail["swords"] = []
@@ -129,6 +133,9 @@ class TianChengsiReplayer(GeneralReplayer):
                 record.update(end=event.time, killed=True)
                 record_phase(self, event.time, 4, "巨剑击破后")
         elif event.dataType == "Skill":
+            if event.id == '46438' and (grant := self.pressureCalls.get(id(event))) is not None:
+                if grant.removal_time <= (self.trimmedFinalTime or self.finalTime):
+                    self._recordCall(grant, "以身承剑（压剑命中起算）", "2123", "swordCalls")
             record_reflected_target_damage(self, event, {"bossDamage": self.MAIN, "swordDamage": self.SWORD})
             if npc_matches(self, event.target, self.MAIN):
                 record_target_damage(self, event, "bossDamage")
@@ -153,15 +160,17 @@ class TianChengsiReplayer(GeneralReplayer):
                                "swordPreparationCalls" if self.heroic else "swordCalls"),
                      "34866": ("以身承剑", "2123", "swordCalls")}
             if event.id in calls:
-                label, icon, key = calls[event.id]
-                record_call_buff(self, event, label, icon, stat_key=key)
-                if event.id in ("34329", "34866") and event.target in self.stunCounter:
-                    active = self.controlBuffs[event.target]
-                    if event.stack > 0:
-                        active.add(event.id)
-                    else:
-                        active.discard(event.id)
-                    self.stunCounter[event.target].setState(event.time, int(bool(active)))
+                self._recordCall(event, *calls[event.id])
+
+    def _recordCall(self, event, label, icon, key):
+        record_call_buff(self, event, label, icon, stat_key=key)
+        if event.id in ("34329", "34866") and event.target in self.stunCounter:
+            active = self.controlBuffs[event.target]
+            if event.stack > 0:
+                active.add(event.id)
+            else:
+                active.discard(event.id)
+            self.stunCounter[event.target].setState(event.time, int(bool(active)))
 
     def trimTime(self):
         evidence = self.victoryEvidence.resolve()

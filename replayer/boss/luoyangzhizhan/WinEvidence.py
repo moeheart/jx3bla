@@ -1,8 +1,8 @@
 """Encounter victory evidence observed in formal Luoyang JCLs.
 
 Local completion or exact native seasonal boss-credit messages are corroborated
-by damage and combat exit from the same boss entity. Tuli can also leave a
-boss corpse at his recorded position shortly after the final hit.
+by damage and combat exit from the same boss entity. A newly spawned boss corpse
+at the recorded boss position is also available in some encounters.
 Candidates are resolved after the event scan so resumed combat invalidates them.
 """
 import re
@@ -33,7 +33,8 @@ class LuoyangWinEvidence:
         difficulty = self.mapName.removesuffix("洛阳之战")
         if map_id == "828":
             # Two ten-player JCLs have this exact text, without a difficulty suffix.
-            self.completionPattern = re.compile(re.escape("[全胜！洛阳之战]：4/5，击败阿史那承庆(完成)"))
+            self.completionPattern = (re.compile(re.escape("[全胜！洛阳之战]：4/5，击败阿史那承庆(完成)"))
+                                      if boss == "阿史那承庆" else None)
             self.honorPattern = None
         else:
             self.completionPattern = re.compile(
@@ -53,7 +54,7 @@ class LuoyangWinEvidence:
         if getattr(self.replayer.bld.info, "map", "") != self.sourceMap:
             return
         if (self.mapName not in ("25人普通洛阳之战", "25人英雄洛阳之战") and
-                (self.mapName != "洛阳之战" or self.boss != "阿史那承庆")):
+                (self.mapName != "洛阳之战" or self.boss not in ("阿史那承庆", "田承嗣"))):
             return
         if (event.dataType == "Skill" and event.caster in self.replayer.statDict
                 and self.template(event.target) in self.templates and event.damageEff > 0):
@@ -90,7 +91,7 @@ class LuoyangWinEvidence:
                 self.ashinaChests.setdefault(sources[0], (event.time, self.template(event.id)))
         elif event.dataType == "System" and event.channel == "MSG_SYS":
             content = event.content.replace("\\n", "\n").strip()
-            if self.completionPattern.fullmatch(content):
+            if self.completionPattern and self.completionPattern.fullmatch(content):
                 self.completions.append(event.time)
             elif self.honorPattern and self.boss in ("突利和顺", "田承嗣", "阿史那承庆", "史朝义"):
                 match = self.honorPattern.fullmatch(content)
@@ -127,6 +128,15 @@ class LuoyangWinEvidence:
         candidates = []
         for npc_id, time in self.exits.items():
             last = self.lastDamage[npc_id]
+            if self.mapName == "洛阳之战" and self.boss == "田承嗣":
+                for spawn, body, corpse in getattr(self.replayer.bld, "bossCorpseSpawns", ()):
+                    if body == npc_id and self.replayer.startTime <= last <= spawn <= time:
+                        candidates.append(dict(time=time, rule="boss_corpse_and_combat_exit",
+                                               npcID=npc_id, template=self.template(npc_id),
+                                               lastMainDamage=last, corpseTime=spawn, corpseID=corpse,
+                                               corpseTemplate="1392"))
+                        break
+                continue
             for completion in self.completions:
                 # An exact map/boss completion can arrive after the combat
                 # cutoff. The corroborated boss exit defines the clear time.
@@ -213,7 +223,7 @@ class LuoyangWinEvidence:
         """A new boss corpse at Tuli's position, or boss credit followed by his despawn."""
         if self.mapName not in ("25人普通洛阳之战", "25人英雄洛阳之战"):
             return
-        spawns = getattr(self.replayer.bld, "tuliCorpseSpawns", ())
+        spawns = getattr(self.replayer.bld, "bossCorpseSpawns", ())
         log = getattr(self.replayer.bld, "log", ())
         # World metadata may follow the final combat event. It can confirm a kill
         # at the end of the recording, but cannot override an explicit cutoff.

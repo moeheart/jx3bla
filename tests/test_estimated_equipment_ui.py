@@ -9,7 +9,7 @@ from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
 from replayer.TableConstructor import TableConstructor
 from window.CombatTrackerWindow import CombatTrackerWindow
 from window.DpsDisplayWindow import DpsDisplayWindow
-from window.HealerDisplayWindow import HealerDisplayWindow
+from window.HealerDisplayWindow import HealerDisplayWindow, SingleSkillDisplayer
 from window.SpecificBossWindow import SpecificBossWindow
 
 
@@ -151,6 +151,18 @@ class EstimatedEquipmentWindowTests(unittest.TestCase):
         window = CombatTrackerWindow(act)
         window.loadWindow()
         return window
+
+    def test_legacy_combat_coverage_units_and_missing_skill_card_fields(self):
+        tracker = self.tracker({"status": "supported"})
+        for metric in ("rdps", "mrdps"):
+            player = getattr(tracker.act, metric)["player"]["player"]
+            player["namedSource"] = {"单层": {"cover": .84, "sum": 2}, "秋肃": {"cover": 88.8029, "sum": 1}}
+            tracker.setStat(metric)
+            self.assertEqual(tracker.table2[0][1].cget("text"), "84%")
+            self.assertEqual(tracker.table2[1][1].cget("text"), "88.8 层")
+        legacy = SingleSkillDisplayer({"qiusu": {"cover": 88.8}}, {})
+        legacy.setStackedBuff("qiusu", "秋肃")
+        self.assertEqual(legacy.attrib, [["digit2", "秋肃均层", 88.8, "qiusu", "cover"]])
 
     def test_tracker_keeps_values_details_and_warning_when_switching_stats(self):
         window = self.tracker(estimated_status(mixed=True))

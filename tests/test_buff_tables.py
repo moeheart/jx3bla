@@ -9,6 +9,7 @@ from data.DataContent import OverallData, SingleDataBuff
 from equip.AttributeDisplay import AttributeDisplay
 from replayer import Name
 from replayer.CombatTracker import CombatTracker, getResistedAmounts
+from replayer.OpeningBoosts import OpeningBoost, infer_opening_boosts
 from release.NameGenerator import build_tables, parse_buff
 from tools.Attribute import COEFF50, CURRENT_GAME_EDITION
 
@@ -79,7 +80,7 @@ class BuffGenerationTests(unittest.TestCase):
 
 
 class ReplayProfileTests(unittest.TestCase):
-    def tracker(self, map_name, players=False):
+    def tracker(self, map_name, players=False, opening=None):
         info = OverallData()
         info.map, info.battleTime, info.skill = map_name, 1793577600, {}
         history = SimpleNamespace(badPeriodDpsLog=[], badPeriodHealerLog=[], critPeriodHealerLog=[],
@@ -87,7 +88,7 @@ class ReplayProfileTests(unittest.TestCase):
         if players:
             info.player = {name: SimpleNamespace(name=name, occ="4p") for name in ("target", "a", "b", "shield")}
         return CombatTracker(info, history, {name: "4p" for name in info.player}, {}, {},
-                             {name: {"id": "0", "stack": 0} for name in ("zxyz", "qs", "zzm")},
+                             opening or {},
                              {name: None for name in info.player}, boss="阿史那承庆")
 
     def event(self, source="a", slot="1", stack=1, time=1000, level=15, id="33086", valid=None):
@@ -204,6 +205,153 @@ class ReplayProfileTests(unittest.TestCase):
         self.assertTrue(counter.boost)
         tracker.checkRemoveBuff(3900)
         self.assertFalse(counter.boost)
+
+    def test_only_eligible_recipients_and_actual_first_strength_are_inferred(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a', 'b', 'absent')}
+        def qiu(source, target, stack, time, **kwargs):
+            event = self.event(source=source, id='29294', level=1, stack=stack, time=time, **kwargs)
+            event.target = target
+            return event
+        events = [qiu('a', 'target', 95, 1, valid=False), qiu('a', 'a', 74, 10000),
+                  qiu('b', 'target', 87, 70000), qiu('a', 'target', 100, 80000),
+                  self.event(source='a', id='20854', level=1, stack=95, time=90000)]
+        openings = infer_opening_boosts(events, players, 0, 100000)
+        self.assertEqual(openings, {'a': {'2,29294,1': OpeningBoost('a', 74, 60000, '1')},
+                                    'target': {'2,29294,1': OpeningBoost('b', 87, 60000, '1')}})
+
+    def test_precise_prepull_state_including_deletion_and_expiry(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a', 'b')}
+        pre = self.event(id='29294', level=1, stack=87, time=-5000)
+        pre.frame, pre.end = 100, 196
+        late = self.event(id='29294', level=1, stack=100, time=6000)
+        self.assertEqual(infer_opening_boosts([pre, late], players, 0, 80000)['target']['2,29294,1'],
+                         OpeningBoost('a', 87, 1000, '1'))
+        deleted = self.event(id='29294', level=1, stack=0, time=-200)
+        self.assertFalse(infer_opening_boosts([pre, deleted, late], players, 0, 80000))
+        pre.end = 132
+        self.assertFalse(infer_opening_boosts([pre, late], players, 0, 80000))
+
+    def test_landing_skill_and_real_base_can_recover_a_buffless_pull(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a', 'b')}
+        def hit(skill, source='a', target='target'):
+            return SimpleNamespace(dataType='Skill', time=1000, scheme=1, id=skill, target=target,
+                                   caster=source, effect=0)
+        base = {'a': {'根骨': 7000, '_raw': {'atSpiritBase': 3500, 'atBasePotentialAdd': 100}}}
+        self.assertFalse(infer_opening_boosts([hit('6894')], players, 0, 80000, base))
+        players['a'].qx = {'9': {'2': '31208'}}
+        for skill, effect, expires in [('6894', '29294', 60000), ('33330', '20938', 24000),
+                                       ('100120', '71435', 60000), ('101498', '71438', 80000)]:
+            with self.subTest(skill=skill):
+                self.assertEqual(infer_opening_boosts([hit(skill)], players, 0, 80000, base),
+                                 {'target': {'2,%s,1' % effect: OpeningBoost('a', 80, expires)}})
+        base['a']['_estimated'] = {}
+        self.assertFalse(infer_opening_boosts([hit('100120')], players, 0, 80000, base))
+        del base['a']['_estimated']
+        base['b'] = base['a']
+        self.assertFalse(infer_opening_boosts([hit('100120'), hit('100120', 'b')], players, 0, 80000, base))
+
+    def test_removed_opening_slot_does_not_resurrect_or_remove_a_real_refresh(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a', 'b')}
+        remove = self.event(id='29294', level=1, stack=0, time=1200, slot='old', valid=False)
+        remove.delete = 'true'
+        new = self.event(id='29294', level=1, stack=87, time=2000, slot='new')
+        openings = infer_opening_boosts([remove, new], players, 0, 10000)
+        self.assertEqual(openings['target']['2,29294,1'], OpeningBoost('a', 87, 10000, 'old'))
+        tracker = self.tracker('25人普通洛阳之战', players=True, opening=openings)
+        counter = tracker.boostCounter['target']
+        tracker.recordBuff(remove)
+        self.assertFalse(counter.boost)
+        tracker.recordBuff(new)
+        remove.time = 3000
+        tracker.recordBuff(remove)
+        self.assertEqual(len(counter.boost), 1)
+        tracker.recordDeath(SimpleNamespace(id='target', time=4000))
+        self.assertFalse(counter.boost)
+        self.assertEqual(counter.boostCover['2,29294,1'].buffTimeIntegral(), 87 * (1200 + 2000))
+
+    def test_opening_expires_once_and_never_removes_new_real_slots(self):
+        seed = {'target': {'2,29294,1': OpeningBoost('a', 72, 3000)}}
+        tracker = self.tracker('25人普通洛阳之战', players=True, opening=seed)
+        counter = tracker.boostCounter['target']
+        refresh = self.event(id='29294', level=1, stack=95, time=2000, slot='new')
+        tracker.recordBuff(refresh)
+        tracker.checkRemoveBuff(3000)
+        self.assertEqual([entry['stack'] for entry in counter.boost.values()], [95])
+        tracker = self.tracker('25人普通洛阳之战', players=True, opening=seed)
+        tracker.checkRemoveBuff(6000)
+        self.assertFalse(tracker.boostCounter['target'].boost)
+
+    def test_death_caps_the_opening_but_not_a_later_grant(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a')}
+        events = [SimpleNamespace(dataType='Death', time=500, id='target'),
+                  self.event(id='29294', level=1, stack=87, time=1500)]
+        self.assertEqual(infer_opening_boosts(events, players, 0, 60000),
+                         {'target': {'2,29294,1': OpeningBoost('a', 87, 500, '1')}})
+
+    def test_prepull_skill_hit_uses_remaining_time_and_cannot_cross_death(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a')}
+        base = {'a': {'_raw': {'atSpiritBase': 4500}}}
+        hit = SimpleNamespace(dataType='Skill', time=-11000, scheme=1, id='6251', target='target',
+                              caster='a', effect=0)
+        death = SimpleNamespace(dataType='Death', time=-10000, id='target')
+        self.assertEqual(infer_opening_boosts([hit], players, 0, 60000, base),
+                         {'target': {'2,20938,1': OpeningBoost('a', 100, 13000)}})
+        self.assertFalse(infer_opening_boosts([hit, death], players, 0, 60000, base))
+
+    def test_only_sustainable_tank_buffs_are_seeded_and_exclusive_group_is_granted_once(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('a', 'b', 'target')}
+        events = [self.event(id=id, level=1, stack=88, time=time)
+                  for time, id in enumerate(('33210', '71690', '70160', '71436', '8504', '70489', '71433'), 1)]
+        self.assertEqual(infer_opening_boosts(events, players, 0, 60000),
+                         {'target': {'2,8504,1': OpeningBoost('a', 88, 30000, '1')}})
+        hit = SimpleNamespace(dataType='Skill', time=1200, scheme=1, id='101340', target='target',
+                              caster='b', effect=0)
+        base = {'b': {'_raw': {'atVitalityBase': 9504}}}
+        opening = infer_opening_boosts([hit], players, 0, 60000, base)
+        self.assertEqual(opening['target']['2,70489,1'], OpeningBoost('b', 99, 15000))
+        hit.id = '102355'
+        self.assertEqual(infer_opening_boosts([hit], players, 0, 60000, base),
+                         {'target': {'2,71433,2': OpeningBoost('b', 99, 60000)}})
+        tracker = self.tracker('25人普通洛阳之战', players=True, opening=opening)
+        tracker.recordBuff(events[4])
+        self.assertEqual([boost['id'] for boost in tracker.boostCounter['target'].boost.values()], ['2,8504,1'])
+
+    def test_chaosheng_uses_only_the_channelled_self_tail(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a')}
+        burst = self.event(id='4246', level=2, stack=76, time=1000)
+        burst.frame, burst.end = 32, 64
+        self_burst = self.event(id='4246', level=2, stack=76, time=2000)
+        self_burst.target, self_burst.frame, self_burst.end = 'a', 48, 96
+        self.assertFalse(infer_opening_boosts([burst, self_burst], players, 0, 360000))
+        players['a'].qx = {'1': {'2': '14678'}}
+        base = {'a': {'_raw': {'atVitalityBase': 7300}}}
+        self.assertEqual(infer_opening_boosts([burst, self_burst], players, 0, 360000, base),
+                         {'a': {'2,4246,2': OpeningBoost('a', 7, 300000)}})
+        players['a'].qx.clear()
+        tail = self.event(id='4246', level=2, stack=7, time=10000, slot='tail')
+        tail.target, tail.frame, tail.end = 'a', 200, 4996
+        self.assertEqual(infer_opening_boosts([burst, self_burst, tail], players, 0, 360000),
+                         {'a': {'2,4246,2': OpeningBoost('a', 7, 300000, 'tail')}})
+
+    def test_non_sustainable_peer_replaces_an_opening_without_getting_one(self):
+        players = {name: SimpleNamespace(qx={}) for name in ('target', 'a')}
+        for sustained, level, short, short_level in [('71433', 2, '71433', 1),
+                                                      ('23543', 1, '16911', 1), ('4246', 2, '4246', 1)]:
+            with self.subTest(effect=sustained):
+                long = self.event(source='target', id=sustained, level=level, stack=7, time=10000, slot='long')
+                long.frame, long.end = 16, 4600
+                burst = self.event(id=short, level=short_level, stack=76, time=1000, slot='short')
+                key = '2,%s,%s' % (sustained, level)
+                opening = infer_opening_boosts([burst, long], players, 0, 60000)
+                self.assertEqual(set(opening['target']), {key})
+                tracker = self.tracker('25人普通洛阳之战', players=True, opening=opening)
+                tracker.recordBuff(burst)
+                counter = tracker.boostCounter['target']
+                self.assertEqual([entry['id'] for entry in counter.boost.values()], [burst.full_id])
+                tracker.recordBuff(long)
+                self.assertEqual([entry['id'] for entry in counter.boost.values()], [key])
+                long.time, burst.time = -2000, -1000
+                self.assertFalse(infer_opening_boosts([long, burst], players, 0, 60000))
 
     def test_other_zyhr_cast_cannot_replace_existing_buff_provider(self):
         tracker = self.tracker('25人普通洛阳之战', players=True)

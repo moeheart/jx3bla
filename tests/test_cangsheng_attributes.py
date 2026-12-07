@@ -80,8 +80,8 @@ class CangshengAttributeTests(unittest.TestCase):
         for index, value in enumerate((None, True, -1, float('inf'), float('nan')), 2):
             rows[str(index)] = {'level': 53, 'shieldBase': dict(good['shieldBase'], Solar=value)}
         rows['7'] = {'level': True, 'shieldBase': good['shieldBase']}
-        info = SimpleNamespace(map='test map', npc={key: SimpleNamespace(templateID=key) for key in rows})
-        with patch('equip.CangshengAttributeData.npc_data', return_value={'map': 'test map', 'profiles': rows}):
+        info = SimpleNamespace(map='25人普通洛阳之战', npc={key: SimpleNamespace(templateID=key) for key in rows})
+        with patch('equip.CangshengAttributeData.npc_data', return_value={'profiles': rows}):
             self.assertEqual(get_target_profiles(info), {'1': good})
 
     def test_base_rate_adds_six_percentage_points_at_zero_parry(self):

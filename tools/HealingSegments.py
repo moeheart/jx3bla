@@ -4,6 +4,7 @@ import re
 
 from replayer.HealingIntervals import interval_presets, interval_stats
 from tools.HealingRank import axis_group, recorded_axis_revision, sword_healing_encounter
+from tools.ReplayRevision import SWORD_ANALYSIS_REVISION
 
 
 SEGMENT_REVISION = 1
@@ -66,7 +67,7 @@ def collect_segments(tracker, detail, map_name, boss):
                     for metric in eligible:
                         add(pid, key, metric, row['perSecond'][metric])
     for field, metric in (('rhps', rhps), ('thps', thps)):
-        if metric.get('swordAnalysisRevision') != 1:
+        if metric.get('swordAnalysisRevision') not in range(1, SWORD_ANALYSIS_REVISION + 1):
             continue
         for row in metric.get('displayPlayers', {}).values():
             n, pid = row.get('swordNumber'), row.get('sourcePlayer')

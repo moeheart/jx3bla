@@ -22,6 +22,7 @@ from equip.EquipmentFallback import (
     make_average_base_attributes, missing_equipment_slots, EQUIPMENT_FALLBACK_WARNING, REQUIRED_EQUIPMENT_SLOTS,
 )
 
+from replayer.OpeningBoosts import infer_opening_boosts
 from replayer.ReplayerBase import ReplayerBase
 
 from replayer.boss.Base import SpecificReplayerPro
@@ -803,15 +804,6 @@ class ActorProReplayer(ReplayerBase):
             for symbolid in ZHENYAN_DICT[baseid][2]:
                 zhenyanSymbol[symbolid] = baseid
 
-        # # 左旋右转提前记录（一个极特殊的逻辑，但是会很大程度影响结果，所以要记录）
-        # self.zxyzPrecast = 0
-        # self.zxyzPrecastSource = "0"
-
-        # 增益提前判定记录
-        self.boostPredict = {"zxyz": {"flag": 0, "id": "0", "stack": 0},
-                             "qs": {"flag": 0, "id": "0", "stack": 0},
-                             "zzm": {"flag": 0, "id": "0", "stack": 0}}
-
         # 记录模式
         self.logMode = 0
         logSkill = {  # 名称，生效等级，保护时间ms，最多人数，不计算T，伤害阈值
@@ -1060,10 +1052,6 @@ class ActorProReplayer(ReplayerBase):
                     firstHitDict[event.caster] = 1
                     self.battleDict[event.caster].setState(event.time, 1)
 
-                if event.id == "6251":  # 记录左旋右转的施放者
-                    # self.zxyzPrecastSource = event.caster
-                    self.boostPredict["zxyz"]["id"] = event.caster
-
             elif event.dataType == "Buff":
 
                 if event.target not in self.bld.info.player:
@@ -1152,27 +1140,6 @@ class ActorProReplayer(ReplayerBase):
                         else:
                             self.zhenyanInfer[event.target].recordPrev(event.time, event.id)
                         # print("[GetZhenyan2]", self.bld.info.getName(event.target), event.id, parseTime((event.time - self.startTime) / 1000), event.stack)
-
-                if event.id in ["20938"] and event.target in self.bld.info.player:  # 左旋右转
-                    if event.time - self.startTime < 120000:  # 假设起始时有这个buff
-                        # self.zxyzPrecast = 1
-                        self.boostPredict["zxyz"]["flag"] = 1
-                    if event.stack > 0:
-                        self.boostPredict["zxyz"]["stack"] = event.stack
-
-                if event.id in ["29294"] and event.target in self.bld.info.player:  # 秋肃
-                    if event.time - self.startTime < 60000:  # 假设起始时有这个buff
-                        self.boostPredict["qs"]["flag"] = 1
-                        self.boostPredict["qs"]["id"] = event.caster
-                    if event.stack > 0:
-                        self.boostPredict["qs"]["stack"] = event.stack
-
-                if event.id in ["23543"] and event.target in self.bld.info.player:  # 庄周梦
-                    if event.time - self.startTime < 12000:  # 假设起始时有这个buff
-                        self.boostPredict["zzm"]["flag"] = 1
-                        self.boostPredict["zzm"]["id"] = event.caster
-                    if event.stack > 0:
-                        self.boostPredict["zzm"]["stack"] = event.stack
 
                 if event.id in ["24941"] and event.stack > 0 and event.target in deathHitDetail:  # 李重茂业障复盘
                     deathSourceDetail = ["血量变化记录："]
@@ -1332,14 +1299,6 @@ class ActorProReplayer(ReplayerBase):
         for player in self.zhenyanInfer:
             res = self.zhenyanInfer[player].getSummary()
             # print("[Zhenyan]", player, self.bld.info.getName(player), res)
-
-        # 左旋右转最终调整
-        # if self.zxyzPrecast == 0:
-        #     self.zxyzPrecastSource = "0"
-
-        for key in self.boostPredict:
-            if self.boostPredict[key]["flag"] == 0:
-                self.boostPredict[key]["id"] = "0"
 
         # 调整战斗时间
         self.startTime, self.finalTime, self.battleTime = self._resolve_boss_end(self.bossAnalyser)
@@ -1605,6 +1564,8 @@ class ActorProReplayer(ReplayerBase):
                         max(self.finalTime, self.bld.log[-1].time if self.bld.log else self.finalTime,
                             markers[-1][3] if markers else self.finalTime))
         panel_ms, panel_away = panel_timing(self.bld, getattr(info, "jclPath", None))
+        self.boostPredict = infer_opening_boosts(self.bld.log, info.player, self.startTime, self.finalTime,
+                                                 self.baseAttribDict)
         combatTracker = CombatTracker(info, self.bh, self.occDetailList, self.zhenyanInfer, self.stunCounter,
                                       self.boostPredict, self.baseAttribDict, getattr(self, "bossAnalyseName", None),
                                       custom_thps=get_custom_thps(getattr(self, "config", None)),
@@ -1642,8 +1603,10 @@ class ActorProReplayer(ReplayerBase):
                 combatTracker.recordSkill(event)
             elif event.dataType == "Buff":
                 combatTracker.recordBuff(event)
-            elif event.dataType == "Death" and timing is not None:
-                timing.death(event.id)
+            elif event.dataType == "Death":
+                combatTracker.recordDeath(event)
+                if timing is not None:
+                    timing.death(event.id)
             elif event.dataType == "Battle" and timing is not None and getattr(event, "isPlayerState", False):
                 timing.player_state(event)
             elif event.dataType == "Shout":

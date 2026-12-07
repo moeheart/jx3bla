@@ -10,6 +10,7 @@ from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
 from equip.EquipmentInfo import is_unmodeled_effect_warning
 from data.DataContent import get_reflected_damage
 from replayer.MarginalStats import MarginalStats
+from replayer.OpeningBoosts import EXCLUSIVE_OPENINGS, TRACKED_GROUPS
 from replayer.JclTimingHps import JclTimingHps
 from replayer.HealingIntervals import HealingIntervalRecorder, effective_healing_duration
 from replayer.HealingSkills import skill_details
@@ -17,7 +18,7 @@ from replayer.RaidHealing import RHPS_MODEL_REVISION
 from replayer.RecountCredits import RecountCredits
 from replayer.TimingHps import TimingHps
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
-from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION
+from tools.ReplayRevision import SWORD_ANALYSIS_REVISION, RDPS_ATTRIBUTION_REVISION
 from functools import lru_cache
 import math
 import time
@@ -860,6 +861,14 @@ class DpsCastRecorder(StatRecorder):
         if "自身伤害" in self.source:
             self.sourceDamage = self.source["自身伤害"]["sum"]
 
+        timelines = boostCounter[player].boostCover if boostCounter and player in boostCounter else {}
+
+        def coverage(counter):
+            if time <= 0:
+                return {"cover": 0, "uptime": 0}
+            return {"cover": counter.buffTimeIntegral(badPeriodLog) / time,
+                    "uptime": counter.buffTimeIntegral(badPeriodLog, presence_only=True) / time}
+
         for source in self.source:
             self.source[source]["percent"] = safe_divide(self.source[source]["sum"], self.sourceDamage)
             self.source[source]["name"] = self.getSkillName(source, info)
@@ -872,21 +881,17 @@ class DpsCastRecorder(StatRecorder):
                 for key in ["sum", "num", "percent"]:
                     self.namedSource[name][key] += self.source[source][key]
             # 在此计算覆盖率
-            cover = -1
             sourceBuff = source[2:]
-            if boostCounter is not None and player in boostCounter and sourceBuff in boostCounter[player].boostCover:
-                cover = safe_divide(boostCounter[player].boostCover[sourceBuff].buffTimeIntegral(exclude=badPeriodLog), time) if time > 0 else 0
-            self.namedSource[name]["cover"] = cover
+            if sourceBuff in timelines:
+                self.namedSource[name].update(coverage(timelines[sourceBuff]))
+            else:
+                self.namedSource[name].setdefault("cover", -1)
 
         # 加入个人buff
-        if boostCounter is not None and player in boostCounter:
-            for boost in boostCounter[player].boostCover:
-                name = self.getSkillName(boost, info)
-                cover = safe_divide(boostCounter[player].boostCover[boost].buffTimeIntegral(exclude=badPeriodLog), time) if time > 0 else 0
-                if name not in self.namedSource and "%s(增益)" % name not in self.namedSource:
-                    self.namedSource[name] = {}
-                    self.namedSource[name]["cover"] = cover
-                    self.namedSource[name]["sum"] = -1
+        for boost, counter in timelines.items():
+            name = self.getSkillName(boost, info)
+            if name not in self.namedSource and "%s(增益)" % name not in self.namedSource:
+                self.namedSource[name] = {"sum": -1, **coverage(counter)}
 
         # print("[NamedSource]", self.namedSource)
 
@@ -1161,7 +1166,8 @@ class CombatTracker():
         if not effective:
             return
         prior = events[window.start_index - 1] if window.start_index else None
-        frame = getattr(prior, "frame", None) if prior and prior.time == window.start else None
+        boundary = events[window.start_index] if window.start_evidence == 'pressure' else prior
+        frame = getattr(boundary, "frame", None) if boundary and boundary.time == window.start else None
         timing = self.timing.start_raid_window(window.target, window.start, frame)
         # A heal aimed at someone else can still transfer to the sword bearer via 蛊惑.
         for order in range(window.start_index, window.end_index):
@@ -1198,6 +1204,7 @@ class CombatTracker():
                 row = players[caster]
                 row.update(name=f"*{row['name']}（剑{window.number}）", sourcePlayer=caster, swordNumber=window.number,
                            swordTarget=window.target, startTime=window.start, endTime=window.end,
+                           swordStartEvidence=window.start_evidence,
                            sumTime=elapsed, effectiveTime=effective, adjustedTime=effective)
                 display[f"*sword{window.number}:{caster}"] = row
 
@@ -1315,7 +1322,7 @@ class CombatTracker():
             for key in ("rhps", "thps", "thpsCustom"):
                 metric = getattr(self, key, None)
                 if metric is not None and (key != "thpsCustom" or metric is not self.thps):
-                    metric.update(swordAnalysisRevision=1, displayPlayers=self.swordHealingRows.get(key, {}))
+                    metric.update(swordAnalysisRevision=SWORD_ANALYSIS_REVISION, displayPlayers=self.swordHealingRows.get(key, {}))
 
         self.healingIntervals = self.healingIntervalRecorder.export(
             self.thps.get("status") == "available", self.rhps.get("status") == "available",
@@ -1352,6 +1359,16 @@ class CombatTracker():
         self.marginal['durationMs'] = self.finalTime - self.startTime
 
         # print("[ohps]", self.ohps)
+
+    def recordDeath(self, event):
+        self.checkRemoveBuff(event.time)
+        counter = self.boostCounter.get(event.id)
+        if counter is not None:
+            for instance, boost in list(counter.boost.items()):
+                effect = boost.get("id")
+                if effect in TRACKED_GROUPS:
+                    counter.removeBoost(effect, event.time, instance=instance)
+                    self.playerBoostRemove.pop((event.id, instance), None)
 
     def recordBuff(self, event):
         '''
@@ -1498,6 +1515,28 @@ class CombatTracker():
             if not skipFlag:
                 instance = instanceKey
                 expiryKey = (event.target, instance)
+                if effect_id in TRACKED_GROUPS:
+                    counter = self.boostCounter[event.target]
+                    if active:
+                        # All catalogued auras are globally exclusive within their
+                        # native buff group. The new effective slot can arrive
+                        # before the old slot's deletion, even from the same caster.
+                        group = (effect_id, EXCLUSIVE_OPENINGS.get(effect_id, effect_id))
+                        for old, boost in list(counter.boost.items()):
+                            if old != instance and boost.get('id') in group:
+                                counter.removeBoost(boost['id'], event.time, instance=old)
+                                self.playerBoostRemove.pop((event.target, old), None)
+                    else:
+                        openingInstance = (effect_id, 'opening')
+                        openingKey = (event.target, openingInstance)
+                        pending = self.playerBoostRemove.get(openingKey)
+                        if pending is not None:
+                            opening = pending['opening']
+                            sameSlot = opening.slot is not None and opening.slot == getattr(event, 'instanceID', None)
+                            removed = event.stack == 0 or event.delete in (True, "true", "1", 1)
+                            if sameSlot or (source == opening.source and opening.slot is None and removed):
+                                counter.removeBoost(effect_id, event.time, instance=openingInstance)
+                                del self.playerBoostRemove[openingKey]
                 if active:
                     self.boostCounter[event.target].addBoost(effect_id, boostValue, source, event.stack, event.time, instance=instance)
                     frame, end = getattr(event, 'frame', 0), getattr(event, 'end', 0)
@@ -1540,11 +1579,11 @@ class CombatTracker():
         '''
         if time < self.removeTime:
             return
-        for key, pending in list(self.playerBoostRemove.items()):
-            if pending['time'] <= time:
-                target, instance = key
-                self.boostCounter[target].removeBoost(pending['id'], pending['time'], instance=instance)
-                del self.playerBoostRemove[key]
+        expired = [(key, pending) for key, pending in self.playerBoostRemove.items() if pending['time'] <= time]
+        for key, pending in sorted(expired, key=lambda item: item[1]['time']):
+            target, instance = key
+            self.boostCounter[target].removeBoost(pending['id'], pending['time'], instance=instance)
+            del self.playerBoostRemove[key]
 
         # print("[Remove]Try removing...", self.removeTime, time)
         # print("[Before]")
@@ -2013,7 +2052,7 @@ class CombatTracker():
         - occDetailList: 具体心法信息.
         - zhenyanInfer: 阵眼的推测结果.
         - stunCounter: 眩晕时间计数.
-        - zxyzPrecast: 是否在开怪之前施放过左旋右转, 若施放过则为玩家ID.
+        - boostPredict: 各队员开场携带的增益、层数、来源和失效时间.
         - baseAttribDict: 玩家的基础属性表. 一般是在ActorReplay中通过装备分析得到.
         - TODO 还要扩充装备表，之后应该会整理成一个全的
         '''
@@ -2188,21 +2227,12 @@ class CombatTracker():
                 baseAttribDict[player], lvl=self.bosslvl, targetProfiles=self.targetProfiles, marginalPlayers=info.player)
             self.shieldDict[player] = "0"
             self.zyhrDict[player] = "0"
-            if boostPredict["zxyz"]["id"] != "0":  # 计算第一次左旋右转
-                effect_id = "2,20938,1"
-                boostValue = self.boostDict[effect_id]
-                source = boostPredict["zxyz"]["id"]
-                self.boostCounter[player].addBoost(effect_id, boostValue, source, boostPredict["zxyz"]["stack"], bh.startTime)
-            if boostPredict["qs"]["id"] != "0":  # 计算第一次秋肃
-                effect_id = "2,29294,1"
-                boostValue = self.boostDict[effect_id]
-                source = boostPredict["qs"]["id"]
-                self.boostCounter[player].addBoost(effect_id, boostValue, source, boostPredict["qs"]["stack"], bh.startTime)
-            if boostPredict["zzm"]["id"] != "0":  # 计算第一次庄周梦
-                effect_id = "2,23543,1"
-                boostValue = self.boostDict[effect_id]
-                source = boostPredict["zzm"]["id"]
-                self.boostCounter[player].addBoost(effect_id, boostValue, source, boostPredict["zzm"]["stack"], bh.startTime)
+            for effect_id, opening in boostPredict.get(player, {}).items():
+                instance = (effect_id, 'opening')
+                self.boostCounter[player].addBoost(effect_id, self.boostDict[effect_id], opening.source, opening.stack,
+                                                   healing_bounds[0] if healing_bounds else bh.startTime, instance=instance)
+                self.playerBoostRemove[player, instance] = {'time': opening.expires, 'id': effect_id, 'opening': opening}
+                self.removeTime = min(self.removeTime, opening.expires)
             if numTiance > 0:
                 effect_id = "2,362,8"
                 boostValue = self.boostDict[effect_id]

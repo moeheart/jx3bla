@@ -174,7 +174,7 @@ class CombatTrackerWindow(Window):
         show = "namedTarget"
         if stat in ["rdps", "mrdps"]:
             show = "namedSource"
-            self.header2[1].configure(text="覆盖率")
+            self.header2[1].configure(text="覆盖率/层数")
         else:
             self.header2[1].configure(text="次数")
 
@@ -189,11 +189,8 @@ class CombatTrackerWindow(Window):
                 self.table2[i][0].configure(text=name)
 
                 if show == "namedSource":
-                    cover = dataT[i][1].get("cover", -1)
-                    if cover == -1:
-                        coverStr = "N/A"
-                    else:
-                        coverStr = parseCent(cover) + '%'
+                    source = dataT[i][1]
+                    coverStr = format_boost_coverage(source.get("cover"), source.get("uptime")) or "N/A"
                     self.table2[i][1].configure(text=coverStr)
                 else:
                     num = dataT[i][1]["num"]

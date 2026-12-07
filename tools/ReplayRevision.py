@@ -2,7 +2,9 @@
 from tools.Names import getIDFromMap, getNickToBoss
 
 
-RDPS_ATTRIBUTION_REVISION = 4
+# Revision 5 added ten-player Luoyang defenses. Revision 6 changes opening buffs on all maps.
+RDPS_ATTRIBUTION_REVISION = 6
+SWORD_ANALYSIS_REVISION = 2
 LUOYANG_EFFECTIVE_TIME = 'luoyang-effective-time-20261114'
 RELEASE = 8016008  # parseEdition('8.16.8'); not a new client version.
 MAPS = frozenset(('828', '835', '836'))

@@ -207,6 +207,14 @@ class SingleSkillDisplayer():
         '''
         self.setSingleRaw(style, desc, self.skill[name].get(key, 0), name, key)
 
+    def setStackedBuff(self, name, prefix=""):
+        """Use the recorded presence and stack metrics; older replays can omit either."""
+        for key, style, label in (("coverAll", "percent", prefix + "覆盖率"),
+                                  ("cover", "digit2", prefix + "均层" if prefix else "全程均层"),
+                                  ("stack", "digit2", "队员记录均层")):
+            if key in self.skill.get(name, {}):
+                self.setSingle(style, label, name, key)
+
     def setImage(self, iconID, skillName):
         '''
         设置技能图标.

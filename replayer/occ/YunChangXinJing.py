@@ -107,9 +107,7 @@ class YunChangXinJingWindow(HealerDisplayWindow):
         zxyzDisplayer.setSingle("int", "运功次数", "zxyz", "allNum")
         # zxyzDisplayer.setDouble("rate", "数量", "zxyz", "num", "numPerSec")
         zxyzDisplayer.setSingle("int", "HPS", "zxyz", "HPS")
-        zxyzDisplayer.setSingle("percent", "覆盖率", "zxyz", "cover")
-        zxyzDisplayer.setSingle("percent", "存在时间", "zxyz", "coverAll")
-        zxyzDisplayer.setSingle("digit2", "层数", "zxyz", "stack")
+        zxyzDisplayer.setStackedBuff("zxyz")
         zxyzDisplayer.export_image(frame5, 5)
 
         # print("[Display]", self.result["skill"]["zxyz"]["stack"])
@@ -381,8 +379,6 @@ class YunChangXinJingReplayer(HealerReplay):
         shangyuanBuff = SkillHealCounter("681", self.startTime, self.finalTime, self.haste, exclude=self.bossBh.badPeriodHealerLog)  # 上元
         xiangwuDict = {}  # 翔舞
         shangyuanDict = {}  # 上元
-        zxyzDict = {}  # 左旋右转
-        zxyzAllDict = {}  # 左旋右转的整体覆盖
 
         # self.allSkillObjs.append(hxpySkill)
         # self.allSkillObjs.append(jwfhSkill)
@@ -392,8 +388,6 @@ class YunChangXinJingReplayer(HealerReplay):
         for line in self.bld.info.player:
             xiangwuDict[line] = HotCounter("20070", self.startTime, self.finalTime)  # 翔舞
             shangyuanDict[line] = HotCounter("20070", self.startTime, self.finalTime)  # 上元
-            zxyzDict[line] = BuffCounter("20938", self.startTime, self.finalTime)  # 左旋右转
-            zxyzAllDict[line] = BuffCounter("20938", self.startTime, self.finalTime)  # 左旋右转
             battleStat[line] = [0]
 
         # 杂项
@@ -524,15 +518,6 @@ class YunChangXinJingReplayer(HealerReplay):
                     xiangwuDict[event.target].setState(event.time, event.stack, int((event.end - event.frame + 3) * 62.5))
                 if event.id in ["681"] and event.caster == self.mykey and event.target in self.bld.info.player:  # 上元
                     shangyuanDict[event.target].setState(event.time, event.stack, int((event.end - event.frame + 3) * 62.5))
-                if event.id in ["20938"] and event.target in self.bld.info.player:  # 左旋右转
-                    if len(zxyzDict[event.target].log) == 1 and event.time - self.startTime < 120000:  # 假设起始时有这个buff
-                        zxyzDict[event.target].log[0][1] = 1
-                        zxyzAllDict[event.target].log[0][1] = 1
-                    zxyzDict[event.target].setState(event.time, event.stack)
-                    if event.stack > 0:
-                        zxyzAllDict[event.target].setState(event.time, 1)
-                    else:
-                        zxyzAllDict[event.target].setState(event.time, 0)
 
             elif event.dataType == "Shout":
                 pass
@@ -662,29 +647,7 @@ class YunChangXinJingReplayer(HealerReplay):
         # 左旋右转
         self.calculateSkillInfoDirect("zxyz", zxyzSkill)
         self.result["skill"]["zxyz"]["allNum"] = zxyzSumSkill
-        num = 0
-        sum = 0
-        numStack = 0
-        sumStack = 0
-        for key in zxyzDict:
-            # print("[zxyz]", num, sum, numStack, sumStack, zxyzDict[key].log)
-            singleDict = zxyzDict[key]
-            num += self.battleTimeDict[key]
-            numStack += 1
-            sum += singleDict.buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
-            sumStack += singleDict.averageStack(exclude=self.bh.badPeriodDpsLog)
-        rate = roundCent(safe_divide(sum, num))
-        self.result["skill"]["zxyz"]["cover"] = rate
-        self.result["skill"]["zxyz"]["stack"] = roundCent(safe_divide(sumStack, numStack), 2)
-        # print("[yunchangtest]", self.result["skill"]["zxyz"]["stack"])
-        num = 0
-        sum = 0
-        for key in zxyzAllDict:
-            singleDict = zxyzAllDict[key]
-            num += self.battleTimeDict[key]
-            sum += singleDict.buffTimeIntegral(exclude=self.bh.badPeriodDpsLog)
-        rate = roundCent(safe_divide(sum, num))
-        self.result["skill"]["zxyz"]["coverAll"] = rate
+        self.result["skill"]["zxyz"].update(self.raidBoostStats("2,20938,1"))
 
         # 杂项
         self.result["skill"]["xlwl"]["chuimeiHPS"] = int(chuimeiHeal / self.result["overall"]["sumTimeEff"] * 1000)

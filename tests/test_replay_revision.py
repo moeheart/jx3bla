@@ -21,30 +21,32 @@ class RevisionReceiptTests(unittest.TestCase):
     def test_rdps_revision_upgrades_team_and_personal_reports_once(self):
         from tools.HealingRank import healing_revision_change
         from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, rdps_attribution_revision
-        for old, new in [({'act': {'rdps': {}}}, {'act': {'rdps': {'attributionRevision': RDPS_ATTRIBUTION_REVISION}}}),
-                         ({'overall': {}}, {'overall': {'rdpsAttributionRevision': RDPS_ATTRIBUTION_REVISION}})]:
+        map_id = '828'
+        revision = RDPS_ATTRIBUTION_REVISION
+        for old, new in [({'act': {'rdps': {}}}, {'act': {'rdps': {'attributionRevision': revision}}}),
+                         ({'overall': {}}, {'overall': {'rdpsAttributionRevision': revision}})]:
             with self.subTest(new=new), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'replay'
                 # The server installs a new file for each revision. An in-place
                 # same-size rewrite can retain its timestamp on Windows.
                 pending = path.with_suffix('.tmp')
                 path.write_text(json.dumps(old), encoding='utf8')
-                self.assertEqual(healing_revision_change(path, new, '835', '史朝义'), 'upgrade')
+                self.assertEqual(healing_revision_change(path, new, map_id, '史朝义'), 'upgrade')
                 pending.write_text(json.dumps(new), encoding='utf8')
                 pending.replace(path)
-                self.assertEqual(healing_revision_change(path, old, '835', '史朝义'), 'downgrade')
-                self.assertIsNone(healing_revision_change(path, new, '835', '史朝义'))
-                previous_revision = RDPS_ATTRIBUTION_REVISION - 1
+                self.assertEqual(healing_revision_change(path, old, map_id, '史朝义'), 'downgrade')
+                self.assertIsNone(healing_revision_change(path, new, map_id, '史朝义'))
+                previous_revision = revision - 1
                 previous = copy.deepcopy(new)
                 if 'act' in previous:
                     previous['act']['rdps']['attributionRevision'] = previous_revision
                 else:
                     previous['overall']['rdpsAttributionRevision'] = previous_revision
                 self.assertEqual(rdps_attribution_revision(previous), previous_revision)
-                self.assertEqual(healing_revision_change(path, previous, '835', '史朝义'), 'downgrade')
+                self.assertEqual(healing_revision_change(path, previous, map_id, '史朝义'), 'downgrade')
                 pending.write_text(json.dumps(previous), encoding='utf8')
                 pending.replace(path)
-                self.assertEqual(healing_revision_change(path, new, '835', '史朝义'), 'upgrade')
+                self.assertEqual(healing_revision_change(path, new, map_id, '史朝义'), 'upgrade')
 
     def records(self):
         from MainWindow import MainWindow

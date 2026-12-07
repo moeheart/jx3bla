@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from Constants import FALLBACK_ADDRESS, HEALING_GUIDE_URL, OCC_NAME_DICT, OCC_PINYIN_DICT
 from data.DisplayRanks import TEAM_METRICS
 from equip.EquipmentExport import forge_tooltip
+from tools.Functions import format_boost_coverage
 from tools.RecordQuality import get_record_quality, is_effect_warning_only, is_valid_rank
 from window.QtOccupation import add_player_choice, occupation_color, occupation_icon
 from tools.ResourcePath import get_icon_path
@@ -135,11 +136,11 @@ for _i in range(1, 7):
     LABELS[f'Eye{_i}Damage'] = f'阿里曼之眼 {_i} 伤害'
 PERCENT = {'effRate', 'efficiency', 'efficiencyNonGcd', 'cover', 'coverAll', 'shCover', 'rdpsRate',
            'raidCover', 'shieldRate', 'qilongRate', 'PeiwuRate', 'percent'}
-# Historical 左旋右转 records store the time integral of stacks in "cover";
-# "coverAll" integrates the buff's presence, independently of its stack count.
-ZXYZ_DISPLAY_FIELDS = {'cover': 'wholeFightStack', 'coverAll': 'cover', 'stack': 'observedStack',
-                       'num': 'healingEvents', 'numPerSec': 'healingEventsPerSec'}
-LABELS.update(wholeFightStack='全程平均层数', observedStack='非零记录平均层数',
+# These healer reports store average stacks in "cover" and time with any stacks in "coverAll".
+_STACK_FIELDS = {'cover': 'wholeFightStack', 'coverAll': 'buffUptime', 'stack': 'observedStack'}
+SKILL_DISPLAY_FIELDS = {group: _STACK_FIELDS for group in ('qiusu', 'zzm', 'piaohuang', 'xwgd')}
+SKILL_DISPLAY_FIELDS['zxyz'] = dict(_STACK_FIELDS, num='healingEvents', numPerSec='healingEventsPerSec')
+LABELS.update(wholeFightStack='全程平均层数', observedStack='队员记录平均层数', buffUptime='覆盖率',
               healingEvents='治疗结算次数', healingEventsPerSec='每秒治疗结算次数')
 POT_LEVELS = {0: '观察／轻微', 1: '严重', 2: '提示', 3: '补贴'}
 COMMON_ROSTER = {'name', 'occ', 'rdps', 'ndps', 'hps', 'rhps', 'thps', 'thpsRank', 'thpsRankNum', 'ahps', 'chps', 'score', 'rdpsRank', 'scoreRank',
@@ -207,6 +208,8 @@ def _format(key, value):
         return '；'.join(f'{LABELS.get(k, k)} {_format(k, v)}' for k, v in value.items()) or '—'
     if key in ('raidCover', 'shieldRate') and isinstance(value, (int, float)):
         return f'{value:.2%}'
+    if key == 'buffUptime' and isinstance(value, (int, float)):
+        return f'{value * 100:.2f}'.rstrip('0').rstrip('.') + '%'
     if key in PERCENT and isinstance(value, (int, float)):
         return f'{value:.0%}'
     if key in ('wholeFightStack', 'observedStack') and isinstance(value, (int, float)):
@@ -729,6 +732,10 @@ class BattleView(QWidget):
         return value if type(value) in (int, float) and math.isfinite(value) else None
 
     def _team_rdps(self, row):
+        # An equipment estimate can replace missing player attributes only.
+        # Without any target profile the tracker credits every hit to its owner.
+        if self.quality.get('targetProfileUnavailable'):
+            return None
         supported = self.quality['precise'] and row.get('rdpsStatus') not in ('incomplete', 'estimated')
         reference = (self.quality['estimated'] or row.get('attributeEstimated')
                      or row.get('rdpsStatus') == 'estimated' or self.effects_only)
@@ -750,6 +757,8 @@ class BattleView(QWidget):
 
     def _logs_rank(self, name, metric):
         title = '标准 tHPS' if metric == 'thps' else METRICS[metric]
+        if metric in ('rdps', 'mrdps') and self.quality.get('targetProfileUnavailable'):
+            return None, '无法归因', '本场缺少受击目标的防御数据，无法结算伤害增益。'
         display = self._metric_comparison(name, metric)
         rank, count = display.get('percent'), display.get('num')
         if display.get('scope') == 'logs' and display.get('metric') == metric:
@@ -1047,7 +1056,9 @@ class BattleView(QWidget):
             players.sort(key=sort_amount, reverse=True)
             blocked = key in ('rdps', 'mrdps') and not self.quality['precise'] and not (
                 self.quality['estimated'] or self.effects_only)
-            if blocked:
+            if key in ('rdps', 'mrdps') and self.quality.get('targetProfileUnavailable'):
+                players = []
+            elif blocked:
                 players = [p for p in players if key == 'rdps' and self._rdps_rank(p.get('name'))[0] is not None]
             amount = [amount_for(p) for p in players]
             _fill(self.combat_table, ['玩家', '心法', METRICS[key], '总量', '有效时间'],
@@ -1072,6 +1083,8 @@ class BattleView(QWidget):
                     pull = _get(self.actor, 'startTime')
                     if all(isinstance(t, (int, float)) for t in (pull, start, end)):
                         detail += f' · {_clock(start - pull)}–{_clock(end - pull)}'
+                    if data.get('swordStartEvidence') == 'pressure':
+                        detail += ' · 起点按首次压剑受伤推定'
                 self.combat_detail_for.setText(self._redact(detail))
                 color = occupation_color(data.get('occ'))
                 self.combat_detail_for.setStyleSheet('font-weight:600; color:' + color.name() if color else '')
@@ -1091,13 +1104,10 @@ class BattleView(QWidget):
                              _format('percent', v.get('percent'))] for name, v in items]
                     tips = {}
                     if field == 'namedSource':
-                        # CombatTracker exports the integral of buff stacks divided by effective time.
-                        # Multi-stack buffs can have large values which cannot represent percent uptime.
-                        titles.append('平均层数')
-                        tips = {3: '相对自身伤害的比例', 4: '增益层数随时间的积分 ÷ 有效时间'}
+                        titles.append('覆盖率 / 平均层数')
+                        tips = {3: '相对自身伤害的比例', 4: '全程平均不超过 1 层时显示增益生效的时间占比，超过 1 层时显示全程平均层数。'}
                         for row, (_, item) in zip(rows, items):
-                            cover = item.get('cover')
-                            row.append(f'{cover:.2f}'.rstrip('0').rstrip('.') if isinstance(cover, (float,int)) and cover >= 0 else None)
+                            row.append(format_boost_coverage(item.get('cover'), item.get('uptime')))
                     _fill(table, titles, rows,
                           [self.occupations.get(name) for name, _ in items] if field != 'namedSkill' else None,
                           bars={0: amounts}, header_tips=tips)
@@ -1331,6 +1341,8 @@ class BattleView(QWidget):
 
         skills = _mapping(self.result.get('skill'))
         general, healing = _mapping(skills.get('general')), _mapping(skills.get('healer'))
+        if self.quality.get('targetProfileUnavailable'):
+            general = dict(general, mrdps=None)
         healer = str(entry.get('occ', '')).rstrip('w').endswith('h')
         roster_row = next((r for r in self.roster if r.get('name') == name), {'name': name})
         rdps = self._team_rdps(roster_row)
@@ -1483,18 +1495,18 @@ class BattleView(QWidget):
                   if key not in ('general', 'healer') and isinstance(value, Mapping) and value]
         if groups:
             selected = [(k, skills[k]) for k in SKILL_ICONS if k in skills]
+            if selected:
+                selected.extend((k, v) for k, v in groups if k in SKILL_DISPLAY_FIELDS and k not in SKILL_ICONS)
             cards = []
             for key, raw_fields in selected or groups:
                 name = SKILLS.get(key, key)
-                count_key = 'num'
-                fields = raw_fields
-                if key == 'zxyz':
-                    fields = {ZXYZ_DISPLAY_FIELDS.get(k, k): v for k, v in raw_fields.items()}
-                    count_key = 'allNum'
+                count_key = 'allNum' if key == 'zxyz' else 'num'
+                display_keys = SKILL_DISPLAY_FIELDS.get(key, {})
+                fields = {display_keys.get(k, k): v for k, v in raw_fields.items()}
                 title = name + (f' ×{fields[count_key]}' if count_key in fields else '')
                 metrics = [(caption, self._render(field, fields[field]))
-                           for field, caption in (('raidCover', '全团护盾'), ('HPS', 'HPS'), ('dps', 'DPS'), ('cover', '覆盖'),
-                               ('wholeFightStack', '全程平均层数'),
+                           for field, caption in (('buffUptime', '覆盖'), ('raidCover', '全团护盾'), ('HPS', 'HPS'),
+                               ('wholeFightStack', '全程平均层数'), ('dps', 'DPS'), ('cover', '覆盖'),
                                ('effRate', '有效'), ('delay', '延迟ms'), ('numPerSec', '每秒次数'))
                            if field in fields]
                 if not metrics:
@@ -1507,7 +1519,7 @@ class BattleView(QWidget):
                 for field, value in raw_fields.items():
                     if field == 'score':
                         continue
-                    display_key = ZXYZ_DISPLAY_FIELDS.get(field, field) if key == 'zxyz' else field
+                    display_key = display_keys.get(field, field)
                     label = LABELS.get(display_key, display_key)
                     line = f'{label}  {self._render(display_key, value)}'
                     percent, count, _ = self._personal_comparison(key, field, label)
@@ -1580,7 +1592,7 @@ class BattleView(QWidget):
                 if key in ('score', 'exp', 'experience', 'ahps', 'chps'):
                     continue
                 value = fields[key]
-                display_key = ZXYZ_DISPLAY_FIELDS.get(key, key) if group == 'zxyz' else key
+                display_key = SKILL_DISPLAY_FIELDS.get(group, {}).get(key, key)
                 label = LABELS.get(display_key, display_key)
                 if key == 'num' and 'ticks' in fields:
                     label = '有效施放次数'
@@ -1593,6 +1605,8 @@ class BattleView(QWidget):
                 if group == 'general' and key == 'rdps':
                     roster_row = next((r for r in self.roster if r.get('name') == self.current_player), {'name': self.current_player})
                     value = self._team_rdps(roster_row)
+                if group == 'general' and key == 'mrdps' and self.quality.get('targetProfileUnavailable'):
+                    value = None
                 percentile, samples, tip = self._personal_comparison(group, key, label)
                 rows.append([SKILLS.get(group, group), label, self._render(display_key, value), percentile, samples, tip])
         filter_bar = QHBoxLayout()

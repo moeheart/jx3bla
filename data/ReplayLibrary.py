@@ -13,7 +13,8 @@ from data.PanelHealing import panel_fingerprint
 from data.RecorderProfiles import RecorderProfile, recorder_profiles
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.HealingRank import sword_healing_encounter
-from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, in_scope as is_luoyang_boss
+from tools.Names import getIDFromMap
+from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, SWORD_ANALYSIS_REVISION, in_scope as is_luoyang_boss
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 
 
@@ -124,9 +125,14 @@ def header(result):
 def _needs_victory_check(meta):
     if not isinstance(meta, dict):
         raise TypeError('Expected a replay header')
-    if meta.get('luoyangVictoryRevision') == 2:
+    checked = meta.get('luoyangVictoryRevision')
+    if checked == 3:
         return False
     boss, map_name = meta.get('bossAnalyseName'), meta.get('mapDetail')
+    if boss == '田承嗣' and (str(map_name) == '828' or getIDFromMap(map_name) == '828'):
+        return bool(meta.get('winInferred') or meta.get('win') in (None, 0, '0'))
+    if checked == 2:
+        return False
     if meta.get('win') in (None, 0, '0'):
         return is_luoyang_boss(map_name, boss)
     # Older historical analyzers treated an unrecognized map name as zero boss HP.
@@ -142,7 +148,7 @@ def _needs_reanalysis(meta, path=None):
     old_rdps = bool(meta.get('statDict')) and meta.get('rdpsAttributionRevision', 1) not in (None, RDPS_ATTRIBUTION_REVISION)
     old_swords = (meta.get('rhpsCalculatorRevision', 1) is not None
                   and sword_healing_encounter(meta.get('mapDetail'), meta.get('bossAnalyseName'))
-                  and meta.get('swordAnalysisRevision') != 1)
+                  and meta.get('swordAnalysisRevision') != SWORD_ANALYSIS_REVISION)
     changed_panel = path is not None and meta.get('panelFingerprint', '[]') != json.dumps(panel_fingerprint(path))
     return _needs_victory_check(meta) or meta.get('thpsParameters') != expected or old_rdps or old_rhps or old_swords or changed_panel
 
@@ -197,7 +203,7 @@ class ReplayLibrary:
         equipment = [session.playerEquipment, session.playerEquipmentAnalysed, session.playerEquipmentOwners]
         meta = header(result)
         if _needs_victory_check(meta):
-            meta['luoyangVictoryRevision'] = 2
+            meta['luoyangVictoryRevision'] = 3
         args = (os.path.normcase(str(path)),os.path.normcase(str(path.parent)),*stamp,version,
                 _packed(meta),_packed(payload),_packed(equipment))
         with closing(self._connect()) as db, db:

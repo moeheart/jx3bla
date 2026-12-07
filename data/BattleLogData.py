@@ -81,11 +81,11 @@ class BattleLogData():
     复盘日志维护类.
     '''
 
-    def _collectTuliCorpseSpawns(self):
+    def _collectBossCorpseSpawns(self):
         # JCL 12 describes a doodad, whereas JCL 10 records its entry. A
         # periodic snapshot of a corpse already in the scene is not a spawn.
         positions, snapshots, entries = {}, {}, {}
-        for time, kind, entity, pos in sorted(self._tuliWorldEvents, key=lambda row: row[0]):
+        for time, kind, entity, pos in sorted(self._corpseWorldEvents, key=lambda row: row[0]):
             if kind == "8" and pos is not None and any(pos):
                 positions[entity] = (time, pos)
             elif kind in ("7", "8"):
@@ -103,7 +103,7 @@ class BattleLogData():
             elif kind == "11" and (entity not in entries or entity not in snapshots):
                 # A departure between the two packets separates distinct sightings.
                 snapshots[entity] = (time, None)
-        self.tuliCorpseSpawns = []
+        self.bossCorpseSpawns = []
         for doodad, (time, bosses) in entries.items():
             if doodad not in snapshots:
                 continue
@@ -112,7 +112,7 @@ class BattleLogData():
                 continue
             matches = [npc for npc, (_, coordinates) in bosses.items() if coordinates == pos]
             if len(matches) == 1:
-                self.tuliCorpseSpawns.append((time, matches[0], doodad))
+                self.bossCorpseSpawns.append((time, matches[0], doodad))
 
     def loadFromJcl(self, filePath):
         '''
@@ -122,8 +122,8 @@ class BattleLogData():
         '''
         self.dataType = "jcl"
         self.info.map, self.info.boss = getJclEncounter(filePath)
-        trackCorpses = self.info.boss == "突利和顺" and self.info.map in (
-            "25人普通洛阳之战", "25人英雄洛阳之战")
+        corpseBody = {("835", "突利和顺"): "139306", ("836", "突利和顺"): "139360",
+                      ("828", "田承嗣"): "139113"}.get((getIDFromMap(self.info.map), self.info.boss))
         ltaDict = LuaTableAnalyserToDict()
         firstBattleInfo = True
         self.info.recountMarkers = []
@@ -188,8 +188,8 @@ class BattleLogData():
                 singleData = SingleDataBattle()
             elif jclItem[4] in ["2", "3", "6", "7"]:
                 singleData = SingleDataScene()
-                if trackCorpses and jclItem[4] in ("6", "7"):
-                    self._tuliWorldEvents.append((int(jclItem[3]), jclItem[4], jclItem[5]["1"], None))
+                if corpseBody and jclItem[4] in ("6", "7"):
+                    self._corpseWorldEvents.append((int(jclItem[3]), jclItem[4], jclItem[5]["1"], None))
             elif jclItem[4] in ["19"]:
                 singleData = SingleDataCast()
             elif jclItem[4] in ["15"]:
@@ -238,10 +238,10 @@ class BattleLogData():
                     self.info.npc[jclItem[5]["1"]].y = int(jclItem[5]["6"])
                     self.info.npc[jclItem[5]["1"]].z = int(jclItem[5]["7"])
                     self.info.npc[jclItem[5]["1"]].dir = int(jclItem[5]["8"])
-                    if trackCorpses:
+                    if corpseBody:
                         npc = self.info.npc[jclItem[5]["1"]]
-                        pos = (npc.x, npc.y, npc.z) if npc.templateID in ("139306", "139360") else None
-                        self._tuliWorldEvents.append((int(jclItem[3]), "8", jclItem[5]["1"], pos))
+                        pos = (npc.x, npc.y, npc.z) if npc.templateID == corpseBody else None
+                        self._corpseWorldEvents.append((int(jclItem[3]), "8", jclItem[5]["1"], pos))
                     if first:
                         self.info.npc[jclItem[5]["1"]].firstX = int(jclItem[5]["5"])
                         self.info.npc[jclItem[5]["1"]].firstY = int(jclItem[5]["6"])
@@ -256,18 +256,18 @@ class BattleLogData():
                     if jclItem[5]["4"] != "0":
                         summonDict[jclItem[5]["1"]] = jclItem[5]["4"]
 
-                elif jclItem[4] in ("10", "11") and trackCorpses:
-                    self._tuliWorldEvents.append((int(jclItem[3]), jclItem[4], jclItem[5]["1"], None))
+                elif jclItem[4] in ("10", "11") and corpseBody:
+                    self._corpseWorldEvents.append((int(jclItem[3]), jclItem[4], jclItem[5]["1"], None))
                 elif jclItem[4] == "12":
                     self.info.addDoodad(jclItem[5]["1"], jclItem[5]["2"])
                     self.info.doodad[jclItem[5]["1"]].x = int(jclItem[5]["3"])
                     self.info.doodad[jclItem[5]["1"]].y = int(jclItem[5]["4"])
                     self.info.doodad[jclItem[5]["1"]].z = int(jclItem[5]["5"])
-                    if trackCorpses:
+                    if corpseBody:
                         doodad = self.info.doodad[jclItem[5]["1"]]
                         # Native template 1392 is 世界或副本BOSS遗体.
                         pos = (doodad.x, doodad.y, doodad.z) if jclItem[5]["2"] == "1392" else None
-                        self._tuliWorldEvents.append((int(jclItem[3]), "12", jclItem[5]["1"], pos))
+                        self._corpseWorldEvents.append((int(jclItem[3]), "12", jclItem[5]["1"], pos))
 
                 # TODO: 完整的player信息
                 continue
@@ -298,8 +298,8 @@ class BattleLogData():
 
         #读取全局数据
         self.info.skill = {}
-        if trackCorpses:
-            self._collectTuliCorpseSpawns()
+        if corpseBody:
+            self._collectBossCorpseSpawns()
         print("[Map]", self.info.map)
         print("[Boss]", self.info.boss)
 
@@ -397,16 +397,16 @@ class BattleLogData():
         self.info.npc = concatDict(self.info.npc, bld2.info.npc)
         self.log = bld2.log + self.log
         self.systemMessages = bld2.systemMessages + self.systemMessages
-        self._tuliWorldEvents = getattr(bld2, "_tuliWorldEvents", []) + self._tuliWorldEvents
-        if self._tuliWorldEvents:
-            self._collectTuliCorpseSpawns()
+        self._corpseWorldEvents = getattr(bld2, "_corpseWorldEvents", []) + self._corpseWorldEvents
+        if self._corpseWorldEvents:
+            self._collectBossCorpseSpawns()
         return 0
 
     def __init__(self, window=None):
         self.log = []
         self.systemMessages = []
-        self._tuliWorldEvents = []
-        self.tuliCorpseSpawns = []
+        self._corpseWorldEvents = []
+        self.bossCorpseSpawns = []
         self.window = window
         self.info = OverallData()
         self.dataType = "unknown"

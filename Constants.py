@@ -3,8 +3,8 @@
 
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
-EDITION = "9.0.5"
-ANNOUNCEMENT = "剑三警长 9.0.5 已发布。修复易筋经被误记为「立地成佛」增益来源的问题。洗髓经缺少奇穴记录时按已选处理，明确另选时排除；有被动命中记录时按实际触发计算覆盖。请用新版重新解析原始战斗记录，更新全场和主目标 rDPS。"
+EDITION = "9.0.6"
+ANNOUNCEMENT = "剑三警长 9.0.6 已发布。修复十人洛阳之战田承嗣通关判定、十人 rDPS 增益结算和英雄田承嗣第二把剑的治疗分段。秋肃等 13 项可常驻的坦克、治疗增益支持开场推算。数值统计按实际覆盖率或平均层数显示。请用新版重新解析原始战斗记录。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

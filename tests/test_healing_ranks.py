@@ -98,6 +98,12 @@ class HealingRankTests(unittest.TestCase):
                 self.assertIsNone(healing_revision_change(path, after, row[5], "突利和顺"))
                 path.write_text(json.dumps(after), encoding="utf8")
                 self.assertEqual(healing_revision_change(path, before, row[5], row[6]), "downgrade")
+                current = json.loads(json.dumps(after))
+                metric = current['act']['rhps'] if 'act' in current else current['healer']
+                metric['swordAnalysisRevision'] = 2
+                self.assertEqual(healing_revision_change(path, current, row[5], row[6]), "upgrade")
+                path.write_text(json.dumps(current), encoding="utf8")
+                self.assertEqual(healing_revision_change(path, after, row[5], row[6]), "downgrade")
 
     def test_daily_and_personal_use_only_current_standard_parameters(self):
         for map_name, map_id in (("洛阳之战", "828"), ("25人普通洛阳之战", "835")):

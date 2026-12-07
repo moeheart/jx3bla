@@ -12,6 +12,10 @@ def buff(time, target='p', skill='34866', stack=1, **fields):
     return event('Buff', time, id=skill, caster='boss', target=target, stack=stack, **fields)
 
 
+def pressure(time, target='p', skill='46438', caster='boss', damage=10):
+    return event('Skill', time, id=skill, caster=caster, target=target, damage=damage)
+
+
 def roster(heroic=True):
     templates = {'boss': '139382' if heroic else '139329', 's1': '140386', 's2': '141799'}
     return SimpleNamespace(player={'p': None, 'q': None},
@@ -19,6 +23,40 @@ def roster(heroic=True):
 
 
 class TianSwordWindowTest(unittest.TestCase):
+    def test_missing_grant_uses_first_carrier_hit_and_matching_removal_for_either_sword(self):
+        for sword, number in [('s1', 1), ('s2', 2)]:
+            with self.subTest(sword=sword):
+                events = [buff(20, skill='34329'), event('Scene', 30, id=sword, enter=1),
+                          pressure(40, skill='46557'), pressure(45), pressure(60), event('Death', 70, id=sword),
+                          event('Scene', 73, id=sword, enter=0), buff(75, stack=0, delete='true')]
+                self.assertEqual(find_sword_windows(events, roster(), '田承嗣', 0, 90),
+                                 [SwordWindow('p', 45, 75, number, 3, 7, 'pressure')])
+                self.assertEqual(find_sword_windows(events, roster(), '田承嗣', 55, 90),
+                                 [SwordWindow('p', 55, 75, number, 4, 7, 'pressure')])
+                self.assertEqual(find_sword_windows(events, roster(), '田承嗣', 0, 74), [])
+
+    def test_missing_grant_requires_a_single_bearer_and_valid_independent_edges(self):
+        scene = event('Scene', 30, id='s2', enter=1)
+        hit = pressure(40)
+        release = buff(70, stack=0, delete='true')
+        for events in ([hit, release], [scene, hit], [scene, hit, buff(70, target='q', stack=0, delete=True)],
+                       [scene, pressure(40, skill='46557'), release], [scene, pressure(40, damage=0), release],
+                       [scene, pressure(40, caster='s2'), release], [scene, hit, pressure(45, target='q'), release],
+                       [scene, hit, buff(70, stack=0, isValid=False, delete=True)],
+                       [scene, hit, buff(70, stack=0, delete='false')],
+                       [scene, hit, event('Scene', 62, id='s1', enter=1), release]):
+            with self.subTest(events=events):
+                self.assertEqual(find_sword_windows(events, roster(), '田承嗣', 0, 100), [])
+
+    def test_observed_grant_has_priority_on_either_side_of_sword_spawn(self):
+        scene = event('Scene', 30, id='s1', enter=1)
+        hit = pressure(40)
+        release = buff(70, stack=0, instanceID='x', delete='true')
+        for grant_time in [25, 48]:
+            events = sorted([scene, hit, buff(grant_time, instanceID='x'), release], key=lambda e: e.time)
+            self.assertEqual(find_sword_windows(events, roster(), '田承嗣', 0, 100),
+                             [SwordWindow('p', grant_time, 70, 1, 1 if grant_time == 25 else 3, 3)])
+
     def test_heroic_same_carrier_twice_and_same_ms_boundaries(self):
         events = [buff(100, skill='34329'), event('Scene', 150, id='s1', enter=1),
                   event('Skill', 200), buff(200, instanceID='x'), event('Skill', 200),

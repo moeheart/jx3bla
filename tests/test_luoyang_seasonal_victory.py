@@ -260,7 +260,7 @@ class SeasonalVictoryTests(unittest.TestCase):
                     r = replayer(case, difficulty)
                     events = [damage(19000)]
                     if has_corpse:
-                        r.bld.tuliCorpseSpawns = [(19211, 'boss', '299')]
+                        r.bld.bossCorpseSpawns = [(19211, 'boss', '299')]
                     if has_credit:
                         events += [honor(difficulty, 19023, tier='大师', progress=27, target=50),
                                    event('Scene', 25123, id='boss', enter=0)]
@@ -287,7 +287,7 @@ class SeasonalVictoryTests(unittest.TestCase):
         for corpses, events, cutoff in variants:
             with self.subTest(corpses=corpses, events=events, cutoff=cutoff):
                 r = replayer(case, normal)
-                r.bld.tuliCorpseSpawns = corpses
+                r.bld.bossCorpseSpawns = corpses
                 if cutoff is not None:
                     r.trimmedFinalTime = cutoff
                 self.assertEqual(finish(r, [damage(19000), *events]).win, 0)

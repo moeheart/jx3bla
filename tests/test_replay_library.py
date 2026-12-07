@@ -174,8 +174,24 @@ class LibraryTests(unittest.TestCase):
                 self.assertEqual(report.win, win)
                 self.assertIn(self.path, reopened.summaries(self.root, list_logs(self.root), 'v'))
 
+    def test_ten_player_tian_rechecks_old_wipes_and_inferences_once_for_corpse_evidence(self):
+        self.result.bossAnalyseName, self.result.mapDetail = '田承嗣', '10人普通洛阳之战'
+        self.result.combatTracker = {'thps': dict(get_thps_config(self.result.mapDetail, '田承嗣'),
+                                                 status='available', modelRevision=THPS_MODEL_REVISION)}
+        for win, inferred, recheck in ((1, True, True), (0, False, True), (1, False, False)):
+            self.result.win, self.result.detail = win, {'winInferred': inferred}
+            self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+            self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
+            with closing(sqlite3.connect(self.library.path)) as db, db:
+                summary = db.execute('SELECT summary FROM replay').fetchone()[0]
+                meta = json.loads(zlib.decompress(summary))
+                meta['luoyangVictoryRevision'] = 2
+                db.execute('UPDATE replay SET summary=?', (zlib.compress(json.dumps(meta).encode()),))
+            self.assertEqual(self.library.load(self.path, self.stamp, 'v') is None, recheck)
+
     def test_tian_sword_cache_refresh_once_even_if_nobody_received_the_buff(self):
         from replayer.RaidHealing import RHPS_MODEL_REVISION
+        from tools.ReplayRevision import SWORD_ANALYSIS_REVISION
         self.result.mapDetail, self.result.bossAnalyseName = '25人英雄洛阳之战', '田承嗣'
         self.result.potList = [['队友', '2h', 1, '田承嗣', '实战备注', [], 0]]
         axis = dict(get_thps_config(self.result.mapDetail, '田承嗣'), status='available', modelRevision=THPS_MODEL_REVISION)
@@ -186,6 +202,9 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(self.library.annotations(self.path, self.stamp).potList, self.result.potList)
         raid['swordAnalysisRevision'] = 1
         self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+        self.assertIsNone(self.library.load(self.path, self.stamp, 'v'))
+        raid['swordAnalysisRevision'] = SWORD_ANALYSIS_REVISION
+        self.library.save(self.path, self.stamp, 'v', self.result, self.session)
         self.assertIsNotNone(self.library.load(self.path, self.stamp, 'v'))
 
     def test_earlier_rdps_attribution_is_recomputed_with_notes_preserved(self):
@@ -193,7 +212,7 @@ class LibraryTests(unittest.TestCase):
         self.result.potList = [['队友', '2h', 3, '首领', '手动批注', [], 0]]
         # 9.0.1 used revision 2 and 9.0.4 used revision 3. An rDPS-only
         # replay must also be recalculated when its original JCL is opened.
-        for metadata in ({}, {'attributionRevision': 2}, {'attributionRevision': 3}):
+        for metadata in ({}, *({'attributionRevision': n} for n in range(2, RDPS_ATTRIBUTION_REVISION))):
             self.result.combatTracker = {'rdps': {'player': {}, **metadata}}
             self.library.save(self.path, self.stamp, 'v', self.result, self.session)
             self.assertNotIn(self.path, self.library.summaries(self.root, {self.path: self.stamp}, 'v'))

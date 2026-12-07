@@ -104,9 +104,9 @@ class FormalAttributeTests(unittest.TestCase):
         profile = copy.deepcopy(valid)
         del profile['shieldBase']['Poison']
         invalid.append(profile)
-        data = {'map': 'test-map', 'profiles': {str(index): row for index, row in enumerate(invalid)}}
+        data = {'profiles': {str(index): row for index, row in enumerate(invalid)}}
         data['profiles']['valid'] = valid
-        info = SimpleNamespace(map='test-map', npc={key: SimpleNamespace(templateID=key)
+        info = SimpleNamespace(map='25人普通洛阳之战', npc={key: SimpleNamespace(templateID=key)
                                                   for key in data['profiles']})
         with patch('equip.CangshengAttributeData.npc_data', return_value=data):
             self.assertEqual(get_target_profiles(info), {'valid': valid})
