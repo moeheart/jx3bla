@@ -193,6 +193,32 @@ class BattleViewTests(unittest.TestCase):
         self.assertTrue(any('自定义 tHPS' in label.text() and '份额 1' in label.text()
                             for label in view.personal_dashboard.findChildren(QLabel)))
 
+    def test_axis_channels_include_signed_direct_loss_once_in_team_and_personal_views(self):
+        from PySide6.QtWidgets import QComboBox
+        actor = fixture()
+        points = {'ordinary': 100, 'shield': 15, 'mitigation': 12, 'debt': 8, 'ziku': -20,
+                  'zikuExpiry': 3, 'maxHpLoss': -4, 'directHpLoss': -7, 'healBoost': 5}
+        raw = {key: 2 * amount for key, amount in points.items()}
+        axis = dict(name='云裳乙', occ='5h', sum=sum(points.values()), hps=sum(points.values()) / 10,
+                    rawChannels=raw, channels=points)
+        actor.combatTracker['thps'] = dict(status='available', player={'123': axis},
+                                           halfLifeSeconds=10, share=.2, effectiveTime=10000)
+        actor.occResult['云裳乙']['result']['healer'] = {'thps': axis}
+        view = self.view(actor)
+        view.tabs.setCurrentIndex(2)
+        view.combat_selector.setCurrentIndex(view.combat_selector.findData('thps'))
+        rows = cells(view.combat_targets)
+        self.assertCountEqual([row[0] for row in rows],
+                              ['普通回血', '护盾吸收', '减伤', '清除治疗吸收', '自苦（负治疗）',
+                               '自苦（自然消失）', '上限回落截血', '直接扣血', '受疗增益'])
+        self.assertIn(['直接扣血', '-14', '-7'], rows)
+        self.assertEqual(sum(int(row[1]) for row in rows), sum(raw.values()))
+        self.assertEqual(sum(int(row[2]) for row in rows), axis['sum'])
+        view.open_player('云裳乙')
+        selector = view.support_table.parentWidget().findChild(QComboBox)
+        selector.setCurrentText('标准 tHPS 渠道')
+        self.assertEqual(cells(view.support_table), rows)
+
     def test_marginal_removal_and_candidate_swap_tables(self):
         actor = fixture(mask=True)
         benchmark_loss = 20 * (1 / 22 + 11 / 30) / 2

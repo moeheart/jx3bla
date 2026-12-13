@@ -27,7 +27,7 @@ class OnlineReplayTests(unittest.TestCase):
             rank = {rank_key: {'num': {'num': 20, 'percent': 42}},
                     'general': {'rdps': {'num': 88, 'percent': 75}}}
             response = {'available': 1, 'raw': json.dumps(report), 'rank': json.dumps(rank)}
-            with self.subTest(expected=expected), patch('window.QtOnlineReplay.get_api_url', return_value='offline'), \
+            with self.subTest(expected=expected), patch('window.QtOnlineReplay.get_api_url', return_value='http://offline.invalid'), \
                     patch('window.QtOnlineReplay.urlopen', return_value=io.BytesIO(json.dumps(response).encode())):
                 record = load_public_replay('42')
                 person = next(iter(record['occResult'].values()))
@@ -50,7 +50,7 @@ class OnlineReplayTests(unittest.TestCase):
             report = {'overall': overall, 'healer': healer, 'skill': {'dgsn': {'HPS': 1}}}
             reply = json.dumps({'available': 1, 'rank': rank, 'raw': report,
                                 'quality': {'rankEligible': {'mrdps': False}}}).encode()
-            with self.subTest(healer=healer), patch('window.QtOnlineReplay.get_api_url', return_value='offline'), \
+            with self.subTest(healer=healer), patch('window.QtOnlineReplay.get_api_url', return_value='http://offline.invalid'), \
                     patch('window.QtOnlineReplay.urlopen', return_value=io.BytesIO(reply)):
                 result = load_public_replay('42')
             comparisons = result['displayRanks']['治疗']
@@ -78,7 +78,7 @@ class OnlineReplayTests(unittest.TestCase):
                             return
                         QTest.qWait(10)
                     self.fail('在线复盘读取未完成')
-                with patch('window.QtOnlineReplay.get_api_url', return_value='offline'), \
+                with patch('window.QtOnlineReplay.get_api_url', return_value='http://offline.invalid'), \
                         patch('window.QtOnlineReplay.urlopen', side_effect=response) as fetch:
                     dialog.identifier.setText('无效')
                     dialog.load_button.click()

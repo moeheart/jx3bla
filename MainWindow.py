@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 
 from Constants import EDITION, get_api_url
+from data.UploadTransport import upload_pacer, upload_request
 
 
 def get_upload_timeout(payload_bytes):
@@ -67,13 +68,13 @@ class MainWindow:
             timeout = get_upload_timeout(len(form))
             body = gzip.compress(form, compresslevel=6, mtime=0)
             self.setNotice({"t1": f"正在上传 {len(actualData['data'])} 份记录 · "
-                                  f"{len(form)/1024:,.1f} KiB → {len(body)/1024:,.1f} KiB", "c1": "#000000"})
+                                  f"{len(form)/1024:,.1f} KiB → {len(body)/1024:,.1f} KiB · "
+                                  f"上限 {upload_pacer.kib_s} KiB/s", "c1": "#000000"})
             del form
-            request = urllib.request.Request(get_api_url('/uploadCombinedData'),
-                    data=body, headers={
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'Content-Encoding': 'gzip',
-                    })
+            request = upload_request(get_api_url('/uploadCombinedData'), body, headers={
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Encoding': 'gzip',
+            })
             with urllib.request.urlopen(request, timeout=timeout) as resp:
                 res = json.load(resp)
             if not isinstance(res, dict) or res.get("status") not in ("success", "fail"):

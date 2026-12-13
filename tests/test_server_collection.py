@@ -230,22 +230,23 @@ class ServerCollectionTests(unittest.TestCase):
 
     def test_discovery_and_download_recover_after_missed_cache_refresh(self):
         announcement = [('version', '8.16.8'), ('updateurl', 'url'), ('rateEdition', '42')]
-        fresh = [('42', 'key', 1, '[0]')]
+        key = 'lingsu-835-史朝义-stat-rdps-161'
+        fresh = [('42', key, 1, '[0]')]
         with patch.object(self.cursor, 'fetchall', side_effect=[announcement, fresh]):
             result = self.client.get('/getAnnouncement', query_string={'edition': '8.16.8'}).get_json()
         self.assertEqual(result['rateEdition'], '42')
-        self.assertEqual(self.server.app.percent_data['key']['num'], 1)
+        self.assertEqual(self.server.app.percent_data[key]['num'], 1)
         # The request can reach a different worker that missed the same notification.
         self.server.app.percent_data = self.server._Percentiles('41')
         with patch.object(self.cursor, 'fetchone', return_value=('42',), create=True), \
                 patch.object(self.cursor, 'fetchall', return_value=fresh):
             downloaded = self.client.get('/getPercentInfo').get_json()
         self.assertEqual(downloaded, {'result': 'success', 'rateEdition': '42',
-                                      'data': {'key': {'num': 1, 'value': '[0]'}}})
+                                      'data': {key: {'num': 1, 'value': '[0]'}}})
         with patch.object(self.cursor, 'fetchall', return_value=[('41', 'old', 1, '[0]')]):
             self.client.get('/refreshRateData')
         self.assertEqual(self.server.app.percent_data.edition, '42')
-        self.assertIn('key', self.server.app.percent_data)
+        self.assertIn(key, self.server.app.percent_data)
 
     def test_legacy_html_replay_uses_its_edition_and_handles_unavailable_records(self):
         player = "小'雨 & 风"

@@ -160,11 +160,12 @@ class LuoyangUploadPipelineTests(unittest.TestCase):
 
                 def local_upload(request, *, timeout):
                     self.assertEqual(request.full_url, "offline://uploadCombinedData")
-                    self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(request.data))))
+                    body = b''.join(request.data)
+                    self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(body))))
                     self.assertGreater(timeout, 120)
-                    response = self.client.post("/uploadCombinedData", data=request.data, headers=dict(request.header_items()))
+                    response = self.client.post("/uploadCombinedData", data=body, headers=dict(request.header_items()))
                     self.assertEqual(response.status_code, 200,
-                                     "payload=%d bytes; %s" % (len(request.data), response.get_data(as_text=True)))
+                                     "payload=%d bytes; %s" % (len(body), response.get_data(as_text=True)))
                     received.append(response.get_json())
                     return BytesIO(response.data)
 

@@ -30,6 +30,28 @@ class RecorderProfile:
     aliases: tuple[str, ...]
 
 
+def has_futu_record(paths, uid=''):
+    """Match the map field and skip imported records with a different known recorder."""
+    for path in paths:
+        if path.suffix.lower() != ".jcl":
+            continue
+        parts = path.stem.split("-", 7)
+        if len(parts) != 8:
+            continue
+        name, _, number = parts[6].partition("(")
+        if number != "868)" and not name.endswith(("浮屠寂庐", "浮屠寂廬")):
+            continue
+        if uid:
+            try:
+                recorder = _recording(path, False)
+            except (OSError, ValueError):
+                continue
+            if recorder and recorder[0] != uid:
+                continue
+        return True
+    return False
+
+
 def _role_info(path):
     try:
         with path.open('rb') as stream:

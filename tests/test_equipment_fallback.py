@@ -689,7 +689,8 @@ class ClientUploadQueueTests(unittest.TestCase):
                 patch('MainWindow.get_api_url', return_value='offline://upload'), \
                 patch('MainWindow.urllib.request.urlopen', return_value=response) as request:
             app.executeUploadData()
-        form = urllib.parse.parse_qs(gzip.decompress(request.call_args.args[0].data).decode('utf-8'))
+        body = b''.join(request.call_args.args[0].data)
+        form = urllib.parse.parse_qs(gzip.decompress(body).decode('utf-8'))
         payload = json.loads(form['jdata'][0])
         self.assertEqual(payload['data'][0]['data']['statistics']['overall']['attributeStatus'], status)
         self.assertEqual(anchor['overall']['shortID'], 123)

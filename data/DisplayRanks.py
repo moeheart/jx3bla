@@ -55,6 +55,15 @@ def _rank_basis(quality, player_id, stats, direct, value, missing, official_luoy
     return 'unmodeled_effects' if quality.get('unmodeledEffects') else 'reported'
 
 
+def covers_saved_fight(result, rates):
+    """Don't replace historical ranks with blanks when an update omits that raid or stage."""
+    map_id = getIDFromMap(result.mapDetail)
+    edition = getGameEditionFromTime(map_id, result.timestamp)
+    suffix = "-" + edition
+    return any(key.endswith(suffix) and key.partition("-")[2].startswith(map_id + "-")
+               for key in rates)
+
+
 def desktop_percentiles(result, rates):
     """Use the recorded map, encounter, specialization and season, for every role."""
     if not rates:

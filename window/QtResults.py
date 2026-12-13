@@ -162,7 +162,7 @@ def _thps_channels(player):
             for key, label in (('ordinary', '普通回血'), ('shield', '护盾吸收'),
                                ('mitigation', '减伤'), ('debt', '清除治疗吸收'), ('ziku', '自苦（负治疗）'),
                                ('zikuExpiry', '自苦（自然消失）'), ('maxHpLoss', '上限回落截血'),
-                               ('healBoost', '受疗增益'))
+                               ('directHpLoss', '直接扣血'), ('healBoost', '受疗增益'))
             if key in raw or key in credited]
 
 

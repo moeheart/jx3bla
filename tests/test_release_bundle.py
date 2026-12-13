@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from release.ReleaseResources import CANGSHENG_FILES, bundle_datas
+from release.ReleaseResources import CANGSHENG_FILES, bundle_datas, desktop_binaries
 from release.ValidateRelease import validate_archive, validate_inputs, validate_dependencies
 
 
@@ -88,6 +88,20 @@ class ReleaseBundleTest(unittest.TestCase):
             files = {Path(src).relative_to(root).as_posix() for src, _ in bundle_datas(root)}
             self.assertEqual(files, set(CANGSHENG_FILES) |
                              {"jx3bla.ico", "icons/1.png", "icons/2.PNG", "icons/jx3bla.ico"})
+
+    def test_widgets_build_omits_only_the_unused_qt_software_opengl_renderer(self):
+        required = [(name, "source", "BINARY") for name in (
+            "PySide6/Qt6Widgets.dll", "PySide6/Qt6Gui.dll", "PySide6/Qt6Core.dll",
+            "PySide6/plugins/platforms/qwindows.dll", "PySide6/plugins/imageformats/qico.dll",
+            "other/opengl32sw.dll",
+        )]
+        for renderer in ("PySide6/opengl32sw.dll", r"PYSIDE6\OPENGL32SW.DLL"):
+            entries = required + [(renderer, "source", "BINARY")]
+            self.assertEqual(desktop_binaries(entries), required)
+            for extra in ("Qt6OpenGL", "Qt6Quick", "Qt6NewModule"):
+                future = entries + [("PySide6/" + extra + ".dll", "source", "BINARY")]
+                self.assertEqual(desktop_binaries(future), future)
+            self.assertEqual(desktop_binaries(entries[1:]), entries[1:])
 
     def test_optional_native_and_python_dependencies_are_rejected(self):
         for extra in ("numpy\\_core\\_multiarray.pyd", "numpy.libs\\blas.dll",

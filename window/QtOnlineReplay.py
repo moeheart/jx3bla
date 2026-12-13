@@ -1,5 +1,4 @@
 """Read a published personal replay without adding a synthetic fight to the local library."""
-import json
 import re
 from urllib.request import urlopen
 
@@ -10,6 +9,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButt
 from Constants import OCC_NAME_DICT, OCC_PINYIN_DICT, get_api_url
 from tools.ChannelRank import display_channel_groups, display_channel_result
 from tools.HealingRank import recorded_standard_thps
+from tools.HttpJson import json_request, read_http_json
 from tools.RecordQuality import is_valid_rank, parse_statistics, rhps_absorb_only
 from window.QtResults import BattleView
 from window.QtSettings import RequestJob
@@ -36,8 +36,8 @@ def _occupation(result, name):
 def load_public_replay(identifier):
     if not re.fullmatch(r'[1-9][0-9]{0,9}', identifier):
         raise ValueError('请输入有效的复盘编号。')
-    with urlopen(get_api_url('/getReplayPro', {'id': identifier}), timeout=15) as response:
-        reply = json.load(response)
+    with urlopen(json_request(get_api_url('/getReplayPro', {'id': identifier})), timeout=15) as response:
+        reply = read_http_json(response)
     if not isinstance(reply, dict) or reply.get('available') != 1:
         raise ValueError(reply.get('text', '未找到公开复盘。') if isinstance(reply, dict) else '服务返回格式异常。')
     raw = reply.get('raw')

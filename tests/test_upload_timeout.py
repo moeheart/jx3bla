@@ -43,9 +43,10 @@ class UploadTimeoutTests(unittest.TestCase):
                 observed = []
 
                 def delayed_upload(request, *, timeout):
-                    data = gzip.decompress(request.data)
+                    body = b''.join(request.data)
+                    data = gzip.decompress(body)
                     observed.append((len(data), timeout))
-                    self.assertLess(len(request.data), len(data))
+                    self.assertLess(len(body), len(data))
                     return VirtualDelayedResponse(timeout, delay=35)
 
                 with patch('MainWindow.get_api_url', return_value='offline://upload'), \
@@ -109,8 +110,10 @@ class UploadTimeoutTests(unittest.TestCase):
             self.assertEqual(request.get_method(), 'POST')
             self.assertEqual(request.get_header('Content-encoding'), 'gzip')
             self.assertEqual(request.get_header('Content-type'), 'application/x-www-form-urlencoded')
-            self.assertEqual(gzip.decompress(request.data), expected)
-        sizes = f"{len(expected) / 1024:,.1f} KiB → {len(request.data) / 1024:,.1f} KiB"
+            body = b''.join(request.data)
+            self.assertEqual(request.get_header('Content-length'), str(len(body)))
+            self.assertEqual(gzip.decompress(body), expected)
+        sizes = f"{len(expected) / 1024:,.1f} KiB → {len(body) / 1024:,.1f} KiB"
         self.assertTrue(any(sizes in notice.get('t1', '') for notice in notices))
         self.assertEqual(anchor['overall'], {'shortID': 123, 'numReplays': 1, 'scoreRank': -1})
         self.assertEqual(app.uploadData, [])

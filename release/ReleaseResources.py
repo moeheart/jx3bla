@@ -1,6 +1,6 @@
 """The sole 50-level formal-server resource set used by both build entries."""
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 
 # openpyxl accepts ordinary Python numbers without its optional NumPy adapter.
@@ -18,6 +18,22 @@ CANGSHENG_FILES = tuple(
         "average_equipment.json", "equipment_effects.json", "luoyang_loot.json",
     )
 )
+
+
+def desktop_binaries(binaries):
+    """Omit Qt's optional OpenGL rasterizer only for the tested Widgets build."""
+    # The current desktop uses raster QWidget/QPainter surfaces. PyInstaller
+    # collects opengl32sw.dll even when no OpenGL context is ever created.
+    # Keep the renderer if a future build adds Qt Quick, OpenGL or other Qt DLLs.
+    names = [PureWindowsPath(entry[0]) for entry in binaries]
+    qt = {name.name.lower() for name in names if name.match("Qt6*.dll")}
+    if "qt6widgets.dll" not in qt or qt - {
+        "qt6core.dll", "qt6gui.dll", "qt6widgets.dll", "qt6network.dll", "qt6svg.dll", "qt6test.dll"
+    }:
+        return binaries
+    renderer = PureWindowsPath("PySide6/opengl32sw.dll")
+    return [entry for entry, name in zip(binaries, names) if name != renderer]
+
 
 def bundle_datas(root):
     """Bundle the current tables and GUI images without mutable icon caches."""

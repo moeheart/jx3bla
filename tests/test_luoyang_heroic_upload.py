@@ -112,11 +112,12 @@ class HeroicUploadTests(unittest.TestCase):
 
         def local_upload(request, *, timeout):
             self.assertEqual(request.full_url, "offline://heroic/uploadCombinedData")
-            self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(request.data))))
-            response = self.client.post("/uploadCombinedData", data=request.data, headers=dict(request.header_items()))
+            body = b''.join(request.data)
+            self.assertEqual(timeout, get_upload_timeout(len(gzip.decompress(body))))
+            response = self.client.post("/uploadCombinedData", data=body, headers=dict(request.header_items()))
             self.assertEqual(response.status_code, 200)
             received.append(response.get_json())
-            sizes.append(len(request.data))
+            sizes.append(len(body))
             return io.BytesIO(response.data)
 
         pending_ids = [row["id"] for row in window.uploadData]

@@ -3,6 +3,8 @@ from flask import Flask, Request, current_app, render_template, url_for, request
 from flask import request    
 from flask import make_response,Response
 from flask_cors import CORS
+import gzip
+import io
 import urllib
 import json
 import re
@@ -20,6 +22,7 @@ import stat
 import tempfile
 from contextvars import ContextVar
 from threading import Lock
+from werkzeug.utils import cached_property
 from Constants import *
 
 from tools.Functions import *
@@ -27,8 +30,10 @@ from tools.Names import *
 from equip.AttributeDisplay import AttributeDisplay
 from tools.painter import XiangZhiPainter
 from replayer.ReplayerBase import RankCalculator
-from serverFunc.UpdateReplayRank import MIN_RANK_CLIENT_BY_GAME_EDITION, isReplayRankEligible
+from serverFunc.UpdateReplayRank import (MIN_RANK_CLIENT_BY_GAME_EDITION, RANK_MAP_IDS,
+                                         RANK_GAME_EDITIONS, isReplayRankEligible)
 from serverFunc.CombinedUpload import read_combined_upload
+from serverFunc.Bandwidth import BLOCK, PacedInput, pace_responses
 from serverFunc.LootRates import api as loot_rates
 from tools.RecordQuality import (get_record_quality, is_metric_rank_eligible, quality_level,
                                 load_record_quality, invalidate_quality_cache, is_valid_rank, parse_statistics)
@@ -45,6 +50,10 @@ announcement = "全新的DPS统计已出炉，大家可以关注一下，看一�
 
 
 class BattleLogRequest(Request):
+    @cached_property
+    def stream(self):
+        return io.BufferedReader(PacedInput(super().stream), buffer_size=BLOCK)
+
     @property
     def max_form_memory_size(self):
         # Flask <3.1 does not read MAX_FORM_MEMORY_SIZE itself. Werkzeug's
@@ -56,6 +65,7 @@ class BattleLogRequest(Request):
 app = Flask(__name__)
 app.register_blueprint(loot_rates)
 app.request_class = BattleLogRequest
+app.wsgi_app = pace_responses(app.wsgi_app)
 CORS(app)
 app.config['JSON_AS_ASCII'] = False
 app.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024
@@ -129,14 +139,18 @@ def getAnnouncement():
         db.close()
     return jsonify(dataDict)
 
-@app.route('/setAnnouncement', methods=['POST'])
-def setAnnouncement():
+def _require_local_maintenance():
     # The release operator connects over SSH. Nginx sets forwarding headers on
     # public requests, even though its connection to Flask is also loopback.
     if request.remote_addr not in ('127.0.0.1', '::1') or any(
             header in request.headers for header in
             ('Forwarded', 'X-Forwarded-For', 'X-Forwarded-Proto', 'X-Real-IP', 'Origin', 'Sec-Fetch-Site')):
         abort(403)
+
+
+@app.route('/setAnnouncement', methods=['POST'])
+def setAnnouncement():
+    _require_local_maintenance()
     try:
         fields = json.loads(request.form['jdata'])
         data = {key: fields[key] for key in ('version', 'announcement', 'updateurl')}
@@ -227,6 +241,31 @@ class _Percentiles(dict):
     def __init__(self, edition):
         super().__init__()
         self.edition = str(edition)
+        self._downloads = {}
+        self._download_lock = Lock()
+
+    def desktop_download(self, compressed):
+        # Published snapshots are immutable. Serialize once without holding the
+        # database refresh lock. Never remove history used by web replay/rank.
+        with self._download_lock:
+            if compressed not in self._downloads:
+                if False not in self._downloads:
+                    data = {}
+                    for key, sample in self.items():
+                        parts = key.split("-")
+                        if (len(parts) == 6 and parts[1] in RANK_MAP_IDS
+                                and parts[-1] in RANK_GAME_EDITIONS):
+                            data[key] = sample
+                    if not data:
+                        # Leave the last good desktop cache intact during initial publication.
+                        abort(503, description="No published desktop percentiles.")
+                    raw = json.dumps({"result": "success", "rateEdition": self.edition, "data": data},
+                                     ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                    self._downloads[False] = (raw, hashlib.sha256(raw).hexdigest())
+                if compressed:
+                    body = gzip.compress(self._downloads[False][0], compresslevel=6, mtime=0)
+                    self._downloads[True] = (body, hashlib.sha256(body).hexdigest())
+            return self._downloads[compressed]
 
 
 _percentile_lock = Lock()
@@ -276,11 +315,20 @@ def _published_percentiles():
 @app.route('/getPercentInfo', methods=['GET'])
 def getPercentInfo():
     snapshot = _percentile_snapshot()
-    return jsonify({"result": "success", "rateEdition": snapshot.edition, "data": snapshot})
+    compressed = request.accept_encodings["gzip"] > 0
+    body, etag = snapshot.desktop_download(compressed)
+    response = Response(body, mimetype="application/json")
+    if compressed:
+        response.headers["Content-Encoding"] = "gzip"
+    response.vary.add("Accept-Encoding")
+    response.cache_control.no_cache = True
+    response.set_etag(etag)
+    return response.make_conditional(request)
 
 
 @app.route('/refreshRateData', methods=['GET', 'POST'])
 def refreshRateData():
+    _require_local_maintenance()
     _percentile_snapshot(force=True)
     return jsonify({"result": "success"})
 

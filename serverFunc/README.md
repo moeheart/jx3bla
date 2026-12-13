@@ -2,6 +2,10 @@
 
 服务器操作文件夹，用于实现在服务器端运行的功能。
 
+## 传输与兼容
+
+[带宽排查、接口清单与验证记录](../docs/9.0/带宽优化.md) 汇总了桌面端、API 和站点三层的限速。9.0.7 服务端需要同时包含 `Bandwidth.py`、`UpdateReplayRank.py` 与更新后的 `server.py`。静态安装包走 [Nginx 专站配置](nginx/README.md)，下载汇总入口为 `python -m serverFunc.DownloadStats`。
+
 ## 每日百分位
 
 `python -m serverFunc.UpdateReplayRank` 每日更新 25 人普通、英雄洛阳之战（地图 `835`、`836`）及 10 人洛阳（`828`）的标准 tHPS。任务按启动时刻从 `tools/Names.py` 取当前正式阶段。初版 `161` 和一削 `162` 各有独立排名，切版后冻结旧阶段。10 人其他指标、测试服 `160` 和其他副本的历史分布可照常查询。

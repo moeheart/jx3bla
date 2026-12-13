@@ -30,19 +30,20 @@ MIN_RANK_CLIENT_BY_GAME_EDITION = {
     "162": "8.16.0",
 }
 
-_DAILY_MAP_IDS = ("828", "835", "836")
+RANK_MAP_IDS = ("828", "835", "836")
+RANK_GAME_EDITIONS = ("161", "162")
 # Numeric and traditional aliases share the same difficulty. JCL also uses
 # the bare raid name for map 828.
-_DAILY_MAP_NAMES = {name: map_id for map_id in _DAILY_MAP_IDS for name in (map_id, MAP_DICT[map_id])}
+_DAILY_MAP_NAMES = {name: map_id for map_id in RANK_MAP_IDS for name in (map_id, MAP_DICT[map_id])}
 _DAILY_MAP_NAMES.update({name: MAP_DICT_REVERSE[canonical] for name, canonical in MAP_TRADITIONAL.items()
-                         if MAP_DICT_REVERSE.get(canonical) in _DAILY_MAP_IDS})
+                         if MAP_DICT_REVERSE.get(canonical) in RANK_MAP_IDS})
 _DAILY_MAP_NAMES["洛阳之战"] = "828"
 _DAILY_SOURCE = "mapdetail IN %s AND gameEdition=%s AND editionFull>=%s"
 
 
 def _daily_edition(timestamp):
-    stages = {getGameEditionFromTime(map_id, timestamp) for map_id in _DAILY_MAP_IDS}
-    if len(stages) != 1 or not stages.issubset(("161", "162")):
+    stages = {getGameEditionFromTime(map_id, timestamp) for map_id in RANK_MAP_IDS}
+    if len(stages) != 1 or not stages.issubset(RANK_GAME_EDITIONS):
         raise ValueError("No active official Luoyang ranking period")
     return stages.pop()
 

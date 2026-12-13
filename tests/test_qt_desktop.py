@@ -288,6 +288,32 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(sent, [1, 0])
         self.assertFalse(self.session.uploadData)
 
+    def test_offline_batch_defers_resending_growing_queue_until_retry(self):
+        self.window.services, self.window.rates = True, {}
+        sizes = []
+
+        def analyse(path, config):
+            self.session.addUploadData({'type': 'replay', 'data': {}, 'anchor': {}})
+            return self.result(path.stem)
+
+        def submit():
+            sizes.append(len(self.session.uploadData))
+            if len(sizes) > 1:
+                self.session.uploadData.clear()
+
+        with patch.object(self.session, 'analyse', side_effect=analyse), \
+                patch('window.QtDesktop.display_result', side_effect=lambda actor: actor), \
+                patch('ConfigTools.ensure_user_uuid', return_value='mock-uuid'), \
+                patch.object(self.session, 'executeUploadData', side_effect=submit):
+            self.window.enqueue_files(['a.jcl', 'b.jcl', 'c.jcl'])
+            self.wait_for_batch()
+            self.assertEqual(sizes, [1])
+            self.assertEqual(len(self.session.uploadData), 3)
+            self.window.upload_btn.click()
+            self.wait_for_batch()
+        self.assertEqual(sizes, [1, 3])
+        self.assertFalse(self.session.uploadData)
+
     def test_manual_writeback_on_enabling_then_memory_cache_and_fresh_analysis(self):
         from PySide6.QtWidgets import QCheckBox
         from time import monotonic, sleep
@@ -624,6 +650,18 @@ class ShellTests(unittest.TestCase):
             self.assertEqual(self.window.config.item['general']['recorderuid'], '101')
             self.assertEqual(self.window.recorder.currentText(), '新甲')
             analyse.assert_not_called()
+
+    def test_refresh_preserves_saved_ranks_when_new_download_omits_that_stage(self):
+        result = self.result('田承嗣')
+        result.mapDetail = '25人普通洛阳之战'
+        result.timestamp = 1793228399  # test-server stage 160
+        result.rankEdition = 10
+        result.displayRanks = {'甲': {'thps': {'percent': 91}}}
+        self.window.rates = {'lingsu-835-田承嗣-stat-rdps-161': {'num': 2, 'value': '[0]'}}
+        self.window.rate_edition = 11
+        self.assertFalse(self.window._refresh_ranks(result))
+        self.assertEqual(result.rankEdition, 10)
+        self.assertEqual(result.displayRanks['甲']['thps']['percent'], 91)
 
     def test_cached_generation_adds_all_four_cell_percentiles_to_an_open_old_fight(self):
         from tools.HealingRank import axis_group

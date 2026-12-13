@@ -10,6 +10,7 @@ import json
 from tools.Functions import *
 import urllib.request
 from Constants import *
+from data.UploadTransport import upload_request
 
 class CommentWindow(Window):
     '''
@@ -43,8 +44,8 @@ class CommentWindow(Window):
         Jdata = json.dumps(result)
         jpost = {'jdata': Jdata}
         jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-        resp = urllib.request.urlopen(get_api_url('/uploadComment'), data=jparse)
-        res = json.load(resp)
+        with urllib.request.urlopen(upload_request(get_api_url('/uploadComment'), jparse), timeout=30) as resp:
+            res = json.load(resp)
 
         if res['result'] == 'success':
             messagebox.showinfo(title='成功', message='评价成功！')

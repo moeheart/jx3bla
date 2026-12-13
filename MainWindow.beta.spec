@@ -3,7 +3,7 @@
 import sys
 
 sys.path.insert(0, SPECPATH)
-from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas
+from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas, desktop_binaries
 
 
 # The beta entry uses the same formal-server data as the standard client.
@@ -28,7 +28,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
+    desktop_binaries(a.binaries),
     a.datas,
     [],
     name='MainWindow',

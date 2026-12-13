@@ -3,7 +3,7 @@
 import sys
 
 sys.path.insert(0, SPECPATH)
-from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas
+from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas, desktop_binaries
 
 # Both entries use the current 50-level formal-server calculator and tables.
 runtime_datas = bundle_datas(SPECPATH)
@@ -26,7 +26,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
+    desktop_binaries(a.binaries),
     a.datas,
     [],
     name='MainWindow',

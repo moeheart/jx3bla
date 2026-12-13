@@ -18,6 +18,7 @@ from window.Window import Window
 from window.ToolTip import ToolTip
 
 from ConfigTools import Config
+from data.UploadTransport import upload_request
 
 class ConfigWindow(Window):
     '''
@@ -53,8 +54,8 @@ class ConfigWindow(Window):
         id = self.entry4_2.get()
         jpost = {'uuid': uuid, 'id': id}
         jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-        resp = urllib.request.urlopen(get_api_url('/setUserId'), data=jparse)
-        res = json.load(resp)
+        with urllib.request.urlopen(upload_request(get_api_url('/setUserId'), jparse), timeout=10) as resp:
+            res = json.load(resp)
 
         if res["result"] == "dupid":
             self.entry4_2.delete(0, tk.END)
@@ -104,8 +105,8 @@ class ConfigWindow(Window):
     def lvlup(self):
         jpost = {'uuid': self.config.userUuid}
         jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-        resp = urllib.request.urlopen(get_api_url('/userLvlup'), data=jparse)
-        res = json.load(resp)
+        with urllib.request.urlopen(upload_request(get_api_url('/userLvlup'), jparse), timeout=10) as resp:
+            res = json.load(resp)
         if res["result"] == "fail":
             messagebox.showinfo(title='错误', message='升级失败！')
         elif res["result"] == "success":

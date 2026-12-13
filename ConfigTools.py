@@ -13,6 +13,7 @@ import json
 import urllib.request
 
 from Constants import EDITION, LVLNAME, LVLTABLE, get_api_url
+from data.UploadTransport import upload_request
 from tools.Functions import parseEdition
 
 
@@ -107,7 +108,7 @@ def _migrate_visibility(parser):
 def request_user_uuid():
     mac = "-".join(re.findall(r".{2}", uuid.uuid1().hex[-12:].upper()))
     body = urllib.parse.urlencode({"mac": mac}).encode("utf-8")
-    with urllib.request.urlopen(get_api_url("/getUuid"), data=body, timeout=10) as response:
+    with urllib.request.urlopen(upload_request(get_api_url("/getUuid"), body), timeout=10) as response:
         identifier = json.load(response)["uuid"]
     if not isinstance(identifier, str) or not identifier.strip():
         raise ValueError("服务器未返回用户标识。")
@@ -145,8 +146,8 @@ class Config():
         else:
             jpost = {'uuid': self.userUuid}
             jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-            resp = urllib.request.urlopen(get_api_url('/getUserInfo'), data=jparse)
-            res = json.load(resp)
+            with urllib.request.urlopen(upload_request(get_api_url('/getUserInfo'), jparse), timeout=10) as resp:
+                res = json.load(resp)
         
         if res['exist'] == 0:
             from tkinter import messagebox
@@ -202,6 +203,7 @@ class Config():
                     self.item[group].pop(key, None)
             self.item["general"]["playername"] = self.item["general"].get("playername", "")
             self.item["general"].setdefault("recorderuid", "")
+            self.item["general"]["challenge868dismissed"] = int(str(self.item["general"].get("challenge868dismissed", 0)) == "1")
             self.item["general"]["lootintro90"] = int(str(self.item["general"].get("lootintro90",0))=="1")
             self.item["general"]["lootscanneduntil"] = max(0,int(self.item["general"].get("lootscanneduntil",0)))
             self.item["general"]["basepath"] = self.item["general"].get("basepath", "")

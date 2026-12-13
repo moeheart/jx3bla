@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from Constants import ANNOUNCEMENT, EDITION, get_api_url, get_logs_url
+from data.RecorderProfiles import has_futu_record
 from data.ReplayLibrary import ReplayLibrary, discover_recorder_profiles, fingerprint, list_logs, log_labels, same_raid, signature
 from data.ReplaySession import AnalysisCancelled, REPLAY_STAGES, ReplaySession, display_result
 from data.RecountWriteback import RecountWriteback, encounter_identity, scope_allowed
@@ -161,7 +162,7 @@ class DesktopSignals(QObject):
     finished = Signal()
     readyFiles = Signal(int, object)
     watchError = Signal(int, str)
-    catalog = Signal(int, object)
+    catalog = Signal(int, object, bool)
     service = Signal(object)
     step = Signal(str)
 
@@ -194,6 +195,11 @@ class DesktopWindow(QMainWindow):
         self.current_stamps = {}
         self.last_input = None
         self.catalog_generation = 0
+        self.discovering = False
+        self.challenge_prompted = False
+        self.challenge_timer = QTimer(self)
+        self.challenge_timer.setSingleShot(True)
+        self.challenge_timer.timeout.connect(self._offer_challenge)
         self.results = []
         self.paths = []
         self.dialogs = {}
@@ -327,6 +333,9 @@ class DesktopWindow(QMainWindow):
         source.addWidget(self.recorder, 1)
         self.folder_btn = self._button('选择目录…', self.choose_folder)
         source.addWidget(self.folder_btn)
+        self.open_folder_btn = self._button('打开目录', self.open_folder)
+        self.open_folder_btn.setEnabled(False)
+        source.addWidget(self.open_folder_btn)
         hist.addLayout(source)
         self.folder_label = QLabel()
         self.folder_label.setObjectName('muted')
@@ -468,12 +477,23 @@ class DesktopWindow(QMainWindow):
             self.mingyi.set_role(None)
             self.discover_library()
 
+    def open_folder(self):
+        folder = self.folder
+        if self.discovering or folder is None or not self.open_folder_btn.isEnabled():
+            return
+        if not folder.is_dir():
+            self.open_folder_btn.setEnabled(False)
+            self._error('打开目录', '日志目录不存在，请刷新目录或重新选择。')
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self._error('打开目录', f'无法在资源管理器中打开 {folder}')
+
     def select_recorder(self, index):
         choice = self.recorder.itemData(index)
         if choice is None:
             return
         self.config.saveSettings({'general': {'playername':choice.name, 'basepath':str(choice.folder),
                                                'recorderuid':choice.uid}})
+        self.challenge_prompted = False
         self.mingyi.set_role(choice)
         self.discover_library()
 
@@ -484,6 +504,12 @@ class DesktopWindow(QMainWindow):
         self._scan_library(False)
 
     def _scan_library(self, discover):
+        # A pending watcher rescan must not restore the previous role's folder.
+        discover = discover or self.discovering
+        if discover:
+            self.discovering = True
+            self.open_folder_btn.setEnabled(False)
+            self.challenge_timer.stop()
         self.catalog_generation += 1
         generation = self.catalog_generation
         general = self.config.item['general'].copy()
@@ -519,19 +545,27 @@ class DesktopWindow(QMainWindow):
                 except Exception as exc:
                     warning = str(exc)
                     saved = {}
-                signal.emit(generation, (roles, folder, files, saved, warning))
+                challenge = False
+                if (roles and not general.get('challenge868dismissed')
+                        and not general.get('team', '').strip()):
+                    role = selected or (roles[0] if not explicit else None)
+                    if role and role.folder == folder:
+                        challenge = has_futu_record(files, role.uid)
+                signal.emit(generation, (roles, folder, files, saved, warning), challenge)
             except Exception as exc:
-                signal.emit(generation, (None, None, {}, {}, str(exc)))
+                signal.emit(generation, (None, None, {}, {}, str(exc)), False)
         threading.Thread(target=scan, daemon=True, name='replay-directory').start()
 
-    def _catalog_ready(self, generation, data):
+    def _catalog_ready(self, generation, data, challenge=False):
         if generation != self.catalog_generation or self.closing:
             return
+        self.discovering = False
         roles, folder, files, saved, error = data
         if error:
             self._error('读取战斗目录' if folder is None else '读取已存复盘', error)
             if folder is None:
                 self.mingyi.set_role(None)
+                self.open_folder_btn.setEnabled(False)
                 return
         previous = self.row_path(self.history.currentRow())
         selected_paths = self.selected_paths()
@@ -573,7 +607,15 @@ class DesktopWindow(QMainWindow):
                                                           'basepath': str(selected.folder)}})
                 except (OSError, ValueError) as exc:
                     self._error('保存记录角色', str(exc))
+            if challenge:
+                self.challenge_timer.start(0)
         self.files, self.saved = files, saved
+        explicit = self.config.item['general'].get('basepath')
+        source = self.recorder.currentData() or (explicit and Path(explicit).is_dir())
+        available = bool(source) and folder.is_dir()
+        self.open_folder_btn.setEnabled(available)
+        self.open_folder_btn.setToolTip(f'在资源管理器中打开 {folder}' if available
+                                        else '请选择已有战斗日志目录的角色或手动选择目录')
         # Windows paths otherwise become one unbreakable word and force the main window wider.
         display_path = str(folder).replace('\\', '\\\u200b').replace('/', '/\u200b')
         self.folder_label.setText(f'{display_path}   ·   {len(files)} 份日志')
@@ -785,6 +827,9 @@ class DesktopWindow(QMainWindow):
         self.recount_thread.start()
 
     def _analyse(self, paths, force=False):
+        # On failure the queue retains every pending record. Reposting it after
+        # each subsequent file in the same batch would cause quadratic traffic.
+        upload_failed = False
         for path in paths:
             if self.cancel.is_set():
                 break
@@ -844,10 +889,11 @@ class DesktopWindow(QMainWindow):
                     except Exception as exc:
                         self.signals.error.emit('茗伊回写 · ' + path.name, str(exc))
                 del actor
-                if self._can_upload:
+                if self._can_upload and not upload_failed:
                     try:
                         self._upload()
                     except Exception as exc:
+                        upload_failed = True
                         self.signals.error.emit('上传', str(exc))
                 if self.library and stamp is not None:
                     try:
@@ -1163,11 +1209,44 @@ class DesktopWindow(QMainWindow):
         if menu.exec() == QDialog.DialogCode.Accepted and choices.currentRow() >= 0:
             self.open_path(indices[choices.currentRow()])
 
-    def settings(self):
+    def _offer_challenge(self):
+        general = self.config.item['general']
+        if (self.closing or self.challenge_prompted or general.get('challenge868dismissed')
+                or general.get('team', '').strip() or self.recorder.currentData() is None):
+            return
+        if self.busy or QApplication.activeModalWidget() is not None:
+            self.challenge_timer.start(250)
+            return
+        self.challenge_prompted = True
+        box = QMessageBox(self)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.setOption(QMessageBox.Option.DontUseNativeDialog)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle('挑战提示')
+        box.setText('检测到挑战副本的记录，但你还没有设置团队名。是否进行设置以激活名人堂功能？')
+        box.setInformativeText('已发现「浮屠寂庐」的记录。选择「否」后，此副本不再提示。')
+        yes = box.addButton('是', QMessageBox.ButtonRole.AcceptRole)
+        no = box.addButton('否', QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        box.setEscapeButton(no)
+        yes.clicked.connect(lambda: self.settings(focus_team=True))
+        no.clicked.connect(self._dismiss_challenge)
+        box.open()
+
+    def _dismiss_challenge(self):
+        try:
+            self.config.saveSettings({'general': {'challenge868dismissed': 1}})
+        except (OSError, ValueError) as exc:
+            self._error('保存挑战提示偏好', str(exc))
+
+    def settings(self, *, focus_team=False):
         from window.QtSettings import SettingsDialog
         installation = self.config.item['general'].get('jx3path', '')
         masked = bool(self.config.item['general'].get('mask'))
         dialog = SettingsDialog(self.config, self)
+        if focus_team:
+            dialog.team_name.setFocus()
+            dialog.team_name.selectAll()
         if dialog.exec() == QDialog.DialogCode.Accepted:
             version = signature(self.config)
             installation_changed = installation != self.config.item['general'].get('jx3path', '')
@@ -1221,12 +1300,14 @@ class DesktopWindow(QMainWindow):
         threading.Thread(target=load, name='replay-metadata', daemon=True).start()
 
     def _refresh_ranks(self, result):
-        from data.DisplayRanks import desktop_percentiles, refresh_personal_percentiles
+        from data.DisplayRanks import covers_saved_fight, desktop_percentiles, refresh_personal_percentiles
         # Reopening an older snapshot with the same published generation also
         # rebuilds its former single-metric comparisons from the cached rates.
         previous = getattr(result,'rankEdition', -1)
         if self.rates and (self.rate_edition > previous or
                            self.rate_edition == previous and getattr(result,'rankSchema',0) < 2):
+            if not covers_saved_fight(result, self.rates):
+                return False
             result.displayRanks = desktop_percentiles(result, self.rates)
             refresh_personal_percentiles(result,self.rates)
             result.rankSchema = 2

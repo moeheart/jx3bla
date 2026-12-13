@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from ConfigTools import Config, ensure_user_uuid, parse_thps_parameters
+from data.UploadTransport import upload_request
 from tools.Functions import calculFramesAfterHaste, healer_gcd_thresholds
 from Constants import CHANGELOG_URL, get_api_url
 from window.LicenseText import LICENSE_TEXT
@@ -79,7 +80,7 @@ def offer_recount_writeback(config, parent):
 
 def _account_request(endpoint, **fields):
     data = urlencode(fields).encode("utf-8")
-    with urlopen(get_api_url(endpoint), data=data, timeout=10) as response:
+    with urlopen(upload_request(get_api_url(endpoint), data), timeout=10) as response:
         return json.load(response)
 
 
@@ -220,7 +221,9 @@ class SettingsDialog(QDialog):
         writeback.toggled.connect(noncurrent.setEnabled)
         for option in (writeback, noncurrent):
             option.toggled.connect(self._confirm_writeback_option)
-        form.addRow("团队名", self._text("general", "team"))
+        self.team_name = self._text("general", "team")
+        self.team_name.setPlaceholderText("用于名人堂的团队名称")
+        form.addRow("团队名", self.team_name)
         self._check(form, "general", "public", "公开所有心法的个人复盘")
 
     @Slot(bool)

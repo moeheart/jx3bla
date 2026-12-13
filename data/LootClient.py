@@ -5,11 +5,12 @@ import os
 import secrets
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import build_opener, HTTPRedirectHandler, Request
+from urllib.request import build_opener, HTTPRedirectHandler
 
 from ConfigTools import Config, _identity_lock
 from ServerAddress import FALLBACK_ADDRESS
 from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_id, sources, validated_previous
+from data.UploadTransport import upload_request
 
 
 def origin():
@@ -38,7 +39,8 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def post(path,data,key):
-    req=Request(origin()+'/loot/'+path,data=data,headers={'Content-Type':'application/json','Authorization':'Bearer '+key})
+    req = upload_request(origin() + '/loot/' + path, data,
+                         headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
     try:
         with build_opener(_NoRedirect()).open(req,timeout=30) as response:
             return json.load(response)

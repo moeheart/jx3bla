@@ -5,6 +5,7 @@ from equip.AttributeCal import AttributeCal
 import json
 import urllib.request
 from Constants import *
+from data.UploadTransport import upload_request
 
 class AttributeDisplayRemote():
 
@@ -23,14 +24,8 @@ class AttributeDisplayRemote():
         Jdata = json.dumps(query)
         jpost = {'jdata': Jdata}
         jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-        for i in range(0, 5):
-            resp = urllib.request.urlopen(get_api_url('/getAttribute'), data=jparse)
-            if resp is None:
-                print("连接失败，重试中...")
-            else:
-                break
-        result = json.load(resp)
-        return result
+        with urllib.request.urlopen(upload_request(get_api_url('/getAttribute'), jparse), timeout=30) as resp:
+            return json.load(resp)
 
     def GetGroupAttributeAttrib(self, request):
         '''
@@ -43,17 +38,8 @@ class AttributeDisplayRemote():
         Jdata = json.dumps(request)
         jpost = {'jdata': Jdata}
         jparse = urllib.parse.urlencode(jpost).encode('utf-8')
-        resp = None
-        for i in range(0, 5):
-            resp = urllib.request.urlopen(get_api_url('/getGroupAttribute'), data=jparse)
-            if resp is None:
-                print("连接失败，重试中...")
-            else:
-                break
-        if resp is None:
-            raise Exception("连接服务器失败！")
-        result = json.load(resp)
-        return result
+        with urllib.request.urlopen(upload_request(get_api_url('/getGroupAttribute'), jparse), timeout=30) as resp:
+            return json.load(resp)
 
     def __init__(self):
         pass

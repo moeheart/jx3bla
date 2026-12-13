@@ -24,7 +24,10 @@ class HealingIntervalDialog(QDialog):
         self.setWindowTitle('区间治疗统计')
         self.resize(860, 530)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel('rHPS、标准 tHPS 沿用整场得分，按治疗落点或防护生效时刻统计。'))
+        scope = QLabel('这里统计全团的 rHPS 和标准 tHPS，沿用整场逐笔得分。'
+                       '治疗按落点计入，化解和减伤按挡下伤害的时刻计入，短区间内可能集中出现。')
+        scope.setWordWrap(True)
+        layout.addWidget(scope)
         self.selector = QComboBox()
         self.selector.addItem('自定义区间')
         self.selector.addItem('全场', [[0, data['durationMs']]])

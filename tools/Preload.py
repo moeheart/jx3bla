@@ -7,6 +7,7 @@ from contextlib import suppress
 
 from Constants import EDITION, get_api_url
 from tools.Functions import parseEdition
+from tools.HttpJson import json_request, read_http_json
 from tools.ResourcePath import ensure_parent_dir, get_resource_path, get_writable_path
 
 
@@ -33,9 +34,10 @@ def refresh_rate_cache(serverEdition, cached):
     edition, data = cached
     if edition >= int(serverEdition) or parseEdition(EDITION) == 0:
         return cached
-    with urllib.request.urlopen(get_api_url('/getPercentInfo'), timeout=30) as response:
-        update = json.load(response)
-    if not isinstance(update.get("data"), dict) or not update["data"]:
+    with urllib.request.urlopen(json_request(get_api_url('/getPercentInfo')), timeout=30) as response:
+        update = read_http_json(response)
+    if (not isinstance(update, dict) or update.get("result", "success") != "success"
+            or not isinstance(update.get("data"), dict) or not update["data"]):
         raise ValueError("排名数据格式错误")
     version = update.get("rateEdition", serverEdition)
     if int(version) < int(serverEdition):
@@ -45,8 +47,8 @@ def refresh_rate_cache(serverEdition, cached):
     fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump({"edition": version,
-                       "data": update["data"]}, stream)
+            json.dump({"edition": version, "data": update["data"]}, stream,
+                      ensure_ascii=False, separators=(",", ":"))
         os.replace(temporary, path)
     finally:
         with suppress(FileNotFoundError):
