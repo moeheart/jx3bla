@@ -1,0 +1,645 @@
+{
+  "date": "2026-12-14",
+  "zone": "UTC+08:00",
+  "source": "1.6.0.10121",
+  "runs": [
+    {
+      "map": 828,
+      "from": "11:58:16",
+      "through": "12:22:42",
+      "last_boss_end": "12:18:10",
+      "channels": {
+        "MSG_CONTRIBUTE": 5,
+        "MSG_EXP": 3,
+        "MSG_ITEM": 184,
+        "MSG_MONEY": 5,
+        "MSG_ROOM": 185,
+        "MSG_TEAM": 39,
+        "MSG_THEW_STAMINA": 10,
+        "MSG_WHISPER": 11
+      },
+      "masking": {
+        "MSG_ROOM": {
+          "self": 2,
+          "others_ellipsis": 183,
+          "others_star_only": 183,
+          "own_item_price": 2
+        },
+        "MSG_TEAM": {
+          "self": 0,
+          "others_ellipsis": 39,
+          "others_star_only": 0,
+          "own_item_price": 0
+        }
+      },
+      "open_or_clear_text_any_channel": 0,
+      "assignments_total": 53,
+      "assignments_by_recipient": {
+        "self": {
+          "材料": 5
+        },
+        "others": {
+          "材料": 21,
+          "装备": 18,
+          "大附魔": 7,
+          "额外掉落": 2
+        }
+      },
+      "own_room_links_also_assigned_by_name": 2,
+      "own_room_links_matching_handle": 0,
+      "weekly_chest_messages": 10,
+      "matched_same_second_item_recipient": 53,
+      "stack_corrections": {
+        "玛瑙 ×3": 1,
+        "玛瑙 ×6": 1
+      },
+      "units_from_paired_obtain": 60,
+      "assigned_after_last_boss": 50,
+      "regular_source_crosscheck": {
+        "map+source": 18,
+        "map+source+drop": 7
+      },
+      "single_source_regular_by_boss": {
+        "1": {
+          "装备": 3,
+          "大附魔": 2
+        },
+        "2": {
+          "装备": 3,
+          "大附魔": 1
+        },
+        "3": {
+          "大附魔": 1,
+          "装备": 1
+        },
+        "4": {
+          "装备": 4,
+          "大附魔": 2
+        },
+        "5": {
+          "大附魔": 1,
+          "装备": 2
+        }
+      },
+      "distinct_set_token_names_by_boss": {},
+      "scanner_core_bosses": 5,
+      "scanner_loose": {
+        "上品茶饼·兑": 1
+      },
+      "scanner_ranged_times": 0,
+      "equipment_constraints": {
+        "shared_equipment": [
+          [
+            "峻决刀",
+            [
+              1,
+              3,
+              5
+            ],
+            "12:21:39"
+          ],
+          [
+            "摧岳囊",
+            [
+              3,
+              5
+            ],
+            "12:21:39"
+          ],
+          [
+            "凌踪囊",
+            [
+              3,
+              5
+            ],
+            "12:20:18"
+          ],
+          [
+            "曜芒双刀",
+            [
+              1,
+              3,
+              5
+            ],
+            "12:22:07"
+          ],
+          [
+            "列营枪",
+            [
+              1,
+              3,
+              5
+            ],
+            "12:22:07"
+          ]
+        ],
+        "scanner_total_equipment_by_boss": [
+          3,
+          3,
+          3,
+          4,
+          5
+        ],
+        "possibilities_at_fixed_equipment_counts": 10
+      },
+      "handle_groups": [
+        {
+          "span": [
+            0,
+            29
+          ],
+          "records": 10,
+          "units": 12,
+          "counts": {
+            "材料": 6,
+            "装备": 3,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "1": 4
+          },
+          "candidate": 1,
+          "outside_candidate": [],
+          "shared_equipment": []
+        },
+        {
+          "span": [
+            7466,
+            7491
+          ],
+          "records": 8,
+          "units": 8,
+          "counts": {
+            "材料": 4,
+            "装备": 3,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "2": 4
+          },
+          "candidate": 2,
+          "outside_candidate": [],
+          "shared_equipment": []
+        },
+        {
+          "span": [
+            23945,
+            23974
+          ],
+          "records": 10,
+          "units": 10,
+          "counts": {
+            "材料": 5,
+            "装备": 3,
+            "大附魔": 1,
+            "额外掉落": 1
+          },
+          "unique_sources": {
+            "3": 3
+          },
+          "candidate": 3,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "峻决刀",
+            "摧岳囊"
+          ]
+        },
+        {
+          "span": [
+            37520,
+            37551
+          ],
+          "records": 11,
+          "units": 11,
+          "counts": {
+            "装备": 5,
+            "材料": 4,
+            "大附魔": 1,
+            "额外掉落": 1
+          },
+          "unique_sources": {
+            "4": 6
+          },
+          "candidate": 4,
+          "outside_candidate": [
+            "凌踪囊"
+          ],
+          "shared_equipment": [
+            "凌踪囊"
+          ]
+        },
+        {
+          "span": [
+            48167,
+            48173
+          ],
+          "records": 4,
+          "units": 9,
+          "counts": {
+            "材料": 2,
+            "大附魔": 2
+          },
+          "unique_sources": {
+            "1": 1,
+            "4": 1
+          },
+          "candidate": null,
+          "outside_candidate": [],
+          "shared_equipment": []
+        },
+        {
+          "span": [
+            48238,
+            48267
+          ],
+          "records": 10,
+          "units": 10,
+          "counts": {
+            "材料": 5,
+            "装备": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "5": 3
+          },
+          "candidate": 5,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "曜芒双刀",
+            "列营枪"
+          ]
+        }
+      ],
+      "candidate_and_catalog_compatible": 48,
+      "jcl": {
+        "file_count": 6,
+        "chest_template_registrations": [
+          [
+            "12:01:11",
+            140026
+          ],
+          [
+            "12:04:33",
+            140029
+          ],
+          [
+            "12:09:05",
+            140032
+          ],
+          [
+            "12:13:13",
+            141646
+          ]
+        ],
+        "buff_3220_10_stacks_by_file": [
+          [
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ],
+          [
+            4
+          ]
+        ],
+        "literal_loot_markers": 0,
+        "exact_handle_hits": 0
+      }
+    },
+    {
+      "map": 835,
+      "from": "12:36:51",
+      "through": "13:16:36",
+      "last_boss_end": "13:09:27",
+      "channels": {
+        "MSG_CONTRIBUTE": 6,
+        "MSG_EXP": 1,
+        "MSG_ITEM": 296,
+        "MSG_MONEY": 5,
+        "MSG_ROOM": 286,
+        "MSG_TEAM": 139,
+        "MSG_THEW_STAMINA": 5,
+        "MSG_WHISPER": 10
+      },
+      "masking": {
+        "MSG_ROOM": {
+          "self": 1,
+          "others_ellipsis": 285,
+          "others_star_only": 285,
+          "own_item_price": 1
+        },
+        "MSG_TEAM": {
+          "self": 0,
+          "others_ellipsis": 139,
+          "others_star_only": 0,
+          "own_item_price": 0
+        }
+      },
+      "open_or_clear_text_any_channel": 0,
+      "assignments_total": 82,
+      "assignments_by_recipient": {
+        "others": {
+          "材料": 31,
+          "装备": 21,
+          "套装牌": 20,
+          "大附魔": 5
+        },
+        "self": {
+          "材料": 5
+        }
+      },
+      "own_room_links_also_assigned_by_name": 1,
+      "own_room_links_matching_handle": 0,
+      "weekly_chest_messages": 0,
+      "matched_same_second_item_recipient": 82,
+      "stack_corrections": {
+        "猫眼石 ×5": 2,
+        "猫眼石 ×4": 1,
+        "猫眼石 ×3": 1,
+        "玛瑙 ×12": 1
+      },
+      "units_from_paired_obtain": 106,
+      "assigned_after_last_boss": 82,
+      "regular_source_crosscheck": {
+        "map+source+drop": 38,
+        "map+source": 8
+      },
+      "single_source_regular_by_boss": {
+        "1": {
+          "装备": 3,
+          "套装牌": 4,
+          "大附魔": 1
+        },
+        "2": {
+          "装备": 3,
+          "套装牌": 4,
+          "大附魔": 1
+        },
+        "3": {
+          "装备": 3,
+          "套装牌": 4,
+          "大附魔": 1
+        },
+        "5": {
+          "装备": 3,
+          "套装牌": 4,
+          "大附魔": 1
+        },
+        "4": {
+          "装备": 2,
+          "套装牌": 4,
+          "大附魔": 1
+        }
+      },
+      "distinct_set_token_names_by_boss": {
+        "1": 4,
+        "2": 4,
+        "3": 4,
+        "4": 4,
+        "5": 4
+      },
+      "scanner_core_bosses": 5,
+      "scanner_loose": {},
+      "scanner_ranged_times": 0,
+      "equipment_constraints": {
+        "shared_equipment": [
+          [
+            "隐寥囊",
+            [
+              1,
+              4
+            ],
+            "13:13:16"
+          ],
+          [
+            "答踪坠",
+            [
+              1,
+              2
+            ],
+            "13:16:10"
+          ],
+          [
+            "斧正下裳",
+            [
+              3,
+              5
+            ],
+            "13:14:06"
+          ],
+          [
+            "斧正囊",
+            [
+              1,
+              4
+            ],
+            "13:15:00"
+          ],
+          [
+            "倾文琴",
+            [
+              2,
+              3,
+              4
+            ],
+            "13:14:46"
+          ],
+          [
+            "言苦下裳",
+            [
+              3,
+              5
+            ],
+            "13:16:09"
+          ],
+          [
+            "运制坠",
+            [
+              2,
+              5
+            ],
+            "13:16:36"
+          ]
+        ],
+        "scanner_total_equipment_by_boss": [
+          4,
+          5,
+          4,
+          4,
+          4
+        ],
+        "possibilities_at_fixed_equipment_counts": 6
+      },
+      "handle_groups": [
+        {
+          "span": [
+            0,
+            56
+          ],
+          "records": 16,
+          "units": 20,
+          "counts": {
+            "材料": 7,
+            "装备": 4,
+            "套装牌": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "1": 8
+          },
+          "candidate": 1,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "隐寥囊"
+          ]
+        },
+        {
+          "span": [
+            36479,
+            36535
+          ],
+          "records": 16,
+          "units": 19,
+          "counts": {
+            "材料": 7,
+            "装备": 4,
+            "套装牌": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "2": 8
+          },
+          "candidate": 2,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "答踪坠"
+          ]
+        },
+        {
+          "span": [
+            52104,
+            52160
+          ],
+          "records": 16,
+          "units": 18,
+          "counts": {
+            "材料": 7,
+            "装备": 4,
+            "套装牌": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "3": 8
+          },
+          "candidate": 3,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "斧正下裳"
+          ]
+        },
+        {
+          "span": [
+            53939,
+            53997
+          ],
+          "records": 17,
+          "units": 28,
+          "counts": {
+            "装备": 5,
+            "材料": 7,
+            "套装牌": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "5": 1,
+            "4": 7
+          },
+          "candidate": 4,
+          "outside_candidate": [
+            "游刃间"
+          ],
+          "shared_equipment": [
+            "斧正囊",
+            "倾文琴"
+          ]
+        },
+        {
+          "span": [
+            61936,
+            61994
+          ],
+          "records": 17,
+          "units": 21,
+          "counts": {
+            "材料": 8,
+            "装备": 4,
+            "套装牌": 4,
+            "大附魔": 1
+          },
+          "unique_sources": {
+            "5": 7
+          },
+          "candidate": 5,
+          "outside_candidate": [],
+          "shared_equipment": [
+            "言苦下裳",
+            "运制坠"
+          ]
+        }
+      ],
+      "candidate_and_catalog_compatible": 81,
+      "jcl": {
+        "file_count": 6,
+        "chest_template_registrations": [
+          [
+            "12:40:24",
+            140044
+          ],
+          [
+            "12:46:14",
+            140050
+          ],
+          [
+            "12:53:42",
+            140056
+          ],
+          [
+            "13:00:25",
+            141647
+          ]
+        ],
+        "buff_3220_10_stacks_by_file": [
+          [
+            6
+          ],
+          [
+            6
+          ],
+          [
+            6
+          ],
+          [
+            6
+          ],
+          [
+            6
+          ],
+          [
+            6
+          ]
+        ],
+        "literal_loot_markers": 0,
+        "exact_handle_hits": 0
+      }
+    }
+  ]
+}

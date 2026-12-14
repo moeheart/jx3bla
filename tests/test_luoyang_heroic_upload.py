@@ -22,6 +22,11 @@ import test_server_collection as fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG_DIR = Path(os.environ.get("JX3BLA_HEROIC_LOG_DIR", ROOT))
+NERF_DIR = Path(os.environ.get("JX3BLA_FIRST_NERF_LOG_DIR", ROOT))
+NERF_LOGS = (
+    ("2026-12-14-12-15-36-洛阳之战(828)-史朝义(138261).jcl", "828"),
+    ("2026-12-14-13-04-21-25人普通洛阳之战(835)-史朝义(139312).jcl", "835"),
+)
 MAP = "25人英雄洛阳之战"
 LOGS = (
     ("2026-11-13-20-03-48-25人英雄洛阳之战(836)-突利和顺(139360).jcl", "突利和顺"),
@@ -136,29 +141,53 @@ class HeroicUploadTests(unittest.TestCase):
         self.assertEqual(window.uploadData, [])
         return received[0], sizes[0]
 
-    def _assert_readback(self, battle, replay):
+    def _assert_readback(self, battle, replay, *, map_id="836", stage="161"):
         battle_row = self.cursor.battles[battle["hash"]]
-        self.assertEqual((battle_row[3], battle_row[12]), ("836", "161"))
+        self.assertEqual((battle_row[3], battle_row[12]), (map_id, stage))
         with patch.object(self.cursor, "fetchall", return_value=[
                 tuple(battle_row[index] for index in (0, 1, 2, 3, 4, 9, 10, 12))]):
             result = self.client.get("/getBattle", query_string={"hash": battle["hash"]}).get_json()
-        self.assertEqual((result["available"], result["mapDetail"], result["gameEdition"]), (1, "836", "161"))
+        self.assertEqual((result["available"], result["mapDetail"], result["gameEdition"]), (1, map_id, stage))
         self.assertEqual(result["act"], json.loads(json.dumps(battle["statistics"]["act"])))
         self.assertEqual(result["quality"], self.server.get_record_quality(battle["statistics"]))
 
         row = self.cursor.replays[replay["hash"]]
-        self.assertEqual((row[5], row[6], row[16], row[31]), (MAP, battle["boss"], battle["hash"], "161"))
+        self.assertEqual((row[5], row[6], row[16], row[31]), (battle["mapdetail"], battle["boss"], battle["hash"], stage))
         peers = [(item[1], item[8]) for item in self.cursor.replays.values() if item[16] == battle["hash"]]
         with patch.object(self.cursor, "fetchall", side_effect=[
                 [tuple(row[index] for index in (8, 9, 12, 2, 16, 31))], peers]):
             result = self.client.get("/getReplayPro", query_string={"id": row[8]}).get_json()
-        self.assertEqual((result["available"], result["gameEdition"], result["battleID"]), (1, "161", battle["hash"]))
+        self.assertEqual((result["available"], result["gameEdition"], result["battleID"]), (1, stage, battle["hash"]))
         raw = json.loads(result["raw"])
         expected = json.loads(json.dumps(replay["statistics"]))
         expected["overall"]["shortID"] = row[8]
         self.assertEqual(raw, expected)
-        self.assertEqual(result["quality"], self.server.ranking_quality(expected, MAP, "161", battle_id=battle["hash"]))
+        self.assertEqual(result["quality"], self.server.ranking_quality(expected, battle["mapdetail"], stage, battle_id=battle["hash"]))
         self.assertEqual(ast.literal_eval(result["teammate"]), dict(peers))
+
+    @unittest.skipUnless(all((NERF_DIR / name).is_file() for name, _ in NERF_LOGS),
+                         "Set JX3BLA_FIRST_NERF_LOG_DIR for the two 2026-12-14 Shi Chaoyi JCLs")
+    def test_first_nerf_real_combined_upload_and_readback(self):
+        from data.ReplaySession import ReplaySession
+        from tools.ValidateLuoyang import replay
+
+        for filename, map_id in NERF_LOGS:
+            with self.subTest(map_id=map_id):
+                window = ReplaySession()
+                actor = replay(NERF_DIR / filename, window, healers=True)
+                self.assertEqual((actor.bossAnalyseName, actor.win, actor.gameEdition), ("史朝义", 1, 162))
+                battle, = [item["data"] for item in window.uploadData if item["type"] == "battle"]
+                # Client receipt handling adds display fields to the shared replay anchors.
+                personal = [copy.deepcopy(item["data"]) for item in window.uploadData if item["type"] == "replay"]
+                self.assertGreaterEqual(battle["begintime"], fixtures.FIRST_NERF)
+                self.assertEqual(len(personal), len(actor.statDict))
+                # The 25-player normal clear had only 24 recorded participants.
+                self.assertEqual(len(personal), len(actor.bld.info.player))
+                self.assertEqual(len(personal), {"828": 10, "835": 24}[map_id])
+                self.assertTrue(all(row["battletime"] == battle["begintime"] for row in personal))
+                self._upload(window)
+                self.assertEqual({self.cursor.replays[row["hash"]][31] for row in personal}, {"162"})
+                self._assert_readback(battle, personal[0], map_id=map_id, stage="162")
 
     def test_heroic_receipt_preserves_quality_and_public_replay_ids(self):
         from MainWindow import MainWindow
@@ -187,6 +216,34 @@ class HeroicUploadTests(unittest.TestCase):
             self.assertTrue(all(row["result"] == "dupid" for row in repeat["data"]))
         self.assertEqual(len({row[8] for row in self.cursor.replays.values()}), 5)
 
+    def test_mixed_907_and_910_batch_uses_each_fight_start_and_keeps_reanalysis_ids(self):
+        self.server.app.percent_data = {
+            "lingsu-836-史朝义-stat-score-161": {"num": 3, "value": json.dumps([100] * 101)},
+            "lingsu-836-史朝义-stat-score-162": {"num": 2, "value": json.dumps([50] * 101)}}
+        batch = []
+        for index, (version, offset) in enumerate((("9.0.7", 0), ("9.1.0", 1), ("9.1.0", -1))):
+            when = fixtures.FIRST_NERF + offset
+            battle = self.battle(MAP, when)
+            battle.update(hash=f"b-{index}", edition=version)
+            replay = self.replay(MAP, when)
+            replay.update(hash=f"r-{index}", battleID=battle["hash"], edition=version,
+                          editionfull=self.server.parseEdition(version))
+            # Old clients can report individuals first, and the whole batch is sent after the cutoff.
+            batch.extend([dict(type="replay", id=index * 2, data=replay),
+                          dict(type="battle", id=index * 2 + 1, data=battle)])
+        response = self.client.post("/uploadCombinedData", data={"jdata": json.dumps({"data": batch})}).get_json()
+        self.assertEqual(response["status"], "success")
+        self.assertEqual([row["scoreRank"] for row in response["data"][::2]], [100, 100, 0])
+        for index, expected in enumerate(("162", "162", "161")):
+            self.assertEqual(self.cursor.battles[f"b-{index}"][12], expected)
+            self.assertEqual(self.cursor.replays[f"r-{index}"][31], expected)
+        old = batch[0]["data"]
+        old.update(edition="9.1.0", editionfull=self.server.parseEdition("9.1.0"))
+        updated = self.server.receiveReplay(old, self.cursor)
+        self.assertEqual((updated["result"], updated["shortID"], updated["scoreRank"]),
+                         ("success", response["data"][0]["shortID"], 100))
+        self.assertEqual(len(self.cursor.replays), 3)
+
     def test_heroic_map_bosses_and_rank_queries_remain_separate(self):
         self.assertEqual(self.client.get("/getMaps").get_json()["result"]["836"]["name"], MAP)
         bosses = self.client.get("/getBossesFromMap", query_string={"map": MAP}).get_json()
@@ -208,7 +265,9 @@ class HeroicUploadTests(unittest.TestCase):
                 result = self.client.get("/getHoFRank", query_string={
                     "map": map_name, "boss": "史朝义", "orderby": "speedrun"}).get_json()
                 self.assertEqual(result["available"], 1)
-                self.assertIn('mapdetail = "%s"' % map_id, self.cursor.last)
+                sql, params = execute.call_args.args
+                self.assertIn('mapdetail=%s AND boss=%s AND gameEdition=%s', sql)
+                self.assertEqual(params[:2], [map_id, "史朝义"])
 
     def test_heroic_equipment_upgrade_enters_score_and_rdps_ranks_without_changing_id(self):
         from MainWindow import MainWindow

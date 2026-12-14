@@ -965,6 +965,17 @@ def _map_id(name):
     return str(name) if str(name) in MAP_DICT else getIDFromMap(MAP_TRADITIONAL.get(name, name))
 
 
+def _requested_edition(map_name, default="all"):
+    """Keep explicit history queries, but default Luoyang boards to the active period."""
+    edition = request.args.get("gameEdition")
+    if edition:
+        return edition
+    map_id = _map_id(map_name)
+    if map_id in RANK_MAP_IDS:
+        return getGameEditionFromTime(map_id, time.time())
+    return default
+
+
 def _map_aliases(name):
     map_id = _map_id(name)
     if map_id == "未知":
@@ -989,7 +1000,7 @@ def _web_metrics(record):
 def _replay_row(record, quality=None, percentiles=None, metrics=None):
     quality = quality if quality is not None else _replay_rank_quality(record)
     row = {"server": record[0], "id": record[1], "occ": record[2],
-           "score": record[3], "edition": record[10], "battleTime": record[14],
+           "score": record[3], "edition": record[10], "gameEdition": record[31], "battleTime": record[14],
            "submitTime": record[15], "battleID": record[16], "shortID": record[8],
            "hold": record[30], "quality": quality}
     for metric in STAT_ID:
@@ -1058,7 +1069,7 @@ def getMultiPlayer():
     server = request.args.get('server')
     ids = request.args.get('ids', '')
     map_name = request.args.get('map')
-    game_edition = request.args.get('gameEdition', 'all')
+    game_edition = _requested_edition(map_name)
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
     result = {"server": server}
@@ -1077,7 +1088,7 @@ def getSinglePlayer():
     server = request.args.get('server')
     player_id = request.args.get('id')
     map_name = request.args.get('map')
-    game_edition = request.args.get('gameEdition', 'all')
+    game_edition = _requested_edition(map_name)
     db = pymysql.connect(host=ip, user=app.dbname, password=app.dbpwd, database="jx3bla", port=3306, charset='utf8')
     cursor = db.cursor()
     try:
@@ -1133,11 +1144,18 @@ def getHoFfunc():
     cursor = db.cursor()
 
 
-    sql = '''select hash, server, team, battletime, length from ActorStat where team <> "" AND mapdetail = "%s" AND boss = "%s"''' % (mapid, boss)
-    cursor.execute(sql)
-    result = cursor.fetchall()
+    sql = 'SELECT hash, server, team, battletime, length FROM ActorStat WHERE team <> "" AND mapdetail=%s AND boss=%s'
+    params = [mapid, boss]
+    edition = _requested_edition(mapid)
+    if edition != "all":
+        sql += " AND gameEdition=%s"
+        params.append(edition)
+    try:
+        cursor.execute(sql, params)
+        result = cursor.fetchall()
+    finally:
+        db.close()
     resJson = {"table": []}
-    db.close()
 
     resultDict = {}
     for item in result:
@@ -1192,7 +1210,7 @@ def getXinfaRankfunc():
     if orderby not in ["score", "rhps", "thps", "hps", "rdps", "ndps", "mrdps", "mndps"]:
         return jsonify({'available': 0, 'text': "排序方式不合法"})
     mapid = _map_id(map)
-    gameEdition = request.args.get("gameEdition")
+    gameEdition = _requested_edition(mapid, default=None)
     if gameEdition is None:
         return jsonify({'available': 0, 'text': "未指定数据版本", 'result': []})
     percentiles = _published_percentiles()
@@ -1261,14 +1279,11 @@ def getRankfunc():
     page = max(1, request.args.get("page", 1, type=int))
     orderby = request.args.get("orderby")
     alltime = request.args.get("alltime", "1").lower() not in ("0", "false")
-    gameEdition = request.args.get("gameEdition")
+    gameEdition = _requested_edition(map)
     if orderby is None:
         orderby = "score"
     if orderby not in ["score", "rhps", "thps", "hps", "rdps", "ndps", "mrdps", "mndps", "battletime"]:
         return jsonify({'available': 0, 'text': "排序方式不合法"})
-    if gameEdition is None:
-        gameEdition = "all"
-
     if orderby == "thps":
         order_id = None
     elif orderby == "battletime":

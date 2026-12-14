@@ -86,7 +86,7 @@ class RecountWritebackTests(unittest.TestCase):
                      828, '835', 836):
             with self.subTest(name=name):
                 self.assertTrue(writeback.scope_allowed(name, self.config, self.started))
-        next_stage = 1797807600
+        next_stage = 1797202800
         self.assertFalse(writeback.scope_allowed('835', self.config, next_stage))
         with patch.object(writeback.time, 'time', return_value=next_stage):
             self.assertFalse(writeback.scope_allowed('835', self.config, next_stage - 1))

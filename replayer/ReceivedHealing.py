@@ -31,6 +31,7 @@ class ReceivedHealing:
         self.summon_owners = summon_owners or {}
         self.active = {}
         self.current_tables = game_edition >= 160
+        self.game_edition = game_edition
         self.fengxiu = {}
 
     def index(self, events):
@@ -66,6 +67,8 @@ class ReceivedHealing:
         if not coefficient:
             return
         exclusive, max_stack = Name.RECEIVED_HEALING_STACK_RULES.get(full_id, (True, 1))
+        if full_id == '2,34376,1' and self.game_edition == 162:
+            max_stack = 10  # 10121 changes only the stack cap of 失魂.
         slot = getattr(event, 'instanceID', None)
         if slot in ('0', 0):
             slot = None

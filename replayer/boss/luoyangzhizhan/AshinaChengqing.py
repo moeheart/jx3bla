@@ -1,4 +1,5 @@
 """洛阳之战阿史那承庆：玄隼、邪渊、聚邪循环（与阆风悬城独立）。"""
+from tools.Names import getGameEditionFromTime, getIDFromMap
 from replayer.boss.luoyangzhizhan.EncounterSupport import EncounterReplayer, EncounterWindow
 from replayer.boss.luoyangzhizhan.LuoyangEvidence import record_shout, finalize_phase_periods, record_environment
 from replayer.boss.luoyangzhizhan.Timeline import STYLES, tag_source
@@ -14,7 +15,7 @@ class LuoyangAshinaChengqingWindow(EncounterWindow):
         ("bombCalls", "投弹点名", "投弹目标气劲的新获得次数，不累计刷新。"),
         ("soulCalls", "聚邪点名", "聚邪气劲的新获得次数。"),
         ("bombHits", "弹爆受击", "玄隼弹爆命中次数，同秒命中合并。只记录受击，不直接判责。"),
-        ("abyssMax", "失魂最高层", "失魂气劲最高层数；5层的即死机制有解包描述依据。"),
+        ("abyssMax", "失魂最高层", "失魂气劲最高层数。初版 5 层即死，一削后为 10 层。"),
     )
 
 
@@ -58,6 +59,10 @@ class LuoyangAshinaChengqingReplayer(EncounterReplayer):
         self.soulHolders = set()
         self.soulResolved = False
         self.soulImmunity = {}
+        info = self.bld.info
+        edition = getGameEditionFromTime(getIDFromMap(info.map), getattr(info, "battleTime", 0) or 0)
+        self.abyssLimit = 10 if edition == "162" else 5
+        self.detail["abyssLimit"] = self.abyssLimit
         self.abyssFailures = set()
         self.abyssStacks = []
         self.constructStart = {}
@@ -65,7 +70,7 @@ class LuoyangAshinaChengqingReplayer(EncounterReplayer):
         self.detail["phaseTransitions"] = [{"time": self.startTime, "phase": 1, "name": "常规"}]
         self.detail["constructPeriods"] = []
         self.detail["phaseEvidence"] = "常规与聚邪循环；聚邪优先采用45916读条，缺失时采用本体专属喊话，至本轮聚邪点名全部结束。机枢对话与聚邪期间仍可攻击本体或金刚，且有治疗压力，均不整段扣除有效时间。"
-        self.detail["mechanicNote"] = "金刚伤害包含玄隼、伏焰、炽虎，伏焰锁定和爆裂残魂统计实际点名；玄隼弹爆、残魂尽、炎辙、高温等仅记录受击。失魂达到5层、已有邪魂入体再中聚邪才记录机制失败。常规与聚邪均计有效时间。"
+        self.detail["mechanicNote"] = f"金刚伤害包含玄隼、伏焰、炽虎，伏焰锁定和爆裂残魂统计实际点名；玄隼弹爆、残魂尽、炎辙、高温等仅记录受击。失魂达到{self.abyssLimit}层、已有邪魂入体再中聚邪才记录机制失败。常规与聚邪均计有效时间。"
         self.bhBlackList.extend(["s34061", "s34259", "s46376", "b34061", "b34259"])
         self.bhBlackList.extend("c"+x for x in self.CASTS)
         self.bhBlackList.extend("c"+x for x in self.CONSTRUCT_CASTS)
@@ -155,9 +160,10 @@ class LuoyangAshinaChengqingReplayer(EncounterReplayer):
                 self.abyssStacks.append((event.time, event.target, event.stack))
                 stats = self.statDict[event.target]["battle"]
                 stats["abyssMax"] = max(stats.get("abyssMax", 0), event.stack)
-                if event.stack >= 5 and event.target not in self.abyssFailures:
+                if event.stack >= self.abyssLimit and event.target not in self.abyssFailures:
                     self.abyssFailures.add(event.target)
-                    self.confirmedFailure(event.target, event.time, "失魂达到5层", "34376失魂气劲达到5层；解包描述为即死且无法复活。")
+                    self.confirmedFailure(event.target, event.time, f"失魂达到{self.abyssLimit}层",
+                                          f"34376 失魂达到 {self.abyssLimit} 层，按本场版本即死且无法复活。")
                 if event.stack == 0:
                     self.abyssFailures.discard(event.target)
         elif event.dataType == "Cast":

@@ -30,7 +30,7 @@ MIN_RANK_CLIENT_BY_GAME_EDITION = {
     "162": "8.16.0",
 }
 
-RANK_MAP_IDS = ("828", "835", "836")
+RANK_MAP_IDS = LUOYANG_MAP_IDS
 RANK_GAME_EDITIONS = ("161", "162")
 # Numeric and traditional aliases share the same difficulty. JCL also uses
 # the bare raid name for map 828.
@@ -386,15 +386,19 @@ def _publish_percentiles(db, connection_options, edition, dry_run=False):
     return report
 
 
-def RefreshStat(dry_run=False):
-    start = time.monotonic()
-    active_edition = _daily_edition(time.time())
+def connection_settings():
     config = configparser.RawConfigParser()
     with open("settings.cfg", encoding="utf-8-sig") as stream:
         config.read_file(stream)
-    connection_options = dict(host="127.0.0.1", user=config.get("jx3bla", "username"),
-                              password=config.get("jx3bla", "password"), database="jx3bla",
-                              port=3306, charset="utf8mb4", autocommit=False)
+    return dict(host="127.0.0.1", user=config.get("jx3bla", "username"),
+                password=config.get("jx3bla", "password"), database="jx3bla",
+                port=3306, charset="utf8mb4", autocommit=False)
+
+
+def RefreshStat(dry_run=False, *, rebuild_initial=False):
+    start = time.monotonic()
+    active_edition = "161" if rebuild_initial else _daily_edition(time.time())
+    connection_options = connection_settings()
     db = pymysql.connect(**connection_options)
     try:
         report = _publish_percentiles(db, connection_options, active_edition, dry_run=dry_run)
@@ -419,6 +423,9 @@ def RefreshStat(dry_run=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Refresh current Luoyang percentiles")
     parser.add_argument("--dry-run", action="store_true", help="Compare the next generation without publishing it")
-    verdict = RefreshStat(dry_run=parser.parse_args().dry_run)
+    parser.add_argument("--rebuild-initial", action="store_true",
+                        help="Recompute only the initial Luoyang cohort after correcting misclassified records")
+    options = parser.parse_args()
+    verdict = RefreshStat(dry_run=options.dry_run, rebuild_initial=options.rebuild_initial)
     if verdict is not None:
         print(json.dumps(verdict, ensure_ascii=False), flush=True)

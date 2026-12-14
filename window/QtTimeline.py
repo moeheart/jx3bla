@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from data.PersonalTimeline import ACTION_ICONS, Observation, build_personal_timelines
 from data.ReplaySkillTiming import ATLAS_IDS, CAST_ICONS, healer_channel, is_healing_resource, skill_timing
+from tools.Names import GAMEEDITION_RAW
 from tools.ResourcePath import get_icon_path
 
 
@@ -270,7 +271,7 @@ def timeline_data(actor, player, *, mask=False):
     # Skill timings belong to the Cangsheng release. An older replay keeps its
     # own normal/special classification and recorded durations.
     stamp = number(overall.get("battleTime"), number(_field(actor, "timestamp")))
-    current_rules = 1793228400 <= stamp < 1797807600
+    current_rules = GAMEEDITION_RAW["161"][2][0][0] <= stamp < GAMEEDITION_RAW["162"][2][0][1]
 
     def action_lane(name, time, fallback, is_use=True, native_id=None, channel=None, icon=""):
         if not (current_rules or channel):

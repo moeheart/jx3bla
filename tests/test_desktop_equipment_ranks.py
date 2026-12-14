@@ -85,6 +85,16 @@ class DisplayPercentileTests(unittest.TestCase):
                                      'basis': 'unmodeled_effects'})
         self.assertNotIn('乙', ranks)
 
+    def test_first_nerf_starts_a_new_cohort_even_before_new_rates_are_published(self):
+        rates = {self.key: self.sample}
+        self.actor.timestamp = 1797202799
+        self.assertEqual(desktop_percentiles(self.actor, rates)['甲']['rdps']['edition'], '161')
+        self.actor.timestamp += 1
+        self.assertEqual(desktop_percentiles(self.actor, rates), {})
+        rates[self.key.replace('161', '162')] = dict(self.sample, num=7)
+        rank = desktop_percentiles(self.actor, rates)['甲']['rdps']
+        self.assertEqual((rank['edition'], rank['num']), ('162', 7))
+
     def test_no_other_season_difficulty_metric_or_party_fallback(self):
         rates = {self.key.replace('stat-rdps', 'general-rdps'): self.sample,
                  self.key.replace('835', '836'): self.sample,

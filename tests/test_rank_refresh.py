@@ -57,8 +57,9 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No active official"):
             refresh._daily_edition(1793228400 - 1)
         self.assertEqual(refresh._daily_edition(1793228400), "161")
-        self.assertEqual(refresh._daily_edition(1797807599), "161")
-        self.assertEqual(refresh._daily_edition(1797807600), "162")
+        self.assertEqual(refresh._daily_edition(1797202799), "161")
+        self.assertEqual(refresh._daily_edition(1797202800), "162")
+        self.assertEqual(refresh._daily_edition(1797202801), "162")
 
     def test_file_is_read_under_its_committed_rows_lock_and_used_for_both_phases(self):
         row = replay_record("8.16.8", "161")
@@ -202,6 +203,13 @@ class PublicationTests(unittest.TestCase):
             "INSERT INTO PreloadInfo (datakey, datavalue) VALUES ('rateEdition', %s)", ("10000000000",))
         self.assertFalse(any(c.args[0].startswith("ALTER TABLE") for c in self.cursor.execute.call_args_list))
         self.open_url.assert_called_once()
+
+    def test_manual_rebuild_targets_only_initial_stage_after_first_nerf(self):
+        with patch.object(refresh.time, "time", return_value=1797202801):
+            report = refresh.RefreshStat(rebuild_initial=True)
+        self.assertEqual(report["edition"], "161")
+        self.assertEqual(self.calculate.call_args.args[1], "161")
+        self.assertEqual(refresh._daily_edition(1797202801), "162")
 
     def _after_commit(self):
         self.db.commit.assert_called_once_with()

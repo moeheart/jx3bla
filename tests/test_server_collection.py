@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 MAPS = {'828': '10人普通洛阳之战', '835': '25人普通洛阳之战', '836': '25人英雄洛阳之战'}
 INITIAL = 1793228400
-FIRST_NERF = 1797807600
+FIRST_NERF = 1797202800
 BOUNDARIES = ((INITIAL - 1, '160'), (INITIAL, '161'), (INITIAL + 1, '161'),
               (FIRST_NERF - 1, '161'), (FIRST_NERF, '162'), (FIRST_NERF + 1, '162'))
 
@@ -101,7 +101,7 @@ class ServerCollectionTests(unittest.TestCase):
     def test_boundaries_are_explicit_utc_plus_eight(self):
         local = timezone(timedelta(hours=8))
         self.assertEqual(datetime.fromtimestamp(INITIAL, local).isoformat(), '2026-10-29T07:00:00+08:00')
-        self.assertEqual(datetime.fromtimestamp(FIRST_NERF, local).isoformat(), '2026-12-21T07:00:00+08:00')
+        self.assertEqual(datetime.fromtimestamp(FIRST_NERF, local).isoformat(), '2026-12-14T07:00:00+08:00')
         for map_id in MAPS:
             for when, expected in BOUNDARIES:
                 with self.subTest(map_id=map_id, when=when):
@@ -126,6 +126,56 @@ class ServerCollectionTests(unittest.TestCase):
         self.assertEqual(response['result'], 'success')
         row = self.cursor.inserted('ActorStat')
         self.assertEqual((row[9], row[12]), ('0', '160'))
+
+    def test_combined_old_client_uses_fight_start_not_submission_or_embedded_edition(self):
+        entry = {"num": 1, "value": json.dumps([0] * 101)}
+        self.server.app.percent_data = {"lingsu-835-史朝义-stat-score-161": entry}
+        for name in (835, "835", MAPS["835"], "25人普通洛陽之戰"):
+            for started, edition, rank in ((FIRST_NERF - 1, "161", 100), (FIRST_NERF, "162", -1)):
+                with self.subTest(name=name, started=started):
+                    battle = self.battle(name, started)
+                    replay = self.replay(name, started)
+                    for data in (battle, replay):
+                        data["gameEdition"] = "161" if edition == "162" else "162"
+                    payload = {"data": [{"type": "battle", "id": 1, "data": battle},
+                                        {"type": "replay", "id": 2, "data": replay}]}
+                    response = self.client.post("/uploadCombinedData", data={"jdata": json.dumps(payload)}).get_json()
+                    self.assertEqual(response["status"], "success")
+                    self.assertEqual(self.cursor.inserted("ActorStat")[12], edition)
+                    self.assertEqual(self.cursor.inserted("ReplayProStat")[31], edition)
+                    self.assertEqual(response["data"][1]["scoreRank"], rank)
+
+    def test_implicit_query_stage_and_explicit_history(self):
+        routes = ("/getRank", "/getSinglePlayer", "/getMultiPlayer", "/getHoFRank")
+        with patch.object(self.cursor, "execute", wraps=self.cursor.execute) as execute:
+            for route in routes:
+                for when, requested, expected in ((FIRST_NERF - 1, None, "161"), (FIRST_NERF, None, "162"),
+                                                  (FIRST_NERF, "161", "161"), (FIRST_NERF, "all", None)):
+                    with self.subTest(route=route, when=when, requested=requested), \
+                            patch.object(self.server.time, "time", return_value=when):
+                        args = dict(map="836", id="p", ids="p", boss="史朝义", occ="lingsu")
+                        if route == "/getHoFRank":
+                            args["orderby"] = "speedrun"
+                        if requested:
+                            args["gameEdition"] = requested
+                        self.assertEqual(self.client.get(route, query_string=args).get_json()["available"], 1)
+                        sql, params = execute.call_args.args
+                        self.assertEqual("gameEdition=%s" in sql, expected is not None)
+                        if expected:
+                            self.assertEqual(params[-1], expected)
+            self.client.get("/getRank", query_string=dict(map="794", boss="阿史那承庆", occ="lingsu"))
+            self.assertNotIn("gameEdition=%s", execute.call_args.args[0])
+
+    def test_xinfa_defaults_to_new_stage_without_falling_back_to_old_distribution(self):
+        entry = {"num": 4, "value": json.dumps([10] * 101)}
+        self.server.app.percent_data = {"lingsu-836-史朝义-general-rdps-161": entry}
+        args = dict(map="836", boss="史朝义", orderby="rdps")
+        with patch.object(self.server.time, "time", return_value=FIRST_NERF):
+            self.assertEqual(self.client.get("/getXinfaRank", query_string=args).get_json()["result"], [])
+            self.server.app.percent_data["lingsu-836-史朝义-general-rdps-162"] = dict(entry, num=2)
+            new, = self.client.get("/getXinfaRank", query_string=args).get_json()["result"]
+            old, = self.client.get("/getXinfaRank", query_string=dict(args, gameEdition="161")).get_json()["result"]
+        self.assertEqual((new["num"], old["num"]), (2, 4))
 
     def test_replay_persists_map_name_version_and_all_boundary_cases(self):
         for map_id, map_name in MAPS.items():

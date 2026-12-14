@@ -3,8 +3,8 @@
 
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
-EDITION = "9.0.7"
-ANNOUNCEMENT = "剑三警长 9.0.7 已发布。选定角色或日志目录后可直接打开对应文件夹。检测到浮屠寂庐记录且未设置团队名时，会提示前往设置。区间治疗统计补充了化解和减伤的计入时机说明，tHPS 明细补齐直接扣血。精简客户端和百分位下载，降低上传与下载对网络的影响。"
+EDITION = "9.1.0"
+ANNOUNCEMENT = "剑三警长 9.1.0 本地复测版。洛阳之战按北京时间 12 月 14 日 7 点的战斗开始时间分榜。一削后按 10 层失魂判定，更新了天陨巨剑等目标的防御与气血数据。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

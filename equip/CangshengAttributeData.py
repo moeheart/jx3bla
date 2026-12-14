@@ -11,7 +11,7 @@ import re
 
 from tools.Attribute import ATTRIB_TYPE, COEFF50, CURRENT_GAME_EDITION
 from tools.Functions import getOccType, haste_coefficient
-from tools.Names import MAP_TRADITIONAL, getIDFromMap
+from tools.Names import MAP_TRADITIONAL, getIDFromMap, getGameEditionFromTime
 
 RESOURCE_ROOT = Path(__file__).parent / 'resources' / 'cangshengtf'
 SCHOOLS = {1: 'Physics', 2: 'Solar', 3: 'Lunar', 4: 'Neutral', 5: 'Poison'}
@@ -70,12 +70,22 @@ def heroic_npc_data():
     return npc_data('836')
 
 
+@lru_cache(maxsize=1)
+def first_nerf_profiles():
+    path = RESOURCE_ROOT / 'luoyang_10121_delta.json'
+    return json.loads(path.read_text(encoding='utf-8'))['changes']
+
+
 def get_target_profiles(info):
     map_name = str(info.map)
     map_id = map_name if map_name in NPC_PROFILE_FILES else getIDFromMap(MAP_TRADITIONAL.get(map_name, map_name))
     if map_id not in NPC_PROFILE_FILES:
         return {}
     rows = npc_data(map_id)['profiles']
+    if getGameEditionFromTime(map_id, getattr(info, 'battleTime', 0) or 0) == '162':
+        # Never patch the shared initial-release cache when reopening a newer fight.
+        delta = first_nerf_profiles().get(map_id, {})
+        rows = dict(rows, **{key: {**rows[key], **fields} for key, fields in delta.items()})
 
     def complete(profile):
         level = profile.get('level')

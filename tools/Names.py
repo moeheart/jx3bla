@@ -142,6 +142,9 @@ MAP_RAW = {"未知地图": [0, 0, [], "未知版本", "0-0"],
            "洛阳之战": [828, 1, ["洛陽之戰"], "苍生铸世", "50-1", [828, 835, 836]],
            }
 
+LUOYANG_MAP_IDS = tuple(str(map_id) for map_id in MAP_RAW["洛阳之战"][5])
+LUOYANG_FIRST_NERF = 1797202800  # 北京时间 2026-12-14 07:00，按战斗开始时间切分。
+
 # 版本号，涉及的地图，合理的时间范围（开始时间戳，结束时间戳）
 # https://www.epochconverter.com/
 GAMEEDITION_RAW = {
@@ -168,11 +171,10 @@ GAMEEDITION_RAW = {
     "151": ["暗影千机（初版）", ["793", "794", "795", "796", "804"], [[1776898800, 1779663600]]],
     "152": ["暗影千机（一削）", ["793", "794", "795", "796", "804"], [[1779663600, 2147483647]]],
     # 北京时间（UTC+8）2026-10-29 07:00:00 = Unix 1793228400。
-    # 预计一削：北京时间（UTC+8）2026-12-21 07:00:00 = Unix 1797807600。
     # 区间沿用左闭右开规则；时间戳由显式 UTC+8 生成，与运行机器时区无关。
-    "160": ["苍生铸世（测试）", ["828", "835", "836"], [[0, 1793228400]]],
-    "161": ["苍生铸世（初版）", ["828", "835", "836"], [[1793228400, 1797807600]]],
-    "162": ["苍生铸世（一削）", ["828", "835", "836"], [[1797807600, 2147483647]]],
+    "160": ["苍生铸世（测试）", list(LUOYANG_MAP_IDS), [[0, 1793228400]]],
+    "161": ["苍生铸世（初版）", list(LUOYANG_MAP_IDS), [[1793228400, LUOYANG_FIRST_NERF]]],
+    "162": ["苍生铸世（一削）", list(LUOYANG_MAP_IDS), [[LUOYANG_FIRST_NERF, 2147483647]]],
 }
 
 BOSS_DICT = {}
@@ -351,6 +353,11 @@ def getIDFromMap(map):
     - res: 地图ID.
     '''
 
+    # Some Luoyang clients and historical rows supply a numeric ID or traditional text.
+    if str(map) in LUOYANG_MAP_IDS:
+        return str(map)
+    if map in MAP_TRADITIONAL and MAP_DICT_REVERSE.get(MAP_TRADITIONAL[map]) in LUOYANG_MAP_IDS:
+        map = MAP_TRADITIONAL[map]
     if map in MAP_DICT_REVERSE:
         return MAP_DICT_REVERSE[map]
     else:

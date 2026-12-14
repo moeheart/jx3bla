@@ -13,7 +13,7 @@ from data.PanelHealing import panel_fingerprint
 from data.RecorderProfiles import RecorderProfile, recorder_profiles
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.HealingRank import sword_healing_encounter
-from tools.Names import getIDFromMap
+from tools.Names import getIDFromMap, getGameEditionFromTime
 from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, SWORD_ANALYSIS_REVISION, in_scope as is_luoyang_boss
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 
@@ -111,6 +111,7 @@ def header(result):
     healing = tracker.get('rhps')
     return dict(bossAnalyseName=result.bossAnalyseName, mapDetail=result.mapDetail, server=result.server,
                 timestamp=result.timestamp, battleTime=result.battleTime, win=result.win,
+                gameEdition=getGameEditionFromTime(getIDFromMap(result.mapDetail), result.timestamp or 0),
                 winInferred=bool(getattr(result, 'detail', {}).get('winInferred')),
                 panelFingerprint=json.dumps(getattr(result, 'panelFingerprint', ())),
                 rdpsAttributionRevision=tracker['rdps'].get('attributionRevision', 1) if tracker.get('rdps') else None,
@@ -142,6 +143,10 @@ def _needs_victory_check(meta):
 
 
 def _needs_reanalysis(meta, path=None):
+    # A cached 9.0.7 replay may have the old defense, mechanic verdict or ranking stage.
+    if (getGameEditionFromTime(getIDFromMap(meta.get('mapDetail')), meta.get('timestamp') or 0) == '162'
+            and meta.get('gameEdition') != '162'):
+        return True
     params = get_thps_config(meta.get('mapDetail'), meta.get('bossAnalyseName'))
     expected = dict(params, modelRevision=THPS_MODEL_REVISION) if params else None
     old_rhps = meta.get('rhpsCalculatorRevision', 1) not in (None, RHPS_MODEL_REVISION)

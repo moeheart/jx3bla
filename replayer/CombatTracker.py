@@ -3,7 +3,7 @@
 
 from tools.Functions import *
 from replayer import Name
-from tools.Names import GAMEEDITION_RAW, getGameEditionFromTime, getIDFromMap
+from tools.Names import GAMEEDITION_RAW, LUOYANG_FIRST_NERF, getGameEditionFromTime, getIDFromMap
 from tools.Attribute import ATTRIB_TYPE, CURRENT_GAME_EDITION
 from equip.CangshengAttributeData import CangshengAttributeData, calculate_attributes, get_target_profiles
 from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
@@ -2071,7 +2071,7 @@ class CombatTracker():
         self.gameEdition = int(getGameEditionFromTime(getIDFromMap(info.map), info.battleTime) or 0)
         # The season ID above belongs to the raid. Older raids entered after the
         # level-50 patch use the new client coefficients, too.
-        healing_edition = 161 if info.battleTime >= GAMEEDITION_RAW['161'][2][0][0] else self.gameEdition
+        healing_edition = max(161, self.gameEdition) if info.battleTime >= GAMEEDITION_RAW['161'][2][0][0] else self.gameEdition
         self.timing = JclTimingHps(scorer, info.player, bh.badPeriodHealerLog, getattr(info, "summonOwners", {}),
                                    healing_edition, healing_bounds[0] if healing_bounds else None)
         self.timing.shield_panels = (shield_panels if shield_panels is not None else {
@@ -2085,6 +2085,17 @@ class CombatTracker():
         self.absorbDict = Name.ABSORB_DICT
         self.resistDict = Name.RESIST_BY_SCHOOL_DICT
         self.therapyDict = Name.THERAPY_DICT
+        if info.battleTime >= LUOYANG_FIRST_NERF:
+            # 10121 changed the 1280 healer belt and rings. Only consume actual Buff
+            # events and leave the shared tables untouched for older replays.
+            self.boostDict = self.boostDict.copy()
+            self.therapyDict = self.therapyDict.copy()
+            self.boostDict['2,30945,4'] = {'atAllTypeCriticalStrike': 1142,
+                                           'atAllTypeCriticalDamagePowerBase': 280}
+            for level, value in ((7, 63), (8, 126), (9, 63), (10, 126)):
+                key = f'2,30949,{level}'
+                self.boostDict[key] = {'atAllTypeCriticalDamagePowerBase': value}
+                self.therapyDict.pop(key, None)
         self.rdpsStatus = {"status": "supported", "gameEdition": CURRENT_GAME_EDITION}
         self.targetProfiles = get_target_profiles(info)
         estimated = {player: value["_estimated"] for player, value in baseAttribDict.items()

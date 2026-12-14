@@ -1,0 +1,103 @@
+{
+  "clientVersion": "1.6.0.10121",
+  "gameEdition": 162,
+  "sources": {
+    "828": {
+      "raw": "6584d8f3a53f47144e65116270f5c9ee718f1b850d93bc50a4cfaafe1c306adb",
+      "base": "793fb01668f99afcb59f4d4fb123be5db2b630e9978f3873234426b982280ac6"
+    },
+    "835": {
+      "raw": "f1ca1be89c1fec56f310848b5633bc6982dc612560f56790aa3fce91c61eea03",
+      "base": "e9720a705ff64d03b2a4e11e1cb2072b1c195188095f70a5ab9deae18da675e3"
+    },
+    "836": {
+      "raw": "cb1d183f88c3029b30e831242f5f2a52ecfd2e7fb6af1271e87ffdc31956452d",
+      "base": "4f8acf3a1122f2876f487744799d812b160751cf684b3d481035e3f2f80599ae"
+    }
+  },
+  "changes": {
+    "828": {},
+    "835": {
+      "139306": {
+        "maxLife": 189410000
+      },
+      "139307": {
+        "level": 51
+      },
+      "139310": {
+        "level": 51
+      },
+      "139334": {
+        "level": 53
+      },
+      "139338": {
+        "level": 53
+      },
+      "139348": {
+        "level": 51
+      },
+      "139349": {
+        "maxLife": 3070000
+      },
+      "139715": {
+        "level": 50,
+        "maxLife": 556067913,
+        "shieldBase": {
+          "Physics": 171,
+          "Solar": 15,
+          "Lunar": 15,
+          "Neutral": 15,
+          "Poison": 15
+        }
+      },
+      "140384": {
+        "maxLife": 12049200,
+        "shieldBase": {
+          "Physics": 12086,
+          "Solar": 12086,
+          "Lunar": 12086,
+          "Neutral": 12086,
+          "Poison": 12086
+        }
+      }
+    },
+    "836": {
+      "139363": {
+        "maxLife": 18130000
+      },
+      "139382": {
+        "maxLife": 235800000
+      },
+      "139394": {
+        "maxLife": 3060000
+      },
+      "139404": {
+        "maxLife": 4770000
+      },
+      "139408": {
+        "maxLife": 1250000
+      },
+      "139716": {
+        "maxLife": 2380000
+      },
+      "140386": {
+        "shieldBase": {
+          "Physics": 12086,
+          "Solar": 12086,
+          "Lunar": 12086,
+          "Neutral": 12086,
+          "Poison": 12086
+        }
+      },
+      "141799": {
+        "shieldBase": {
+          "Physics": 12086,
+          "Solar": 12086,
+          "Lunar": 12086,
+          "Neutral": 12086,
+          "Poison": 12086
+        }
+      }
+    }
+  }
+}

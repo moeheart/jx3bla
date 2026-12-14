@@ -7,19 +7,18 @@ from tools.Names import GAMEEDITION_RAW, getGameEditionFromTime, getIDFromMap
 
 BEIJING = timezone(timedelta(hours=8))
 LAUNCH = int(datetime(2026, 10, 29, 7, tzinfo=BEIJING).timestamp())
-# Scheduled estimate confirmed by the user; update if the actual nerf date moves.
-FIRST_NERF_EXPECTED = int(datetime(2026, 12, 21, 7, tzinfo=BEIJING).timestamp())
+FIRST_NERF = int(datetime(2026, 12, 14, 7, tzinfo=BEIJING).timestamp())
 MAP_IDS = ("828", "835", "836")
 
 
 class CangshengVersionTests(unittest.TestCase):
     def test_explicit_beijing_timestamps(self):
         self.assertEqual(LAUNCH, 1793228400)
-        self.assertEqual(FIRST_NERF_EXPECTED, 1797807600)
+        self.assertEqual(FIRST_NERF, 1797202800)
         self.assertEqual(datetime.fromtimestamp(LAUNCH, timezone.utc),
                          datetime(2026, 10, 28, 23, tzinfo=timezone.utc))
-        self.assertEqual(datetime.fromtimestamp(FIRST_NERF_EXPECTED, timezone.utc),
-                         datetime(2026, 12, 20, 23, tzinfo=timezone.utc))
+        self.assertEqual(datetime.fromtimestamp(FIRST_NERF, timezone.utc),
+                         datetime(2026, 12, 13, 23, tzinfo=timezone.utc))
 
     def test_launch_boundary_for_all_difficulties(self):
         for map_id in MAP_IDS:
@@ -27,17 +26,17 @@ class CangshengVersionTests(unittest.TestCase):
                 with self.subTest(map_id=map_id, offset=offset):
                     self.assertEqual(getGameEditionFromTime(map_id, LAUNCH + offset), expected)
 
-    def test_expected_nerf_boundary_for_all_difficulties(self):
+    def test_first_nerf_boundary_for_all_difficulties(self):
         for map_id in MAP_IDS:
             for offset, expected in ((-1, "161"), (0, "162"), (1, "162")):
                 with self.subTest(map_id=map_id, offset=offset):
-                    self.assertEqual(getGameEditionFromTime(map_id, FIRST_NERF_EXPECTED + offset), expected)
+                    self.assertEqual(getGameEditionFromTime(map_id, FIRST_NERF + offset), expected)
 
     def test_stage_labels_and_contiguous_ranges(self):
         expected = (
             ("160", "苍生铸世（测试）", [0, LAUNCH]),
-            ("161", "苍生铸世（初版）", [LAUNCH, FIRST_NERF_EXPECTED]),
-            ("162", "苍生铸世（一削）", [FIRST_NERF_EXPECTED, 2147483647]),
+            ("161", "苍生铸世（初版）", [LAUNCH, FIRST_NERF]),
+            ("162", "苍生铸世（一削）", [FIRST_NERF, 2147483647]),
         )
         for edition, label, period in expected:
             with self.subTest(edition=edition):
@@ -54,7 +53,7 @@ class CangshengVersionTests(unittest.TestCase):
                 self.assertEqual(getGameEditionFromTime(map_id, timestamp), "160")
 
     def test_other_maps_and_outside_time_range_are_unchanged(self):
-        for timestamp in (LAUNCH - 1, LAUNCH, FIRST_NERF_EXPECTED):
+        for timestamp in (LAUNCH - 1, LAUNCH, FIRST_NERF):
             self.assertEqual(getGameEditionFromTime("794", timestamp), "152")
             self.assertEqual(getGameEditionFromTime("829", timestamp), "0")
         for map_id in MAP_IDS:

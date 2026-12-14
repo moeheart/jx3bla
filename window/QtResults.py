@@ -88,7 +88,7 @@ LABELS = {
     'chainHits': '横扫命中', 'ringHits': '火环命中', 'inertDamageDps': '机关 DPS',
     'chainDamageDps': '锁链 DPS', 'prisonCalls': '钉柱点名', 'constructDamage': '金刚伤害',
     'fuyanCalls': '伏焰锁定', 'remnantCalls': '残魂点名', 'bombCalls': '投弹点名',
-    'soulCalls': '聚邪点名', 'bombHits': '弹爆受击', 'abyssMax': '失魂最高层',
+    'soulCalls': '聚邪点名', 'bombHits': '弹爆受击', 'abyssMax': '失魂最高层', 'abyssLimit': '失魂即死层数',
     'shaDamage': '煞将伤害', 'flyingDamage': '飞兵伤害', 'swordActivations': '激活剑符',
     'fragmentPickups': '拾取碎片', 'wingCalls': '获得翅膀', 'shadowCalls': '幽影点名',
     'imbalanceHits': '消融受击', 'invasionMax': '分流最高层',

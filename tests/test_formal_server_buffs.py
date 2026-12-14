@@ -48,6 +48,25 @@ class FormalServerBuffTests(unittest.TestCase):
                                damageEff=10000, heal=0, healEff=0, effect=0,
                                fullResult={"0": "10000"})
 
+    def test_10121_healing_gear_updates_only_the_correct_buff_levels(self):
+        from tools.Names import LUOYANG_FIRST_NERF
+        old = self.tracker(LUOYANG_FIRST_NERF - 1)
+        fresh = self.tracker(LUOYANG_FIRST_NERF)
+        self.assertEqual(fresh.timing.game_edition, 162)
+        self.assertEqual(fresh.info.getSkillName("2,30945,4"), "愈·会心")
+        self.assertEqual(old.info.getSkillName("2,30945,4"), "愈·防御")
+        self.assertEqual(fresh.boostDict["2,30945,4"],
+                         {"atAllTypeCriticalStrike": 1142, "atAllTypeCriticalDamagePowerBase": 280})
+        self.assertEqual(old.boostDict["2,30945,4"]["atPhysicsShieldBase"], 216)
+        self.assertEqual(old.boostDict["2,30945,3"], fresh.boostDict["2,30945,3"])
+        self.assertEqual(old.boostDict["2,30949,6"], fresh.boostDict["2,30949,6"])
+        for level, value in ((7, 63), (8, 126), (9, 63), (10, 126)):
+            key = f"2,30949,{level}"
+            self.assertEqual(fresh.boostDict[key], {"atAllTypeCriticalDamagePowerBase": value})
+            self.assertNotIn(key, fresh.therapyDict)
+            self.assertIn("atTherapyPowerBase", old.therapyDict[key])
+        self.assertEqual(old.boostDict["2,20854,1"], fresh.boostDict["2,20854,1"])
+
     def test_all_difficulties_use_formal_tables_without_date_routing(self):
         for difficulty in ("10人普通", "25人普通", "25人英雄"):
             for timestamp in TIMESTAMPS:

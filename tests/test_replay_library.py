@@ -124,6 +124,28 @@ class LibraryTests(unittest.TestCase):
             db.execute('update replay set result=?',(b'bad',))
         self.assertIsNone(self.library.load(self.path,self.stamp,'v'))
 
+    def test_first_nerf_reopens_initial_history_and_rechecks_only_old_post_update_cache(self):
+        self.result.bossAnalyseName, self.result.mapDetail = '史朝义', '25人普通洛阳之战'
+        self.result.combatTracker = {'thps': dict(get_thps_config(self.result.mapDetail, '史朝义'),
+                                                 status='available', modelRevision=THPS_MODEL_REVISION)}
+        self.result.potList = [['队友', '2h', 0, '史朝义', '手动批注', [], 1]]
+        self.result.occResult['队友']['result']['overall']['shortID'] = 42
+        for when, cached, recheck in ((1797202799, None, False), (1797202800, None, True),
+                                      (1797202800, '161', True), (1797202800, '162', False)):
+            with self.subTest(when=when, cached=cached):
+                self.result.timestamp = when
+                self.library.save(self.path, self.stamp, 'v', self.result, self.session)
+                with closing(sqlite3.connect(self.library.path)) as db, db:
+                    meta = json.loads(zlib.decompress(db.execute('SELECT summary FROM replay').fetchone()[0]))
+                    self.assertEqual(meta.pop('gameEdition'), '161' if when < 1797202800 else '162')
+                    if cached:
+                        meta['gameEdition'] = cached
+                    db.execute('UPDATE replay SET summary=?', (zlib.compress(json.dumps(meta).encode()),))
+                self.assertEqual(self.library.load(self.path, self.stamp, 'v') is None, recheck)
+                self.assertEqual(self.path not in self.library.summaries(self.root, list_logs(self.root), 'v'), recheck)
+                notes = self.library.annotations(self.path, self.stamp)
+                self.assertEqual((notes.potList, notes.links), (self.result.potList, {'队友': 42}))
+
     def test_only_affected_unconfirmed_results_need_victory_check(self):
         cases = (
             ('突利和顺', '25人普通洛阳之战', 0, True),

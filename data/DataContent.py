@@ -3,6 +3,7 @@
 
 from equip.EquipmentFallback import REQUIRED_EQUIPMENT_SLOTS
 from replayer.Name import SKILL_NAME
+from tools.Names import LUOYANG_FIRST_NERF
 
 def get_reflected_damage(event, info):
     """Return (reflecting player, original NPC attacker, logged amount).
@@ -544,6 +545,8 @@ class OverallData():
         lvl0_id = ','.join(full_id.split(',')[0:2])+',0'
         if full_id in self.skill:
             return self.skill[full_id]["1"].strip('"')
+        if full_id == "2,30945,4" and (getattr(self, "battleTime", 0) or 0) >= LUOYANG_FIRST_NERF:
+            return "愈·会心"
         return SKILL_NAME.get(full_id, SKILL_NAME.get(lvl0_id, full_id))
 
     def getOcc(self, key):

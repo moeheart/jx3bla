@@ -406,7 +406,7 @@ class TimelineTests(unittest.TestCase):
 
     def test_current_talents_and_observed_charge_recovery(self):
         actor = sample()
-        actor.timestamp = 1795673277
+        actor.timestamp = 1797807600  # The old projected cutoff must not hide cooldown tracks.
         result = actor.occResult['测试玩家']
         result['occ'] = '2h'
         result['result']['qixue'] = {'1':'遥归','2':'流迟'}
