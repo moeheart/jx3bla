@@ -1,11 +1,12 @@
 """Desktop transport. The preview bytes are the request body; credentials travel separately."""
 import hashlib
+from importlib import import_module
 import json
 import os
 import secrets
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import build_opener, HTTPRedirectHandler
+from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
 
 from ConfigTools import Config, _identity_lock
 from ServerAddress import FALLBACK_ADDRESS
@@ -13,7 +14,14 @@ from data.LootCatalog import BOSSES, LOOT_REVISION, MAPS, SEASON_START, battle_i
 from data.UploadTransport import upload_request
 
 
+def preview_mode():
+    return os.environ.get('JX3BLA_LOOT_PREVIEW') == '1'
+
+
 def origin():
+    if preview_mode():
+        # The preview build includes its own service. Never fall back to a configured or public host.
+        return import_module('tools.PreviewLootRates').embedded_origin()
     address=os.environ.get('JX3BLA_LOOT_ORIGIN') or 'https://'+FALLBACK_ADDRESS['logs']['host']
     url=urlsplit(address)
     if (url.scheme!='https' and not (url.scheme=='http' and url.hostname in ('localhost','127.0.0.1','::1'))) or not url.hostname or url.username or url.password or url.path.strip('/') or url.fragment or url.query:
@@ -23,6 +31,8 @@ def origin():
 
 def identity(config):
     """Do not invoke legacy account registration (which sends a MAC address)."""
+    if preview_mode():
+        return import_module('tools.PreviewLootRates').preview_identity()
     with _identity_lock:
         disk=Config(config.filename,offline=True)
         saved=disk.item['user'].get('lootidentity')
@@ -42,11 +52,16 @@ def post(path,data,key):
     req = upload_request(origin() + '/loot/' + path, data,
                          headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
     try:
-        with build_opener(_NoRedirect()).open(req,timeout=30) as response:
+        handlers = [_NoRedirect()]
+        if preview_mode():
+            handlers.append(ProxyHandler({}))
+        with build_opener(*handlers).open(req,timeout=30) as response:
             return json.load(response)
     except HTTPError as exc:
         try:msg=json.loads(exc.read(4096))['error']
         except (ValueError,KeyError):msg=f'掉率服务返回 HTTP {exc.code}'
+        if msg == '不支持的掉落解析版本':
+            msg = f'服务端暂不支持客户端的第 {LOOT_REVISION} 版掉落数据。扫描进度已保留，请在服务端更新后重试。'
         raise ValueError(msg) from exc
 
 

@@ -282,16 +282,82 @@ def verify_library(log_dir, pattern, player, output):
             'reopenedWithoutParsing':len(results), 'uploadsOnReopen':0}
 
 
+def verify_loot_preview(game):
+    """Check the frozen Qt -> loopback HTTP -> SQLite -> browser session path on a fresh profile."""
+    from http.cookiejar import CookieJar
+    import socket
+    from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request
+    from ConfigTools import Config
+    from data import LootClient
+    from window.QtLootRates import LootDialog
+
+    if not LootClient.preview_mode():
+        raise ValueError('掉落联调验收需要本地复测包')
+    connect = socket.socket.connect
+
+    def local_only(sock, address):
+        if address[0] != '127.0.0.1':
+            raise AssertionError('External connection disabled')
+        return connect(sock, address)
+
+    app = application()
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, LOCALAPPDATA=folder), \
+            patch.object(socket.socket, 'connect', local_only), checked_callbacks(), \
+            patch('window.QtLootRates.QDesktopServices.openUrl', return_value=True) as browser:
+        settings = Config(Path(folder) / 'config.ini', offline=True)
+        settings.item['general']['jx3path'] = str(game)
+        dialog = LootDialog(settings)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        dialog.show()
+        try:
+            def click(button):
+                assert button.isEnabled(), dialog.status.text()
+                button.click()
+                dialog.pool.waitForDone()
+                app.processEvents()
+                assert dialog.job is None and '失败' not in dialog.status.text(), dialog.status.text()
+
+            click(dialog.scan_button)
+            count = len(dialog.records['battles'])
+            click(dialog.send_button)
+            assert dialog.records is None and count
+            click(dialog.stats_button)
+            page, ticket = browser.call_args.args[0].toString().split('#')
+            assert page == LootClient.origin() + '/loot/'
+            http = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+            with http.open(page, timeout=10) as html:
+                assert '本地复测' in html.read().decode('utf8')
+            for name in ('loot-rates.js', 'loot-rates.css', 'loot-icons.webp'):
+                with http.open(LootClient.origin() + '/static/' + name, timeout=10) as asset:
+                    assert asset.read(1)
+            body = json.dumps({'ticket': ticket}).encode()
+            with http.open(Request(page + 'session', body, {'Content-Type': 'application/json'}), timeout=10) as response:
+                assert json.load(response)['expires'] > 0
+            with http.open(page + 'stats?map=835&boss=1', timeout=10) as response:
+                assert json.load(response)['items']
+            return {'cases': [{'battles': count}], 'frozen': bool(getattr(sys, 'frozen', False)),
+                    'network': 'loopback', 'upload': 'temporary database'}
+        finally:
+            dialog.close()
+            from importlib import import_module
+            import_module('tools.PreviewLootRates').close_embedded()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--validate-desktop', action='store_true')
     parser.add_argument('--baseline', type=Path)
-    parser.add_argument('--group', choices=['normal', 'heroic13', 'heroic14','library'], required=True)
+    parser.add_argument('--group', choices=['normal', 'heroic13', 'heroic14','library','loot'], required=True)
     parser.add_argument('--pattern')
     parser.add_argument('--player')
     parser.add_argument('--log-dir', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
+    if args.group == 'loot':
+        result = verify_loot_preview(args.log_dir)
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+        return
     with patch('socket.socket.connect', side_effect=AssertionError('Network disabled')), \
             patch('urllib.request.urlopen', side_effect=AssertionError('HTTP disabled')), \
             open(os.devnull, 'w') as sink, contextlib.redirect_stdout(sink):

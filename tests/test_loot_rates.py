@@ -256,3 +256,77 @@ def test_transport_preview_and_persistent_identity(tmp_path, record, monkeypatch
         http.shutdown()
         worker.join()
         http.server_close()
+
+
+def test_embedded_preview_version_retry_isolation_and_real_http(tmp_path, record, monkeypatch):
+    from http.cookiejar import CookieJar
+    from urllib.error import HTTPError
+    from urllib.parse import quote
+    from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request
+    from tools import PreviewLootRates as preview
+
+    settings = tmp_path / 'config.ini'
+    config = Config(settings, offline=True)
+    config.saveSettings({'user': {'lootidentity': SECRET},
+                         'general': {'lootscanneduntil': TIME, 'lootscanscope': 'official'}})
+    before = settings.read_bytes()
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    monkeypatch.setenv('JX3BLA_LOOT_PREVIEW', '1')
+    monkeypatch.setenv('JX3BLA_LOOT_ORIGIN', 'https://example.invalid')
+    monkeypatch.setenv('http_proxy', 'http://127.0.0.1:1')
+    monkeypatch.setenv('no_proxy', '')
+    payload = LootClient.prepare([record])
+    path = preview.preview_dir() / 'loot-preview.sqlite3'
+    key = LootClient.identity(config)
+    assert key != SECRET and not path.exists()
+    try:
+        with patch('tools.PreviewLootRates.make_server', side_effect=SystemExit(1)), \
+                patch('data.LootClient.build_opener') as opener:
+            with pytest.raises(ValueError, match='无法启动本机'):
+                LootClient.upload(config, payload, lambda _: None)
+            opener.assert_not_called()
+        with patch('serverFunc.LootRates.LOOT_REVISION', 3):
+            with pytest.raises(ValueError, match='第 4 版.*服务端更新后重试'):
+                LootClient.upload(config, payload, lambda _: None)
+            assert not path.exists()
+        assert LootClient.origin().startswith('http://127.0.0.1:')
+        with pytest.raises(ValueError, match='请先上传'):
+            LootClient.statistics_url(config)
+        with pytest.raises(ValueError) as rejected:
+            LootClient.post('upload', payload[0], SECRET)
+        assert rejected.value.__cause__.code == 401
+        created = LootClient.upload(config, payload, lambda _: None)
+        assert created[:2] == (1, 1)
+        preview.close_embedded()
+        assert LootClient.identity(config) == key
+        assert LootClient.upload(config, payload, lambda _: None) == (0, 0, created[2])
+        page, ticket = LootClient.statistics_url(config).split('#')
+        http = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+
+        def read(url, data=None, headers=None):
+            req = Request(url, data, headers or {})
+            with http.open(req, timeout=5) as response:
+                return response.read()
+
+        with pytest.raises(HTTPError) as error:
+            read(page, headers={'Host': 'example.invalid'})
+        assert error.value.code == 400
+        assert '本地复测' in read(page).decode()
+        for asset in ('loot-rates.css', 'loot-rates.js', 'loot-icons.webp'):
+            assert read(LootClient.origin() + '/static/' + asset)
+        with pytest.raises(HTTPError) as error:
+            read(page + 'stats?map=828&boss=1')
+        assert error.value.code == 401
+        body = json.dumps({'ticket': ticket}).encode()
+        args = (page + 'session', body, {'Content-Type': 'application/json'})
+        assert json.loads(read(*args))['expires'] == created[2]
+        with pytest.raises(HTTPError) as error:
+            read(*args)
+        assert error.value.code == 401
+        stats = json.loads(read(page + 'stats?map=828&boss=1'))
+        row = next(item for item in stats['items'] if item['name'] == ITEMS[0])
+        assert (stats['total'], row['hits'], row['quantity']) == (1, 1, 2)
+        assert json.loads(read(page + 'item?map=828&name=' + quote(ITEMS[0])))['variants']
+        assert settings.read_bytes() == before
+    finally:
+        preview.close_embedded()

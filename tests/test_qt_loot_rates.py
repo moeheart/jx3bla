@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QMessageBox, QWidget
 
 from ConfigTools import Config
 from data import LootClient
@@ -86,6 +86,95 @@ def test_distribution_details_stay_on_local_tab(tmp_path, monkeypatch):
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+def test_local_preview_intro_and_empty_scan_leave_settings_untouched(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('JX3BLA_LOOT_PREVIEW', '1')
+    app = QApplication.instance() or QApplication([])
+    parent = QWidget()
+    parent.config = Config(tmp_path / 'settings.ini', offline=True)
+    opened = []
+    parent.open_loot_rates = lambda: opened.append(True)
+    def confirm():
+        box = app.activeModalWidget()
+        assert '本地复测' in box.windowTitle() and '只发往本机' in box.text()
+        next(b for b in box.buttons() if b.text() == '打开本地复测').click()
+    with patch.object(parent.config, 'saveSettings') as save:
+        QTimer.singleShot(0, confirm)
+        offer_loot(parent)
+        assert opened == [True]
+        window = LootDialog(parent.config, parent)
+        empty = {'sessions': [], 'combat_only': [], 'battles': [], 'checkpoint': TIME}
+        window.job_finished('scan', ('', empty), '')
+        assert not window.send_button.isEnabled() and '重新扫描' in window.status.text()
+        save.assert_not_called()
+    parent.close()
+    parent.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_local_preview_rescans_deduplicates_and_opens_local_statistics(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.setenv('JX3BLA_LOOT_PREVIEW', '1')
+    origin = 'http://127.0.0.1:19431'
+    monkeypatch.setenv('JX3BLA_LOOT_ORIGIN', origin)
+    app = QApplication.instance() or QApplication([])
+    make_logs(tmp_path)
+    settings = tmp_path / 'settings.ini'
+    config = Config(settings, offline=True)
+    config.saveSettings({'general': {'lootscanneduntil': TIME + 86400, 'lootscanscope': 'official'}})
+    baseline = settings.read_bytes()
+    class LocalSettings(dict):
+        def get(self, key, default=None):
+            assert key not in ('lootscanneduntil', 'lootscanscope')
+            return super().get(key, default)
+    config.item['general'] = LocalSettings(config.item['general'])
+    monkeypatch.setattr('window.QtLootRates.find_recorder_root', lambda _: tmp_path)
+    monkeypatch.setattr(LootClient, 'identity', lambda _: 'c' * 64)
+    http = app_for(tmp_path / 'local.db').test_client()
+    sent = []
+    def deliver(path, data, key):
+        if path == 'upload':
+            sent.append(data)
+        response = http.post('/loot/' + path, data=data, content_type='application/json',
+                             headers={'Authorization': 'Bearer ' + key})
+        assert response.status_code == 200
+        return response.get_json()
+    monkeypatch.setattr(LootClient, 'post', deliver)
+    window = LootDialog(config)
+    window.show()
+    assert '本地复测' in window.windowTitle()
+    assert any('本地贡献不计入正式统计' in label.text() for label in window.findChildren(QLabel))
+    assert window.send_button.text() == '上传到本机' and window.stats_button.text() == '打开本地统计'
+    for attempt in (0, 1):
+        with patch.object(LootClient, 'origin') as start_service:
+            window.scan_button.click()
+            await_job(app, window)
+            start_service.assert_not_called()
+        assert window.send_button.isEnabled() and '到本机' in window.status.text()
+        body = window.json.toPlainText().encode('utf8')
+        if not attempt:
+            with patch.object(LootClient, 'post', side_effect=ValueError('模拟本机服务启动失败')):
+                window.send_button.click()
+                await_job(app, window)
+            assert '本地复测失败' in window.status.text() and window.send_button.isEnabled()
+        window.send_button.click()
+        await_job(app, window)
+        assert sent == [body] * (attempt + 1) and not window.send_button.isEnabled()
+        assert f'去重后新增 {1-attempt} 场，已有 {attempt} 场' in window.status.text()
+        assert f'本地首次贡献 {1-attempt} 场' in window.status.text() and '全服' not in window.status.text()
+        assert window.json.toPlainText().encode('utf8') == body
+    with patch.object(LootClient, 'origin', return_value=origin), \
+         patch('window.QtLootRates.QDesktopServices.openUrl', return_value=True) as browser:
+        window.stats_button.click()
+        await_job(app, window)
+        assert browser.call_args.args[0].toString().startswith(origin + '/loot/#')
+        assert '已打开本地统计' in window.status.text() and '保持警长客户端运行' in window.status.text()
+    assert settings.read_bytes() == baseline
+    window.close()
+    window.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
     monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
     app = QApplication.instance() or QApplication([])
@@ -116,6 +205,8 @@ def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
         assert response.status_code == 200
         return response.get_json()
     window = LootDialog(config)
+    assert window.windowTitle() == '掉率推算'
+    assert window.send_button.text() == '确认上传' and window.stats_button.text() == '打开统计列表'
     with patch('window.QtLootRates.find_recorder_root', return_value=tmp_path):
         window.scan_button.click()
         await_job(app, window)

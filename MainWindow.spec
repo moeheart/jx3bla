@@ -7,16 +7,30 @@ from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas, desktop_bin
 
 # Both entries use the current 50-level formal-server calculator and tables.
 runtime_datas = bundle_datas(SPECPATH)
+preview_hooks = []
+preview_modules = []
+if '--loot-preview' in sys.argv:
+    from pathlib import Path
+    from PyInstaller.utils.hooks import copy_metadata
+
+    root = Path(SPECPATH)
+    preview_hooks.append(str(root / 'release' / 'loot_preview_hook.py'))
+    preview_modules.append('tools.PreviewLootRates')
+    runtime_datas += copy_metadata('werkzeug')
+    for name in ('templates/loot_rates.html', 'static/loot-rates.css', 'static/loot-rates.js',
+                 'static/loot-icons.webp', 'serverFunc/resources/loot-groups.json',
+                 'serverFunc/resources/loot-icons.json'):
+        runtime_datas.append((str(root / name), str(Path(name).parent)))
 
 a = Analysis(
     ['MainWindow.py'],
     pathex=[],
     binaries=[],
     datas=runtime_datas,
-    hiddenimports=[],
+    hiddenimports=preview_modules,
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=[],
+    runtime_hooks=preview_hooks,
     excludes=list(EXCLUDED_MODULES),
     noarchive=False,
     optimize=0,
