@@ -1,12 +1,15 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
+from itertools import permutations
 
 import pytest
 
 from data import LootClient
-from data.LootCatalog import LOOT_REVISION, battle_id, fingerprint
+from data.LootCatalog import LOOT_REVISION, battle_id, can_replace_previous, fingerprint
 from data.LootScanner import scan
+from tools.Names import LUOYANG_FIRST_NERF
 from test_loot_attribution import CRYSTAL, FIFTH
 from test_loot_rates import SECRET, TIME, app_for, headers, make_logs, upload
 
@@ -149,3 +152,76 @@ def test_unsafe_predecessor_rejects_batch_before_replacing_any_data(tmp_path):
                                headers=headers())
         assert response.status_code == 400
     assert upload(client, [normal]).get_json()['newBattles'] == 1
+
+
+def test_revision4_links_half_overlap_only_for_same_nerfed_ten_player_last_boss(tmp_path):
+    ts = LUOYANG_FIRST_NERF
+    current = fifth_boss(828, ts, ['曜芒双刀', '列营枪', '授川衣', '定尘血石·伤·衣'])
+    old = fifth_boss(828, ts, ['凌踪囊', '裂壁衣', '授川衣', '定尘血石·伤·衣'])
+    old['inferred'] = {'玛瑙': 1}
+    current['inferred'] = {'玛瑙': 6}
+    old_core = {k: old[k] for k in ('battle', 'opened', 'items')}
+    linked = dict(current, previous=old_core)
+
+    def allowed(start=ts, before=ts, old_items=old['items'], mid=828, boss=5):
+        return can_replace_previous(start, current['items'], before, old_items, mid=mid, boss=boss)
+
+    assert allowed()
+    assert not allowed(ts - 1, ts - 1)
+    assert not allowed(before=ts + 1)
+    assert not allowed(mid=835)
+    assert not allowed(boss=4)
+    assert not allowed(old_items={'裂壁衣': 2, '授川衣': 1, '定尘血石·伤·衣': 1})
+    assert not allowed(old_items={'凌踪囊': 2, '授川衣': 1, '定尘血石·伤·衣': 1})
+
+    path = tmp_path / 'half-overlap.db'
+    client = app_for(path).test_client()
+    revised = json.loads(LootClient.prepare([linked])[0])
+    assert revised['revision'] == 4
+    assert client.post('/loot/upload', json={**revised, 'revision': 3}, headers=headers()).status_code == 400
+    first = client.post('/loot/upload', json={'revision': 3, 'battles': [old]}, headers=headers()).get_json()
+    assert first['newContributions'] == 1
+    updated = client.post('/loot/upload', json=revised, headers=headers()).get_json()
+    assert (updated['newBattles'], updated['newContributions'], updated['expires']) == (0, 0, first['expires'])
+    for revision in (1, 2, 3, 4):
+        result = client.post('/loot/upload', json={'revision': revision, 'battles': [old]},
+                             headers=headers('b' * 64)).get_json()
+        assert result['newBattles'] == 0
+        assert result['newContributions'] == int(revision == 1)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute('SELECT id,revision,core FROM encounter').fetchall() == [
+            (old['battle'], 4, fingerprint(828, 5, current['items']))]
+        assert dict(db.execute('SELECT name,quantity FROM drop_item')) == {**current['items'], '玛瑙': 6}
+        assert db.execute('SELECT count(*) FROM credit').fetchone() == (2,)
+
+
+@pytest.mark.parametrize('order', permutations((2, 3, 4)))
+def test_late_revision3_keeps_predecessor_chain_after_revision4(tmp_path, order):
+    path = tmp_path / 'chain.db'
+    client = app_for(path).test_client()
+    v2 = fifth_boss(835, TIME, FIFTH)
+    v3 = fifth_boss(835, TIME + 1800, ['候秀裤', *FIFTH[1:]])
+    v4 = fifth_boss(835, TIME + 1800, ['言苦下裳', *FIFTH[1:]])
+    rows = {2: v2, 3: v3, 4: v4}
+    for revision in (3, 4):
+        rows[revision]['previous'] = {k: rows[revision - 1][k] for k in ('battle', 'opened', 'items')}
+    for revision, qty in ((2, 9), (3, 7), (4, 3)):
+        rows[revision]['inferred'] = {'泽天陨铁': qty}
+
+    def send(revision, row):
+        response = client.post('/loot/upload', json={'revision': revision, 'battles': [row]},
+                               headers=headers(str(revision) * 64))
+        assert response.status_code == 200, response.get_json()
+        return response.get_json()
+
+    for revision in order:
+        assert send(revision, rows[revision])['newContributions'] == 1
+    for revision in (2, 3, 4):
+        plain = {k: v for k, v in rows[revision].items() if k != 'previous'}
+        replay = send(revision, plain)
+        assert (replay['newBattles'], replay['newContributions']) == (0, 0)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute('SELECT revision,core FROM encounter').fetchall() == [
+            (4, fingerprint(835, 5, v4['items']))]
+        assert dict(db.execute('SELECT name,quantity FROM drop_item')) == {**v4['items'], '泽天陨铁': 3}
+        assert db.execute('SELECT count(*) FROM credit').fetchone() == (3,)

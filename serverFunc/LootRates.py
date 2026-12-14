@@ -94,7 +94,7 @@ def validate(row,stamp,revision):
     if row['battle']!=battle_id(mid,boss,ts,row['items']):raise BadRequest('战斗标识不一致')
     if 'previous' in row:
         try:
-            previous = validated_previous(mid, boss, ts, row['items'], row['previous'])
+            previous = validated_previous(mid, boss, ts, row['items'], row['previous'], revision=revision)
         except ValueError as exc:
             raise BadRequest(str(exc)) from exc
         if previous['opened'] > stamp + 120:
@@ -151,7 +151,7 @@ def store_encounter(db, record, revision):
         old = match_encounter(db, mid, boss, old_core, previous['opened'])
         if old and not found:
             found = old
-            # A new observer may already have uploaded revision 3 using the old anchor.
+            # Another observer may have used this revision with the old anchor.
             reanchored = old.matches(old_core, previous['opened'])
         elif old and found.id != old.id and old.revision <= revision and old.matches(old_core, previous['opened']):
             absorb_previous(db, mid, boss, old, found)
@@ -167,10 +167,13 @@ def store_encounter(db, record, revision):
         db.execute('UPDATE encounter SET revision=? WHERE id=?', (revision, encounter))
     elif revision < found.revision or not found.matches(core, opened):
         # A replay under a superseded identity still acknowledges this contributor.
-        if previous and revision == found.revision:
-            # Two corrected observations can share a predecessor yet report different anchors.
-            # Remember this association for a later replay that omits its predecessor.
-            remember_alias(db, mid, boss, core, opened, encounter)
+        if previous:
+            # A late v3 link may be the only bridge from the v2 anchor to v4.
+            # Keep the missing alias, never the outdated item counts.
+            if old is None:
+                remember_alias(db, mid, boss, old_core, previous['opened'], encounter)
+            elif old.id == encounter and not found.matches(core, opened):
+                remember_alias(db, mid, boss, core, opened, encounter)
         return encounter, False
     if previous:
         remember_alias(db, mid, boss, old_core, previous['opened'], encounter)

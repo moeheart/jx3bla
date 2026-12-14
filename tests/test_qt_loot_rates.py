@@ -30,6 +30,62 @@ def test_local_estimate_shows_total_including_confirmed_copy():
     assert '铸天玄晶 ×2（含已确认 1 件）' in local_report([session], [])
 
 
+def test_local_distribution_marks_candidates_without_counting_them_twice():
+    record = {'boss': 1, 'items': {'隐寥囊': 1, '苍黎护腕·段氏': 1}, 'bonus': {},
+              'inferred': {'苍黎护腕·万灵': 1, '猫眼石': 5}}
+    distribution = {'count': 6, 'units': 11, 'paired': 6,
+                    'stage': {'游刃间': 1}, 'mixed': {'玛瑙': 2},
+                    'tails': {1: '苍黎护腕·万灵'}, 'shared': {1: {'隐寥囊': 1}}}
+    session = {'start': TIME, 'map': 835, 'records': [record], 'incomplete': [], 'ranged': [],
+               'unassigned': {'游刃间': 1, '玛瑙': 2}, 'distribution': distribution}
+    report = local_report([session], [])
+    assert '系统分配　6 条，共 11 件。其中 6 条已匹配获得记录' in report
+    assert '隐寥囊（图鉴多源，按分配批次推定首领）' in report
+    assert '来源推定　苍黎护腕·万灵（按链接编号排在批次末位的 1 件为加掉候选）' in report
+    assert '阶段箱候选（未归首领，仅本地核对）　游刃间' in report
+    assert '混合批次（未归首领，仅本地核对）　玛瑙 ×2' in report
+    assert '同场另见' not in report and '猫眼石 ×5' in report
+    assert all(report.count(item) == 1 for item in ['隐寥囊', '苍黎护腕·万灵', '游刃间', '玛瑙'])
+    assert local_report([session], []) == report
+
+
+def test_local_distribution_preserves_unassigned_remainder_and_legacy_session():
+    session = {'start': TIME, 'map': 828, 'records': [], 'incomplete': [], 'ranged': [],
+               'unassigned': {'玛瑙': 3, '上品茶饼·兑': 1}}
+    legacy = local_report([session], [])
+    assert '系统分配' not in legacy and '玛瑙 ×3、上品茶饼·兑' in legacy
+    session['distribution'] = {'count': 3, 'units': 4, 'paired': 2, 'stage': {}, 'mixed': {'玛瑙': 2},
+                               'tails': {}, 'shared': {}}
+    report = local_report([session], [])
+    assert '其中 2 条已匹配获得记录' in report
+    assert '同场另见（开拍或分配线索）　玛瑙、上品茶饼·兑' in report
+    assert '阶段箱候选' not in report and '加掉候选' not in report
+
+
+def test_distribution_details_stay_on_local_tab(tmp_path, monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    app = QApplication.instance() or QApplication([])
+    config = Config(tmp_path / 'settings.ini', offline=True)
+    window = LootDialog(config)
+    record = {'map': 835, 'boss': 1, 'opened': TIME, 'items': {'隐寥囊': 1},
+              'bonus': {}, 'inferred': {'苍黎护腕·万灵': 1}}
+    session = {'start': TIME, 'map': 835, 'records': [record], 'incomplete': [], 'ranged': [],
+               'unassigned': {'游刃间': 1}, 'distribution': {
+                   'count': 3, 'units': 3, 'paired': 3, 'stage': {'游刃间': 1}, 'mixed': {},
+                   'tails': {1: '苍黎护腕·万灵'}, 'shared': {1: {'隐寥囊': 1}}}}
+    result = {'sessions': [session], 'combat_only': [], 'battles': [record], 'checkpoint': TIME + 100}
+    body = LootClient.prepare([record])[0]
+    window.job_finished('scan', ('local-test', result), '')
+    assert window.tabs.currentIndex() == 0
+    assert '阶段箱候选' in window.local.toPlainText() and '加掉候选' in window.local.toPlainText()
+    assert window.json.toPlainText().encode('utf8') == body and window.batches == [body]
+    assert '游刃间' not in window.json.toPlainText() and 'distribution' not in window.json.toPlainText()
+    assert config.item['general'].get('lootscanneduntil', 0) == 0
+    window.close()
+    window.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_opt_in_preview_retry_and_resume(tmp_path, monkeypatch):
     monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
     app = QApplication.instance() or QApplication([])

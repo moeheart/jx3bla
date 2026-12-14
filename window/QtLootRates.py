@@ -1,4 +1,5 @@
 """Opt-in, local-first loot collection and inspection of the actual upload payload."""
+from collections import Counter
 from datetime import datetime
 import hashlib
 
@@ -14,18 +15,33 @@ from data.ReplayLibrary import find_recorder_root
 from window.QtSettings import RequestJob
 
 INTRO='本功能是为了通过大数据收集，反推出游戏中的物品掉率。用户在贡献自己的掉落数据之后，就可以看到统计结果。'
-PRIVACY='注意：本功能会自动解析聊天记录得到掉落，但上传的内容只包含掉落列表与战斗唯一标识，不会上传和保存任何涉及隐私的部分。相关逻辑可以在开源代码中确认。'
+PRIVACY=('警长只读本机战斗日志和茗伊备份中的系统物品消息、团队及房间的开拍与清算记录。'
+         '可先在「本地核对」查看分配情况。'
+         '仅在确认上传后发送副本、首领、时间、战斗标识、解析版本和物品计数。'
+         '聊天原文、角色名、出价和物品链接编号不会上传。')
 
 
 def local_report(sessions,combat_only):
-    def counts(items):
-        return '、'.join(name if qty==1 else f'{name} ×{qty}' for name,qty in items.items())
+    def counts(items,shared=None):
+        labels=[]
+        for name,qty in items.items():
+            label=name if qty==1 else f'{name} ×{qty}'
+            if shared and name in shared:
+                label+=f'（其中 {shared[name]} 件按分配批次推定首领）' if shared[name]<qty else '（图鉴多源，按分配批次推定首领）'
+            labels.append(label)
+        return '、'.join(labels)
     lines=[]
     for session in sorted(sessions,key=lambda s:s['start'],reverse=True):
         date=datetime.fromtimestamp(session['start']).strftime('%Y-%m-%d %H:%M')
         lines.append(f"{date}　{MAPS[session['map']]}")
+        distribution=session.get('distribution') or {}
+        if distribution:
+            lines.append(f"  系统分配　{distribution['count']} 条，共 {distribution['units']} 件。"
+                         f"其中 {distribution['paired']} 条已匹配获得记录，配对物品只计一次。")
         for record in session['records']:
-            lines.append(f"  {BOSSES[record['boss']-1]}　{counts(record['items'])}")
+            boss=record['boss']
+            shared=distribution.get('shared',{}).get(boss)
+            lines.append(f"  {BOSSES[boss-1]}　{counts(record['items'],shared)}")
             if record['bonus']:
                 lines.append('    额外掉落　'+counts(record['bonus']))
             if record['inferred']:
@@ -35,15 +51,23 @@ def local_report(sessions,combat_only):
                     confirmed = max(record['items'].get(name, 0), record['bonus'].get(name, 0))
                     if confirmed:
                         amount += f'（含已确认 {confirmed} 件）'
+                    if distribution.get('tails',{}).get(boss)==name:
+                        amount+='（按链接编号排在批次末位的 1 件为加掉候选）'
                     estimates.append(amount)
                 lines.append('    来源推定　'+'、'.join(estimates))
         if session['incomplete']:
-            lines.append('  常规件数不足　'+'、'.join(session['incomplete']))
+            label = '常规件数不符，仅本地核对' if distribution else '常规件数不足'
+            lines.append('  '+label+'　'+'、'.join(session['incomplete']))
         for name,seconds in session['ranged']:
             timing=f'（垂天浮屠宝箱出现后 {seconds} 秒，来源推定）' if seconds is not None and 0<=seconds<=90 else '（箱来源待核）'
             lines.append(f'  同场暗器　{name}{timing}')
-        if session['unassigned']:
-            lines.append('  同场另见（开拍或分配线索）　'+counts(session['unassigned']))
+        remaining=Counter(session['unassigned'])
+        for field,label in (('stage','阶段箱候选'),('mixed','混合批次')):
+            if group:=distribution.get(field):
+                lines.append(f'  {label}（未归首领，仅本地核对）　'+counts(group))
+                remaining-=Counter(group)
+        if remaining:
+            lines.append('  同场另见（开拍或分配线索）　'+counts(remaining))
         lines.append('')
     for entry in sorted(combat_only,key=lambda s:s['start'],reverse=True):
         date=datetime.fromtimestamp(entry['start']).strftime('%Y-%m-%d %H:%M')

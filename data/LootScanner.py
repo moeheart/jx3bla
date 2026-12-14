@@ -10,7 +10,9 @@ import time
 import mmap
 
 from data.LootCatalog import BOSSES, MAPS, REGULAR, SEASON_START, battle_id, can_replace_previous, catalog, expected, regular_counts, sources
+from data.LootDistribution import pair_obtains, reconcile
 from data.RecorderProfiles import _file_time
+from tools.Names import LUOYANG_FIRST_NERF
 
 CHESTS={'秘境宝藏·洛阳之战':828,'秘境宝藏·普通洛阳之战':835,'秘境宝藏·英雄洛阳之战':836}
 # Official NPC templates for encounter chests. The fourth boss also spawns a separate stage chest.
@@ -57,6 +59,15 @@ class Event:
     seq:int
     handle:int=0
     qty:int=1
+    paired:bool=False
+
+
+def item_handle(rich, name):
+    blocks = [block for block in re.findall(r'<text>(.*?)</text>', rich or '', re.S)
+              if 'name="itemlink"' in block and f'text="[{name}]"' in block]
+    if len(blocks) == 1 and (match := re.search(r'\buserdata=(\d{1,20})\b', blocks[0])):
+        return int(match[1])
+    return 0
 
 
 def read_chat(paths,lo,hi):
@@ -80,17 +91,17 @@ def read_chat(paths,lo,hi):
                 if channel!='MSG_ITEM':
                     m=AUCTION.fullmatch(text)
                     if m and m[1]==who and m[2] in catalog():
-                        handle=re.search(r'\buserdata=(\d+)',next((block for block in re.findall(r'<text>(.*?)</text>',rich or '',re.S)
-                                         if 'name="itemlink"' in block and f'text="[{m[2]}]"' in block),''))
-                        result.append(Event(ts,'open',m[2],who,seq,int(handle[1]) if handle else 0))
+                        result.append(Event(ts,'open',m[2],who,seq,item_handle(rich,m[2])))
                     elif (free:=FREE.fullmatch(text)) and free[1]==who and free[2] in catalog():
                         result.append(Event(ts,'clear',free[2],(who,free[3]),seq))
                 elif m:=ASSIGN.fullmatch(text):
                     if m[1] in catalog():
-                        result.append(Event(ts,'assign',m[1],m[3],seq,qty=int(m[2] or 1)))
+                        handle = item_handle(rich,m[1]) if ts >= LUOYANG_FIRST_NERF else 0
+                        result.append(Event(ts,'assign',m[1],m[3],seq,handle,int(m[2] or 1)))
                 elif m:=OBTAIN.fullmatch(text):
                     if m[2] in CHESTS or m[2] in catalog():
                         result.append(Event(ts,'chest' if m[2] in CHESTS else 'pickup',m[2],m[1],seq,qty=int(m[3] or 1)))
+    pair_obtains(result)
     return sorted(result,key=lambda e:(e.ts,e.seq))
 
 
@@ -394,7 +405,7 @@ def clearance_sources(events, packs, mid):
     return {key: max(hosts.values(), key=len) for key, hosts in stamps.items()}
 
 
-def analyse_session(events, mid, fights=()):
+def _legacy_session(events, mid, fights=()):
     opens = [e for e in events if e.kind == 'open']
     packs = first_displays(opens, mid)
     counted = defaultdict(Counter, {b: Counter(e.name for e in p) for b, p in packs.items()})
@@ -508,6 +519,30 @@ def analyse_session(events, mid, fights=()):
     return battles, incomplete, loose, ranged
 
 
+def analyse_session(events, mid, fights=(), *, distribution=None):
+    """Keep legacy displays authoritative and use their old identities for upgrades."""
+    legacy = _legacy_session(events, mid, fights)
+    assignments = [e for e in events if e.kind == 'assign']
+    if (not assignments or any(e.kind in ('open', 'clear') for e in events)
+            or min((f[0] for f in fights), default=min(e.ts for e in events)) < LUOYANG_FIRST_NERF):
+        return legacy
+    old_records = legacy[0]
+    has_stage = any(template in STAGE_CHESTS for f in fights for _, template in f[5])
+    records, missing, loose, detail = reconcile(assignments, mid, old_records, has_stage)
+    if distribution is not None:
+        distribution.update(detail)
+    # Attach a single verified v3 identity when attribution changes the core.
+    # No private player, link or chat data is included in the alias.
+    old_by_boss = {r['boss']: r for r in old_records}
+    for rec in records:
+        old = old_by_boss.get(rec['boss'])
+        if (old and old['battle'] != rec['battle'] and can_replace_previous(
+                rec['opened'], rec['items'], old['opened'], old['items'], mid=mid, boss=rec['boss'])):
+            rec['previous'] = dict(battle=old['battle'], opened=old['opened'],
+                                   items={n:q for n,q in old['items'].items() if catalog()[n]['kind'] in REGULAR})
+    return records, missing, loose, []
+
+
 def previous_battles(events, fights, groups):
     """Locate a revision-2 anchor in the corrected run using the very same chat events."""
     owners = {event: key for key, rows in groups.items() for event in rows}
@@ -522,7 +557,7 @@ def previous_battles(events, fights, groups):
                 for boss in sources(event.name, mid):
                     relocated[event.ts, boss].add(key)
         old_fights = [f for f in fights if (f[2], f[3]) == (mid, session)]
-        records, _, _, _ = analyse_session(rows, mid, old_fights)
+        records, _, _, _ = _legacy_session(rows, mid, old_fights)
         for record in records:
             keys = relocated[record['opened'], record['boss']]
             if len(keys) == 1:
@@ -568,15 +603,19 @@ def scan(root,checkpoint=0,*,until=None,progress=lambda text:None):
                 watermark=min(watermark,rows[0].ts-1)
                 continue
             nearby_fights=[f for f in fights if f[2]==mid and f[3]==session]
-            records,missing,loose,ranged=analyse_session(rows,mid,nearby_fights)
+            distribution = {}
+            records,missing,loose,ranged=analyse_session(rows,mid,nearby_fights,distribution=distribution)
             incomplete.extend(missing);unassigned.update(loose)
             if records or missing or loose:
-                local_sessions.append({'map':mid,'start':rows[0].ts,'records':records,
-                                       'incomplete':missing,'unassigned':dict(loose),'ranged':ranged})
+                detail={'map':mid,'start':rows[0].ts,'records':records,
+                        'incomplete':missing,'unassigned':dict(loose),'ranged':ranged}
+                if distribution:
+                    detail['distribution']=distribution
+                local_sessions.append(detail)
             for rec in records:
                 predecessors = [r for r in previous[(mid, session), rec['boss']] if
                                 can_replace_previous(rec['opened'], rec['items'], r['opened'], r['items'])]
-                if len(predecessors) == 1 and predecessors[0]['battle'] != rec['battle']:
+                if 'previous' not in rec and len(predecessors) == 1 and predecessors[0]['battle'] != rec['battle']:
                     old = predecessors[0]
                     rec['previous'] = dict(battle=old['battle'], opened=old['opened'],
                                            items={n:q for n,q in old['items'].items() if catalog()[n]['kind'] in REGULAR})
