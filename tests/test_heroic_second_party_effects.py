@@ -11,7 +11,7 @@ import unittest
 
 from data.DataContent import SingleDataBuff
 from equip.EquipmentEffects import effect_catalogue, effect_key, resolve_equipment_effects
-from release.EquipmentEffectGenerator import build_catalogue, OUTPUT, EVIDENCE
+from release.EquipmentEffectGenerator import build_catalogue, OUTPUT, EVIDENCE, HEROIC_EVIDENCE
 from replayer import Name
 from replayer.CombatTracker import BoostCounter
 from tests import test_target_boost_sources as source_fixtures
@@ -97,7 +97,8 @@ class HeroicSecondPartyEffectsTests(unittest.TestCase):
                 for changed in (dict(effect, value1='999999-unverified'), dict(effect, value2='999')):
                     self.assertEqual(resolve_equipment_effects([changed], occupations[0]),
                                      ([], {changed['warning']}, {}))
-                for occ in ('4mw', '10tw', '25w'):
+                # 4mw has new per-effect evidence from the four-collapse Dongfang clears.
+                for occ in ('3dw', '10tw', '25w'):
                     self.assertEqual(resolve_equipment_effects([effect], occ),
                                      ([], {effect['warning']}, {}))
         with self.assertRaises(ValueError):
@@ -105,7 +106,8 @@ class HeroicSecondPartyEffectsTests(unittest.TestCase):
 
     def test_catalogue_matches_generator_and_portable_evidence_hashes(self):
         generated = build_catalogue()
-        self.assertEqual(len(generated['effects']), 205)
+        heroic = build_catalogue(supplemental=(HEROIC_EVIDENCE, AUDIT))
+        self.assertEqual(len(heroic['effects']), 205)
         self.assertEqual(json.loads(OUTPUT.read_text(encoding='utf-8')), generated)
         for model in generated['effects']:
             self.assertTrue((EVIDENCE / model['evidence'].split('#', 1)[0]).is_file())

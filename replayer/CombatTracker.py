@@ -3,7 +3,7 @@
 
 from tools.Functions import *
 from replayer import Name
-from tools.Names import GAMEEDITION_RAW, LUOYANG_FIRST_NERF, getGameEditionFromTime, getIDFromMap
+from tools.Names import EQUIPMENT_10090, GAMEEDITION_RAW, LUOYANG_FIRST_NERF, getGameEditionFromTime, getIDFromMap
 from tools.Attribute import ATTRIB_TYPE, CURRENT_GAME_EDITION
 from equip.CangshengAttributeData import CangshengAttributeData, calculate_attributes, get_target_profiles
 from equip.EquipmentFallback import EQUIPMENT_FALLBACK_WARNING
@@ -31,11 +31,22 @@ SUM3 = 0
 SUM4 = 0
 SUM5 = 0
 
-# Exact logged child identities from the 10072 equipment scripts; both calls
-# pass level 1 even when the triggering enchant skill has another level.
-# See docs/160/evidence/equipment_effects/fixed-damage-evidence.json.
-FIXED_EQUIPMENT_DAMAGE = frozenset(("1,37561,1", "1,37562,1"))
-FIXED_EQUIPMENT_WUJIE = frozenset(('4pw', '5dw', '7pw', '23w'))
+# Only the logged damage child goes through Skill_SuperCustomDamageToPlayer.
+# Both enchant wrappers pass level 1, even when cast at level 2. The thrown
+# weapon keeps its level. Wujie evidence is specific to each child.
+FIXED_ENCHANT_DAMAGE = frozenset(("1,37561,1", "1,37562,1"))
+# See docs/160/evidence/dongfang10132/full-cycle/fixed-damage-evidence.json.
+FIXED_ENCHANT_WUJIE = frozenset(('4pw', '5dw', '7pw', '23w', '2dw', '4mw', '8w', '24w', '212dw', '214w'))
+FIXED_EQUIPMENT_WUJIE_BY_SKILL = {
+    **dict.fromkeys(FIXED_ENCHANT_DAMAGE, FIXED_ENCHANT_WUJIE),
+    "1,40789,1": ('2dw',),   # 护手
+    "1,42837,1": (),   # 腰带、护手持续伤害
+    "1,38966,9": ('212dw',),   # 暗器
+    "1,38966,10": (),
+    "1,38966,13": (),
+    "1,38966,14": ('7pw',),
+}
+FIXED_EQUIPMENT_DAMAGE = frozenset(FIXED_EQUIPMENT_WUJIE_BY_SKILL)
 PROC_SOURCES = {'1,29532,1': 'zyhr', '1,21827,1': 'mhsn'}
 # This limits only the detailed split for one provider on one hit. A very
 # large set of concurrent effects still receives its exact joint damage.
@@ -322,7 +333,8 @@ class BoostCounter():
         skill = canonicalSkillId(skill)
         if skill in PROC_SOURCES:
             return skill
-        if skill in FIXED_EQUIPMENT_DAMAGE and (not self.occ.endswith('w') or self.occ in FIXED_EQUIPMENT_WUJIE):
+        if skill in FIXED_EQUIPMENT_DAMAGE and (
+                not self.occ.endswith('w') or self.occ in FIXED_EQUIPMENT_WUJIE_BY_SKILL[skill]):
             return skill
         if skillName in ("破", "破·虚空"):
             return "破招"
@@ -2085,10 +2097,15 @@ class CombatTracker():
         self.absorbDict = Name.ABSORB_DICT
         self.resistDict = self.timing.resist_profiles
         self.therapyDict = Name.THERAPY_DICT
+        if info.battleTime >= EQUIPMENT_10090:
+            # 神兵·无双 uses the observed stack count. Level 17 stays at 15.
+            self.boostDict = self.boostDict.copy()
+            for level, strain in enumerate((57, 64, 72, 77, 84), start=18):
+                self.boostDict[f'2,29608,{level}'] = {'atStrainBase': strain}
+            self.boostDict['2,29608,28'] = {'atStrainBase': 52}  # 游刃·无双，事件 3237
         if info.battleTime >= LUOYANG_FIRST_NERF:
             # 10121 changed the 1280 healer belt and rings. Only consume actual Buff
             # events and leave the shared tables untouched for older replays.
-            self.boostDict = self.boostDict.copy()
             self.therapyDict = self.therapyDict.copy()
             self.boostDict['2,30945,4'] = {'atAllTypeCriticalStrike': 1142,
                                            'atAllTypeCriticalDamagePowerBase': 280}

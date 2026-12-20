@@ -5,15 +5,16 @@ import json
 from pathlib import Path
 import unittest
 
-from replayer.CombatTracker import BoostCounter, FIXED_EQUIPMENT_DAMAGE, FIXED_EQUIPMENT_WUJIE
+from replayer.CombatTracker import BoostCounter, FIXED_ENCHANT_DAMAGE, FIXED_ENCHANT_WUJIE
 
 
 class SecondPartyFixedDamageTests(unittest.TestCase):
     def test_explicit_scope_matches_verified_native_sources(self):
         folder = Path(__file__).resolve().parents[1] / 'docs/160/evidence/heroic_equipment20261114'
         proof = json.loads((folder / 'fixed-damage-evidence.json').read_text(encoding='utf-8'))
-        self.assertEqual(set(proof['exactLoggedChildren']), FIXED_EQUIPMENT_DAMAGE)
-        self.assertEqual(set(proof['addedWujieOccupations'] + proof['previouslyAuditedWujie']), FIXED_EQUIPMENT_WUJIE)
+        self.assertEqual(set(proof['exactLoggedChildren']), FIXED_ENCHANT_DAMAGE)
+        historical = set(proof['addedWujieOccupations'] + proof['previouslyAuditedWujie'])
+        self.assertEqual(historical | {'2dw', '4mw', '8w', '24w', '212dw', '214w'}, FIXED_ENCHANT_WUJIE)
         for source in proof['sources']:
             for field, hashfield in (('rawPath', 'rawSha256'), ('readablePath', 'readableSha256'),
                                     ('disassemblyPath', 'disassemblySha256')):
@@ -59,10 +60,10 @@ class SecondPartyFixedDamageTests(unittest.TestCase):
                     self.assertEqual(self.rates(counter, skill), {'self': {'source': 'owner', 'id': 'self', 'rate': 1.0}})
 
     def test_neighbor_scheme_level_and_unaudited_profiles_keep_normal_model(self):
-        for occ in ('5dw', '7pw', '23w', '4mw', '3dw'):
+        for occ in ('5dw', '7pw', '23w', '4mw', '3dw', '7mw'):
             counter = self.counter(occ)
             counter.addBoost('ap', {'atAllTypeAttackPowerBase': 200}, 'provider', 1, 0)
-            if occ in ('5dw', '7pw', '23w'):
+            if occ in ('5dw', '7pw', '23w', '4mw'):
                 self.assertNotIn('ap', self.rates(counter))
             else:
                 self.assertGreater(self.rates(counter)['ap']['rate'], 0)

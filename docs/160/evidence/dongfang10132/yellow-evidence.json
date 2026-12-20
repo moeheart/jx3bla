@@ -1,0 +1,3915 @@
+{
+  "clientVersion": "1.6.0.10132",
+  "scope": "3295 至 3330 中 33 个正式装备事件。3309、3311、3312 在 SkillEvent.tab 明确废弃，物品表只保留测试装备，未建模。",
+  "provenance": [
+    "事件、技能、气劲、客户端说明取自东方未暝 10132 归档。物品与属性取自本机通用归档，独立标明哈希。每个来源的路径相对本机项目所在的 26 目录，行号从 1 开始。",
+    "Lua 可读脚本与固定伤害基础值取自 1.6.0.10090。精简护手、加速持续伤害、试炼纯速暗器的冷却或子技能另用 1.6.0.10087 的字节码反汇编核对。没有将旧版脚本当作 10132 的脚本。38966 的 9、10 级采用更新后的 31404 和 36638。",
+    "装备表的 Magic1Type 至 Magic16Type 关联 Attrib.tab 的 ID。Param1Min 等于 Param1Max，作为 value1，Param2Min 和 Param2Max 为空时 value2 归一为字符串 0。部分 1195 品装备在事件名中保留 1220，品级按实际物品行。",
+    "普通端按表和脚本核对精确签名。无界仅列出东方未暝实录中装备、触发技能及对应气劲或伤害均可对应的心法。未观察到的普通端分支不计入实测。",
+    "logged_event 只读取实战已记录的气劲、层数、等级和伤害，不从装备再次补算面板、伤害或触发次数。Buff.tab 的 Count 和 Interval 为原始字段，实际持续时间以记录为准。固定伤害的基础值用于验证来源，实际伤害可能受目标等因素修正。"
+  ],
+  "logSample": {
+    "mapID": 868,
+    "bossID": 138051,
+    "boss": "东方未暝",
+    "files": 94,
+    "first": "2026-12-18-20-06-50",
+    "last": "2026-12-19-23-12-55",
+    "wujie": {
+      "100408": "2dw",
+      "101716": "7pw"
+    },
+    "unit": "每场每位玩家每个签名只计一次。同一玩家双戴同签名去重。",
+    "fields": {
+      "equipped": "4 号记录经 updateEquipment 合并后，实装含该签名。",
+      "trigger": "装备者的 21 号记录有精确 ID 和等级的触发技能。",
+      "buffID/level": "13 号记录有对应 ID、等级、正层数的自身气劲或本人施加的目标持续伤害气劲，各分支可重叠。",
+      "damage": "本人 21 号对应伤害子技能的 [13] 为正。",
+      "complete": "同场同人有装备、触发技能和至少一个对应效果，表示记录关联，不约束逐次触发先后。"
+    },
+    "ordinaryEventsWithSamples": 25,
+    "eventsWithoutSamples": [
+      "3295",
+      "3301",
+      "3302",
+      "3305",
+      "3306",
+      "3307",
+      "3330"
+    ]
+  },
+  "sources": {
+    "Attrib.tab": {
+      "path": "jx3decrypt/unpack_result/settings/item/Attrib.tab",
+      "sha256": "83c167a4e4914ddbf9468e1d06e033a4f2205422e42eb47b546202d4ed47b5a8"
+    },
+    "Buff.tab": {
+      "path": "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/Buff.tab",
+      "sha256": "4211c23459f0b1723a98350c67e9187cb338ffa06260c3e7c5212b5e8c4f5375"
+    },
+    "Custom_Armor.tab": {
+      "path": "jx3decrypt/unpack_result/settings/item/Custom_Armor.tab",
+      "sha256": "ce8fa45da32de1a7b9be294753661fa52946abd488d7d6b77c4075e9b02e5963"
+    },
+    "Custom_Trinket.tab": {
+      "path": "jx3decrypt/unpack_result/settings/item/Custom_Trinket.tab",
+      "sha256": "af287215e29d5061a123f2cb56ef61b755f0d30cdcd5fb3b079cc88e77f3f96b"
+    },
+    "Custom_Weapon.tab": {
+      "path": "jx3decrypt/unpack_result/settings/item/Custom_Weapon.tab",
+      "sha256": "07349039004ba56011b6e58a0e668e97c634a31b8063b2b1895e673c4d331348"
+    },
+    "NewSkill.lh": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/Include/NewSkill.lh",
+      "sha256": "5d891228ea454da71bbe3e5e860b14114267263c4edc728fd52e1093e113c2d0"
+    },
+    "SkillEvent.tab": {
+      "path": "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/SkillEvent.tab",
+      "sha256": "81a269a7265cc8b70b64217bdc059b58440403f6884d4a9faf1cc22748733b3d"
+    },
+    "haste_dot_damage.disasm.txt": {
+      "path": "jx3jingyu/data/patch_20261116/effects/haste_dot_damage.disasm.txt",
+      "sha256": "b0de45086a7d649f13d28b3bd2007d76a9b713583f7a77a7fba383f2a9f67ea5"
+    },
+    "skillevent.txt": {
+      "path": "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/ui/scheme/case/skillevent.txt",
+      "sha256": "73c470836dece3400fbe5e65e41473ebf89563eab427d05b98d4b2ebd34bc32f"
+    },
+    "skills.tab": {
+      "path": "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/skills.tab",
+      "sha256": "999399926db2e476c914278d9fd269381d7aa7ff6cfa0691c75c2793a598e5b4"
+    },
+    "精简戒指1加破防.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简戒指1加破防.lua",
+      "sha256": "394cc41774b905f666dde3d9aa776dee7c70ef329c3d240c8e9b268284594ef3"
+    },
+    "精简戒指2加会心.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简戒指2加会心.lua",
+      "sha256": "ed7021ce10fbacd04bdbb472dc4deef5c542db158bb6122ef61d90508eba60cc"
+    },
+    "精简护手加速DOT触发技能_暗影千机.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简护手加速DOT触发技能_暗影千机.lua",
+      "sha256": "71bf5f42a2aa215b69025c70b44186b08f8925079bcea2574c4a11f2b0d1d629"
+    },
+    "精简护手特效伤害.disasm.txt": {
+      "path": "jx3jingyu/data/patch_20261116/effects/精简护手特效伤害.disasm.txt",
+      "sha256": "d080e54c0cadb91afdb640cde2a38f5184669f6c665c7f7bf3238f35c9da9a67"
+    },
+    "精简护手特效伤害.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简护手特效伤害.lua",
+      "sha256": "d817473ffa04d01777c71d3b56bf24207e9231ae90127d699ea3270b0837f395"
+    },
+    "精简护手腰带加速DOT触发.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简护手腰带加速DOT触发.lua",
+      "sha256": "fe4726e62c7757ec39883d581cfa3517761e758ebcd115659092082c47500470"
+    },
+    "精简腰带提高属性_正常版.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简腰带提高属性_正常版.lua",
+      "sha256": "b4c624a99483ac0da4d5d70b2ee05abd8410c9db2ec63ca9fcad582528cf56e8"
+    },
+    "精简腰带提高属性_高级版.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/精简腰带提高属性_高级版.lua",
+      "sha256": "0b14bb2658f53e31b762a04d0b42852e95cc7300a6a2e2bc63d1e082b2e07f27"
+    },
+    "试炼纯加速暗器_攻击.disasm.txt": {
+      "path": "jx3jingyu/data/patch_20261116/effects/试炼纯加速暗器_攻击.disasm.txt",
+      "sha256": "010b73d76cc10e64af3f7ce4cd5a72b827e54882ce21fd24a3075d000736f17d"
+    },
+    "试炼纯加速暗器_攻击.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/试炼纯加速暗器_攻击.lua",
+      "sha256": "f7e79986ca41f1b9f69aa56283d3a9280f051ca35f8b27ba8579f23d8d74153e"
+    },
+    "防御戒指加气血.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/防御戒指加气血.lua",
+      "sha256": "c88b1cdc04a2a1664e7d9b05328607ee9462fe9b35e6e65e63bc5b57ff9ec70c"
+    },
+    "黄字帽子适应之力.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字帽子适应之力.lua",
+      "sha256": "a38a6fec12947dc781ca03fc0e75f2796da4bbf292fb6af6915e0d5296bdc9e1"
+    },
+    "黄字暗器dot.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字暗器dot.lua",
+      "sha256": "34bc5db78e8c3c4b74ff95419fa5de4ed5484e5057fdb8e77bf0dd0b0dd841f0"
+    },
+    "黄字鞋子加会心.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字鞋子加会心.lua",
+      "sha256": "03da5eef10a0a3d98147fbe4d874a300e87e1596cc78acd0655c321b768fe23a"
+    },
+    "黄字鞋子加破防.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字鞋子加破防.lua",
+      "sha256": "45498bdd45742b0b6f175992a034be529e67268a85dce855a1e622292f9f6697"
+    },
+    "黄字项链会心加会效.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字项链会心加会效.lua",
+      "sha256": "00e727733006c2cfff14cebb40fb397287536b0d05424d6d2894e0344b8bc783"
+    },
+    "黄字项链破防加攻击.lua": {
+      "path": "jx3jingyu/data/patch_20261119/mechanics/readable/scripts/skill/装备/黄字项链破防加攻击.lua",
+      "sha256": "0b17e352097884a5dff34f70f177327d3dc6537ff7946531088da5ea70c79ab3"
+    }
+  },
+  "events": [
+    {
+      "id": "3295",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_双会无特效",
+      "attribRow": {
+        "line": 115905,
+        "ID": "116145",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3295",
+        "Param1Max": "3295",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81798,
+          "id": "112452",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81813,
+          "id": "112467",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3057,
+      "eventRow": {
+        "ID": "3295",
+        "Name": "50级PVE_1280_副本_腰带_双会无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "40790",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1007,
+      "description": "进入战斗后，提高自身188点破防等级和会心等级。名剑大会中无法生效。",
+      "effectiveSkillID": "40790",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36427,
+        "SkillName": "精简腰带提高属性_正常版",
+        "SkillID": "40790",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简腰带提高属性_正常版.lua"
+      },
+      "mechanism": "进战时同时增加会心和破防，按实际气劲起止计入。",
+      "scriptEvidence": [
+        {
+          "source": "精简腰带提高属性_正常版.lua",
+          "lines": "179"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57059,
+          "ID": "30742",
+          "Name": "50级PVE_1280_副本_腰带_双会无特效",
+          "Level": "4",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "0",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "188",
+          "BeginAttrib2": "atAllTypeOvercomeBase",
+          "BeginValue2A": "188"
+        }
+      ],
+      "observations": {}
+    },
+    {
+      "id": "3296",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_会破无特效",
+      "attribRow": {
+        "line": 115906,
+        "ID": "116146",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3296",
+        "Param1Max": "3296",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81803,
+          "id": "112457",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81818,
+          "id": "112472",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3058,
+      "eventRow": {
+        "ID": "3296",
+        "Name": "50级PVE_1280_副本_腰带_会破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "40790",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1008,
+      "description": "进入战斗后，提高自身219点会心等级和破防等级。名剑大会中无法生效。",
+      "effectiveSkillID": "40790",
+      "effectiveSkillLevel": "5",
+      "skillRow": {
+        "line": 36427,
+        "SkillName": "精简腰带提高属性_正常版",
+        "SkillID": "40790",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简腰带提高属性_正常版.lua"
+      },
+      "mechanism": "进战时同时增加会心和破防，按实际气劲起止计入。",
+      "scriptEvidence": [
+        {
+          "source": "精简腰带提高属性_正常版.lua",
+          "lines": "179"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57060,
+          "ID": "30742",
+          "Name": "50级PVE_1280_副本_腰带_会破无特效",
+          "Level": "5",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "0",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "219",
+          "BeginAttrib2": "atAllTypeOvercomeBase",
+          "BeginValue2A": "219"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 68,
+          "trigger": 68,
+          "30742/5": 68,
+          "complete": 68
+        }
+      }
+    },
+    {
+      "id": "3297",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+      "attribRow": {
+        "line": 115907,
+        "ID": "116147",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3297",
+        "Param1Max": "3297",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81800,
+          "id": "112454",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81801,
+          "id": "112455",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81815,
+          "id": "112469",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81816,
+          "id": "112470",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3059,
+      "eventRow": {
+        "ID": "3297",
+        "Name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "40790",
+        "SkillLevel": "6",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1009,
+      "description": "进入战斗后，提高自身219点会心等级和破防等级。名剑大会中无法生效。",
+      "effectiveSkillID": "40790",
+      "effectiveSkillLevel": "6",
+      "skillRow": {
+        "line": 36427,
+        "SkillName": "精简腰带提高属性_正常版",
+        "SkillID": "40790",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简腰带提高属性_正常版.lua"
+      },
+      "mechanism": "进战时同时增加会心和破防，按实际气劲起止计入。",
+      "scriptEvidence": [
+        {
+          "source": "精简腰带提高属性_正常版.lua",
+          "lines": "179"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57061,
+          "ID": "30742",
+          "Name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+          "Level": "6",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "0",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "219",
+          "BeginAttrib2": "atAllTypeOvercomeBase",
+          "BeginValue2A": "219"
+        }
+      ],
+      "observations": {
+        "7pw": {
+          "equipped": 20,
+          "trigger": 20,
+          "30742/6": 20,
+          "complete": 20
+        },
+        "ordinary": {
+          "equipped": 25,
+          "trigger": 25,
+          "30742/6": 25,
+          "complete": 25
+        }
+      }
+    },
+    {
+      "id": "3298",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带+护手_速无",
+      "attribRow": {
+        "line": 115908,
+        "ID": "116148",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3298",
+        "Param1Max": "3298",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81804,
+          "id": "112458",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81819,
+          "id": "112473",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81834,
+          "id": "112488",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81849,
+          "id": "112503",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3060,
+      "eventRow": {
+        "ID": "3298",
+        "Name": "50级PVE_1280_副本_腰带+护手_速无",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "42767",
+        "SkillLevel": "3",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1010,
+      "description": "命中非侠士目标将附带一段持续伤害，持续10秒，且会根据自身加速等级延长持续伤害时间（存在上限），该效果每40秒最多且同类效果只触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "42767",
+      "effectiveSkillLevel": "3",
+      "skillRow": {
+        "line": 38277,
+        "SkillName": "精简护手腰带加速DOT触发",
+        "SkillID": "42767",
+        "MaxLevel": "3",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简护手腰带加速DOT触发.lua"
+      },
+      "mechanism": "腰带和护手共用冷却。实际跳数由目标气劲和伤害事件确定，脚本根据加速给出 12 至 22 次，每跳间隔 16 帧。",
+      "scriptEvidence": [
+        {
+          "source": "精简护手腰带加速DOT触发.lua",
+          "lines": "59,108–132"
+        },
+        {
+          "source": "精简护手加速DOT触发技能_暗影千机.lua",
+          "lines": "92–100"
+        },
+        {
+          "source": "haste_dot_damage.disasm.txt",
+          "lines": "257–292"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 58682,
+          "ID": "31978",
+          "Name": "50级PVE_1280_副本_腰带+护手_速无",
+          "Level": "3",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "16",
+          "ActiveAttrib1": "atExecuteScriptWithParam",
+          "ActiveValue1A": "skill/装备/精简护手加速DOT触发技能_暗影千机.lua",
+          "ActiveValue1B": "3"
+        }
+      ],
+      "cooldownRow": {
+        "line": 58651,
+        "ID": "31954",
+        "Name": "精简护手腰带加速DOT_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "640"
+      },
+      "intermediateSkill": {
+        "level": "3",
+        "skillRow": {
+          "line": 38278,
+          "SkillName": "精简护手腰带加速DOT伤害",
+          "SkillID": "42768",
+          "MaxLevel": "3",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手腰带加速DOT伤害.lua"
+        }
+      },
+      "fixedDamage": {
+        "damageSkillID": "42837",
+        "damageSkillLevel": "1",
+        "skillRow": {
+          "line": 38346,
+          "SkillName": "精简护手腰带加速DOT伤害子技能",
+          "SkillID": "42837",
+          "MaxLevel": "1",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手腰带加速DOT伤害子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3242,
+        "baseField": "tDPSJingJianYaoDaiData[3]",
+        "nDamageBase": 1375,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 25,
+          "trigger": 25,
+          "damage": 25,
+          "complete": 25
+        }
+      }
+    },
+    {
+      "id": "3299",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+      "attribRow": {
+        "line": 115909,
+        "ID": "116149",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3299",
+        "Param1Max": "3299",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81799,
+          "id": "112453",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81802,
+          "id": "112456",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81814,
+          "id": "112468",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81817,
+          "id": "112471",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3061,
+      "eventRow": {
+        "ID": "3299",
+        "Name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40791",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1011,
+      "description": "命中目标后，自身破防等级、会心等级中最低的属性将获得595点增幅，持续20秒，该效果每20秒最多生效一次。名剑大会中无法生效。",
+      "effectiveSkillID": "40791",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36428,
+        "SkillName": "精简腰带提高属性_高级版",
+        "SkillID": "40791",
+        "MaxLevel": "4",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简腰带提高属性_高级版.lua"
+      },
+      "mechanism": "命中时选较低的属性，基础破防不低于会心时加会心，否则加破防。分支以记录为准。",
+      "scriptEvidence": [
+        {
+          "source": "精简腰带提高属性_高级版.lua",
+          "lines": "86–92"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57070,
+          "ID": "30743",
+          "Name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效_会心分支",
+          "Level": "9",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "320",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "595"
+        },
+        {
+          "line": 57071,
+          "ID": "30743",
+          "Name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效_破防分支",
+          "Level": "10",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "320",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "595"
+        }
+      ],
+      "cooldownRow": {
+        "line": 57072,
+        "ID": "30744",
+        "Name": "精简腰带提高属性_高级版_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "320"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 256,
+          "trigger": 236,
+          "30743/10": 212,
+          "complete": 236,
+          "30743/9": 34
+        }
+      }
+    },
+    {
+      "id": "3300",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_双会无特效",
+      "attribRow": {
+        "line": 115910,
+        "ID": "116150",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3300",
+        "Param1Max": "3300",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81829,
+          "id": "112483",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81844,
+          "id": "112498",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3062,
+      "eventRow": {
+        "ID": "3300",
+        "Name": "50级PVE_1280_副本_护手_双会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40788",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1012,
+      "description": "若自身生命值高于最大生命值的75%，则命中非侠士目标后对目标造成一次伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "40788",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36425,
+        "SkillName": "精简护手特效伤害",
+        "SkillID": "40788",
+        "MaxLevel": "7",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简护手特效伤害.lua"
+      },
+      "mechanism": "命中非侠士且自身气血不低于 75% 时触发。多档共用同一子技能，直接取已结算伤害。",
+      "scriptEvidence": [
+        {
+          "source": "精简护手特效伤害.lua",
+          "lines": "63–74"
+        },
+        {
+          "source": "精简护手特效伤害.disasm.txt",
+          "lines": "277–325"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 57055,
+        "ID": "30741",
+        "Name": "精简护手特效伤害_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "40789",
+        "damageSkillLevel": "1",
+        "skillRow": {
+          "line": 36426,
+          "SkillName": "精简护手特效伤害子技能",
+          "SkillID": "40789",
+          "MaxLevel": "1",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手特效伤害子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3091,
+        "baseField": "tDPSJingJianHuShouData[4]",
+        "nDamageBase": 39429,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 25,
+          "trigger": 25,
+          "damage": 25,
+          "complete": 25
+        }
+      }
+    },
+    {
+      "id": "3301",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_会破无特效",
+      "attribRow": {
+        "line": 115911,
+        "ID": "116151",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3301",
+        "Param1Max": "3301",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81833,
+          "id": "112487",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81848,
+          "id": "112502",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3063,
+      "eventRow": {
+        "ID": "3301",
+        "Name": "50级PVE_1280_副本_护手_会破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40788",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1013,
+      "description": "若自身生命值高于最大生命值的75%，则命中非侠士目标后对目标造成一次伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "40788",
+      "effectiveSkillLevel": "5",
+      "skillRow": {
+        "line": 36425,
+        "SkillName": "精简护手特效伤害",
+        "SkillID": "40788",
+        "MaxLevel": "7",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简护手特效伤害.lua"
+      },
+      "mechanism": "命中非侠士且自身气血不低于 75% 时触发。多档共用同一子技能，直接取已结算伤害。",
+      "scriptEvidence": [
+        {
+          "source": "精简护手特效伤害.lua",
+          "lines": "63–74"
+        },
+        {
+          "source": "精简护手特效伤害.disasm.txt",
+          "lines": "277–325"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 57055,
+        "ID": "30741",
+        "Name": "精简护手特效伤害_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "40789",
+        "damageSkillLevel": "1",
+        "skillRow": {
+          "line": 36426,
+          "SkillName": "精简护手特效伤害子技能",
+          "SkillID": "40789",
+          "MaxLevel": "1",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手特效伤害子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3096,
+        "baseField": "tDPSJingJianHuShouData[5]",
+        "nDamageBase": 46000,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {}
+    },
+    {
+      "id": "3302",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_低攻会无+低攻破无特效",
+      "attribRow": {
+        "line": 115912,
+        "ID": "116152",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3302",
+        "Param1Max": "3302",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81830,
+          "id": "112484",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81831,
+          "id": "112485",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81845,
+          "id": "112499",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81846,
+          "id": "112500",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3064,
+      "eventRow": {
+        "ID": "3302",
+        "Name": "50级PVE_1280_副本_护手_低攻会无+低攻破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40788",
+        "SkillLevel": "6",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1014,
+      "description": "若自身生命值高于最大生命值的75%，则命中非侠士目标后对目标造成一次伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "40788",
+      "effectiveSkillLevel": "6",
+      "skillRow": {
+        "line": 36425,
+        "SkillName": "精简护手特效伤害",
+        "SkillID": "40788",
+        "MaxLevel": "7",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简护手特效伤害.lua"
+      },
+      "mechanism": "命中非侠士且自身气血不低于 75% 时触发。多档共用同一子技能，直接取已结算伤害。",
+      "scriptEvidence": [
+        {
+          "source": "精简护手特效伤害.lua",
+          "lines": "63–74"
+        },
+        {
+          "source": "精简护手特效伤害.disasm.txt",
+          "lines": "277–325"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 57055,
+        "ID": "30741",
+        "Name": "精简护手特效伤害_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "40789",
+        "damageSkillLevel": "1",
+        "skillRow": {
+          "line": 36426,
+          "SkillName": "精简护手特效伤害子技能",
+          "SkillID": "40789",
+          "MaxLevel": "1",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手特效伤害子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3101,
+        "baseField": "tDPSJingJianHuShouData[6]",
+        "nDamageBase": 46000,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {}
+    },
+    {
+      "id": "3303",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+      "attribRow": {
+        "line": 115913,
+        "ID": "116153",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3303",
+        "Param1Max": "3303",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81828,
+          "id": "112482",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81832,
+          "id": "112486",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81843,
+          "id": "112497",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 81847,
+          "id": "112501",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3065,
+      "eventRow": {
+        "ID": "3303",
+        "Name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40788",
+        "SkillLevel": "7",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1015,
+      "description": "若自身生命值高于最大生命值的75%，则命中非侠士目标后对目标造成一次伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "40788",
+      "effectiveSkillLevel": "7",
+      "skillRow": {
+        "line": 36425,
+        "SkillName": "精简护手特效伤害",
+        "SkillID": "40788",
+        "MaxLevel": "7",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简护手特效伤害.lua"
+      },
+      "mechanism": "命中非侠士且自身气血不低于 75% 时触发。多档共用同一子技能，直接取已结算伤害。",
+      "scriptEvidence": [
+        {
+          "source": "精简护手特效伤害.lua",
+          "lines": "63–74"
+        },
+        {
+          "source": "精简护手特效伤害.disasm.txt",
+          "lines": "277–325"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 57055,
+        "ID": "30741",
+        "Name": "精简护手特效伤害_内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "40789",
+        "damageSkillLevel": "1",
+        "skillRow": {
+          "line": 36426,
+          "SkillName": "精简护手特效伤害子技能",
+          "SkillID": "40789",
+          "MaxLevel": "1",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/精简护手特效伤害子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3106,
+        "baseField": "tDPSJingJianHuShouData[7]",
+        "nDamageBase": 62429,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 69,
+          "trigger": 65,
+          "damage": 65,
+          "complete": 65
+        }
+      }
+    },
+    {
+      "id": "3304",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_双会无特效",
+      "attribRow": {
+        "line": 115914,
+        "ID": "116154",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3304",
+        "Param1Max": "3304",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48057,
+          "id": "49931",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48072,
+          "id": "49946",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3066,
+      "eventRow": {
+        "ID": "3304",
+        "Name": "50级PVE_1280_副本_戒指_双会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40803",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1016,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身268点会心等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40803",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36440,
+        "SkillName": "精简戒指2加会心",
+        "SkillID": "40803",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指2加会心.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指2加会心.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57113,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_双会无特效_单戴",
+          "Level": "7",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "268"
+        },
+        {
+          "line": 57114,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_双会无特效_双戴",
+          "Level": "8",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "536"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 94,
+          "trigger": 87,
+          "30756/7": 87,
+          "complete": 87
+        }
+      }
+    },
+    {
+      "id": "3305",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_会破无特效",
+      "attribRow": {
+        "line": 115915,
+        "ID": "116155",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3305",
+        "Param1Max": "3305",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48061,
+          "id": "49935",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48076,
+          "id": "49950",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3067,
+      "eventRow": {
+        "ID": "3305",
+        "Name": "50级PVE_1280_副本_戒指_会破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40802",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1017,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身313点破防等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40802",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36439,
+        "SkillName": "精简戒指1加破防",
+        "SkillID": "40802",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指1加破防.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指1加破防.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57101,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_会破无特效_单戴",
+          "Level": "7",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "313"
+        },
+        {
+          "line": 57102,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_会破无特效_双戴",
+          "Level": "8",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "626"
+        }
+      ],
+      "observations": {}
+    },
+    {
+      "id": "3306",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_低攻会无特效",
+      "attribRow": {
+        "line": 115916,
+        "ID": "116156",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3306",
+        "Param1Max": "3306",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48059,
+          "id": "49933",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48074,
+          "id": "49948",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3068,
+      "eventRow": {
+        "ID": "3306",
+        "Name": "50级PVE_1280_副本_戒指_低攻会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40803",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1018,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身313点会心等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40803",
+      "effectiveSkillLevel": "5",
+      "skillRow": {
+        "line": 36440,
+        "SkillName": "精简戒指2加会心",
+        "SkillID": "40803",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指2加会心.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指2加会心.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57115,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_低攻会无特效_单戴",
+          "Level": "9",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "313"
+        },
+        {
+          "line": 57116,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_低攻会无特效_双戴",
+          "Level": "10",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "626"
+        }
+      ],
+      "observations": {}
+    },
+    {
+      "id": "3307",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_低攻破无特效",
+      "attribRow": {
+        "line": 115917,
+        "ID": "116157",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3307",
+        "Param1Max": "3307",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48060,
+          "id": "49934",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48075,
+          "id": "49949",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3069,
+      "eventRow": {
+        "ID": "3307",
+        "Name": "50级PVE_1280_副本_戒指_低攻破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40802",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1019,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身313点破防等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40802",
+      "effectiveSkillLevel": "5",
+      "skillRow": {
+        "line": 36439,
+        "SkillName": "精简戒指1加破防",
+        "SkillID": "40802",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指1加破防.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指1加破防.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57103,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_低攻破无特效_单戴",
+          "Level": "9",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "313"
+        },
+        {
+          "line": 57104,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_低攻破无特效_双戴",
+          "Level": "10",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "626"
+        }
+      ],
+      "observations": {}
+    },
+    {
+      "id": "3308",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯速",
+      "attribRow": {
+        "line": 115918,
+        "ID": "116158",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3308",
+        "Param1Max": "3308",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48062,
+          "id": "49936",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48077,
+          "id": "49951",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3070,
+      "eventRow": {
+        "ID": "3308",
+        "Name": "50级PVE_1280_副本_戒指_纯速",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "41065",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1020,
+      "description": "进入战斗后额外提高313点无双等级。名剑大会中无法生效。",
+      "effectiveSkillID": "41065",
+      "effectiveSkillLevel": "4",
+      "skillRow": {
+        "line": 36697,
+        "SkillName": "防御戒指特效加血",
+        "SkillID": "41065",
+        "MaxLevel": "5",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/防御戒指加气血.lua"
+      },
+      "mechanism": "进战触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "防御戒指加气血.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57399,
+          "ID": "30950",
+          "Name": "50级PVE_1280_副本_戒指_纯速_单戴",
+          "Level": "7",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "0",
+          "BeginAttrib1": "atStrainBase",
+          "BeginValue1A": "313"
+        },
+        {
+          "line": 57400,
+          "ID": "30950",
+          "Name": "50级PVE_1280_副本_戒指_纯速_双戴",
+          "Level": "8",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "0",
+          "BeginAttrib1": "atStrainBase",
+          "BeginValue1A": "626"
+        }
+      ],
+      "observations": {
+        "2dw": {
+          "equipped": 25,
+          "trigger": 25,
+          "30950/7": 25,
+          "complete": 25
+        }
+      }
+    },
+    {
+      "id": "3310",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+      "attribRow": {
+        "line": 115920,
+        "ID": "116160",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3310",
+        "Param1Max": "3310",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82129,
+          "id": "112783",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82130,
+          "id": "112784",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82131,
+          "id": "112785",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82132,
+          "id": "112786",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82133,
+          "id": "112787",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82134,
+          "id": "112788",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3072,
+      "eventRow": {
+        "ID": "3310",
+        "Name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38934",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1022,
+      "description": "进入战斗后使当前破防等级、会心等级中最高的属性提高563点，名剑大会中无法生效。",
+      "effectiveSkillID": "38934",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34616,
+        "SkillName": "黄字帽子适应之力",
+        "SkillID": "38934",
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字帽子适应之力.lua"
+      },
+      "mechanism": "进战时选较高属性，基础破防不低于会心时加破防，否则加会心。按记录等级计入。",
+      "scriptEvidence": [
+        {
+          "source": "黄字帽子适应之力.lua",
+          "lines": "29–35"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 54986,
+          "ID": "29519",
+          "Name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破_破防分支",
+          "Level": "28",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "563"
+        },
+        {
+          "line": 54987,
+          "ID": "29519",
+          "Name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破_会心分支",
+          "Level": "29",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "563"
+        }
+      ],
+      "observations": {
+        "7pw": {
+          "equipped": 20,
+          "trigger": 20,
+          "29519/28": 20,
+          "complete": 20
+        },
+        "ordinary": {
+          "equipped": 463,
+          "trigger": 463,
+          "29519/29": 299,
+          "complete": 462,
+          "29519/28": 163
+        }
+      }
+    },
+    {
+      "id": "3313",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_鞋子_会无偏无",
+      "attribRow": {
+        "line": 115923,
+        "ID": "116163",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3313",
+        "Param1Max": "3313",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82136,
+          "id": "112790",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82139,
+          "id": "112793",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3075,
+      "eventRow": {
+        "ID": "3313",
+        "Name": "50级PVE_1280_切糕_鞋子_会无偏无",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38939",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1025,
+      "description": "命中目标后提升自身974点会心等级，持续10秒，持续期间受到超过最大气血值30%的伤害则效果提前结束，该效果每20秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38939",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34620,
+        "SkillName": "黄字鞋子加会心",
+        "SkillID": "38939",
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字鞋子加会心.lua"
+      },
+      "mechanism": "命中后最多持续 160 帧，受伤累计阈值为最大气血的 307/1024。记录承伤的属性不提供吸收。实战按气劲提前移除时间截断。",
+      "scriptEvidence": [
+        {
+          "source": "黄字鞋子加会心.lua",
+          "lines": "26–29,101"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55001,
+          "ID": "29524",
+          "Name": "50级PVE_1280_切糕_鞋子_会无偏无",
+          "Level": "10",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "974",
+          "BeginAttrib2": "atAddGlobalAbsorbShieldRecordOnlyBySelfMaxLife",
+          "BeginValue2B": "307"
+        }
+      ],
+      "cooldownRow": {
+        "line": 55013,
+        "ID": "29527",
+        "Name": "黄字鞋子内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "320"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 69,
+          "trigger": 63,
+          "29524/10": 63,
+          "complete": 63
+        }
+      }
+    },
+    {
+      "id": "3314",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_鞋子_破无偏无+纯无",
+      "attribRow": {
+        "line": 115924,
+        "ID": "116164",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3314",
+        "Param1Max": "3314",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82135,
+          "id": "112789",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82137,
+          "id": "112791",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82138,
+          "id": "112792",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Armor.tab",
+          "line": 82140,
+          "id": "112794",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3076,
+      "eventRow": {
+        "ID": "3314",
+        "Name": "50级PVE_1280_切糕_鞋子_破无偏无+纯无",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38944",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1026,
+      "description": "命中目标后提升自身974点破防等级，持续10秒，持续期间受到超过最大气血值30%的伤害则效果提前结束，该效果每20秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38944",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34625,
+        "SkillName": "黄字鞋子加破防",
+        "SkillID": "38944",
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字鞋子加破防.lua"
+      },
+      "mechanism": "命中后最多持续 160 帧，受伤累计阈值为最大气血的 307/1024。记录承伤的属性不提供吸收。实战按气劲提前移除时间截断。",
+      "scriptEvidence": [
+        {
+          "source": "黄字鞋子加破防.lua",
+          "lines": "26–29,101"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55012,
+          "ID": "29526",
+          "Name": "50级PVE_1280_切糕_鞋子_破无偏无+纯无",
+          "Level": "10",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "974",
+          "BeginAttrib2": "atAddGlobalAbsorbShieldRecordOnlyBySelfMaxLife",
+          "BeginValue2B": "307"
+        }
+      ],
+      "cooldownRow": {
+        "line": 55013,
+        "ID": "29527",
+        "Name": "黄字鞋子内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "320"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 298,
+          "trigger": 277,
+          "29526/10": 277,
+          "complete": 277
+        }
+      }
+    },
+    {
+      "id": "3315",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_会破无特效",
+      "attribRow": {
+        "line": 115925,
+        "ID": "116165",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3315",
+        "Param1Max": "3315",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49565,
+          "id": "51439",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49568,
+          "id": "51442",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49607,
+          "id": "51481",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49610,
+          "id": "51484",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3077,
+      "eventRow": {
+        "ID": "3315",
+        "Name": "50级PVE_1220_试炼_项链_会破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1027,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高256点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "9",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55032,
+          "ID": "29529",
+          "Name": "50级PVE_1220_试炼_项链_会破无特效",
+          "Level": "9",
+          "MaxStackNum": "128",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 232,
+          "trigger": 232,
+          "29529/9": 231,
+          "complete": 231
+        }
+      }
+    },
+    {
+      "id": "3316",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_低攻会无特效",
+      "attribRow": {
+        "line": 115926,
+        "ID": "116166",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3316",
+        "Param1Max": "3316",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49563,
+          "id": "51437",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49566,
+          "id": "51440",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49605,
+          "id": "51479",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49608,
+          "id": "51482",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3078,
+      "eventRow": {
+        "ID": "3316",
+        "Name": "50级PVE_1220_试炼_项链_低攻会无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38945",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1028,
+      "description": "进入战斗后，自身每10点会心等级提高2点无双等级，最多提高448点。名剑大会中无法生效。",
+      "effectiveSkillID": "38945",
+      "effectiveSkillLevel": "9",
+      "skillRow": {
+        "line": 34626,
+        "SkillName": "黄字项链会心加会效",
+        "SkillID": "38945",
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链会心加会效.lua"
+      },
+      "mechanism": "进战时每 10 点会心换 1 层，每层提高 2 点无双。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链会心加会效.lua",
+          "lines": "65–101"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55022,
+          "ID": "29528",
+          "Name": "50级PVE_1220_试炼_项链_低攻会无特效",
+          "Level": "9",
+          "MaxStackNum": "224",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atStrainBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 205,
+          "trigger": 205,
+          "29528/9": 205,
+          "complete": 205
+        }
+      }
+    },
+    {
+      "id": "3317",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_低攻破无特效",
+      "attribRow": {
+        "line": 115927,
+        "ID": "116167",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3317",
+        "Param1Max": "3317",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49564,
+          "id": "51438",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49567,
+          "id": "51441",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49606,
+          "id": "51480",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49609,
+          "id": "51483",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3079,
+      "eventRow": {
+        "ID": "3317",
+        "Name": "50级PVE_1220_试炼_项链_低攻破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1029,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高256点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55033,
+          "ID": "29529",
+          "Name": "50级PVE_1220_试炼_项链_低攻破无特效",
+          "Level": "10",
+          "MaxStackNum": "128",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "2dw": {
+          "equipped": 25,
+          "trigger": 25,
+          "29529/10": 25,
+          "complete": 25
+        },
+        "ordinary": {
+          "equipped": 231,
+          "trigger": 231,
+          "29529/10": 231,
+          "complete": 231
+        }
+      }
+    },
+    {
+      "id": "3318",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_纯速",
+      "attribRow": {
+        "line": 115928,
+        "ID": "116168",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3318",
+        "Param1Max": "3318",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49627,
+          "id": "51501",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49628,
+          "id": "51502",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49641,
+          "id": "51515",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49642,
+          "id": "51516",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3080,
+      "eventRow": {
+        "ID": "3318",
+        "Name": "50级PVE_1220_试炼_项链_纯速",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "11",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1030,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高64点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "11",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55034,
+          "ID": "29529",
+          "Name": "50级PVE_1220_试炼_项链_纯速",
+          "Level": "11",
+          "MaxStackNum": "32",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 69,
+          "trigger": 69,
+          "29529/11": 69,
+          "complete": 69
+        }
+      }
+    },
+    {
+      "id": "3319",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_会无偏无",
+      "attribRow": {
+        "line": 115929,
+        "ID": "116169",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3319",
+        "Param1Max": "3319",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49569,
+          "id": "51443",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49572,
+          "id": "51446",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49611,
+          "id": "51485",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49614,
+          "id": "51488",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3081,
+      "eventRow": {
+        "ID": "3319",
+        "Name": "50级PVE_1280_试炼_项链_会无偏无",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38945",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1031,
+      "description": "进入战斗后，自身每10点会心等级提高2点无双等级，最多提高470点。名剑大会中无法生效。",
+      "effectiveSkillID": "38945",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34626,
+        "SkillName": "黄字项链会心加会效",
+        "SkillID": "38945",
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链会心加会效.lua"
+      },
+      "mechanism": "进战时每 10 点会心换 1 层，每层提高 2 点无双。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链会心加会效.lua",
+          "lines": "65–101"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55023,
+          "ID": "29528",
+          "Name": "50级PVE_1280_试炼_项链_会无偏无",
+          "Level": "10",
+          "MaxStackNum": "235",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atStrainBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 137,
+          "trigger": 137,
+          "29528/10": 137,
+          "complete": 137
+        }
+      }
+    },
+    {
+      "id": "3320",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_会破无特效",
+      "attribRow": {
+        "line": 115930,
+        "ID": "116170",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3320",
+        "Param1Max": "3320",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49571,
+          "id": "51445",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49574,
+          "id": "51448",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49613,
+          "id": "51487",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49616,
+          "id": "51490",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3082,
+      "eventRow": {
+        "ID": "3320",
+        "Name": "50级PVE_1280_试炼_项链_会破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "12",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1032,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高268点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "12",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55035,
+          "ID": "29529",
+          "Name": "50级PVE_1280_试炼_项链_会破无特效",
+          "Level": "12",
+          "MaxStackNum": "134",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "7pw": {
+          "equipped": 5,
+          "trigger": 5,
+          "29529/12": 5,
+          "complete": 5
+        },
+        "ordinary": {
+          "equipped": 94,
+          "trigger": 94,
+          "29529/12": 94,
+          "complete": 94
+        }
+      }
+    },
+    {
+      "id": "3321",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_破无偏无特效",
+      "attribRow": {
+        "line": 115931,
+        "ID": "116171",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3321",
+        "Param1Max": "3321",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49570,
+          "id": "51444",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49573,
+          "id": "51447",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49612,
+          "id": "51486",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49615,
+          "id": "51489",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3083,
+      "eventRow": {
+        "ID": "3321",
+        "Name": "50级PVE_1280_试炼_项链_破无偏无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "13",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1033,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高268点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "13",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55036,
+          "ID": "29529",
+          "Name": "50级PVE_1280_试炼_项链_破无偏无特效",
+          "Level": "13",
+          "MaxStackNum": "134",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 206,
+          "trigger": 206,
+          "29529/13": 206,
+          "complete": 206
+        }
+      }
+    },
+    {
+      "id": "3322",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+      "attribRow": {
+        "line": 115932,
+        "ID": "116172",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3322",
+        "Param1Max": "3322",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47664,
+          "id": "47974",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47667,
+          "id": "47977",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47706,
+          "id": "48016",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47709,
+          "id": "48019",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3084,
+      "eventRow": {
+        "ID": "3322",
+        "Name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38950",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1034,
+      "description": "命中非侠士目标后对目标造成一段伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38950",
+      "effectiveSkillLevel": "9",
+      "skillRow": {
+        "line": 34631,
+        "SkillName": "黄字暗器",
+        "SkillID": "38950",
+        "MaxLevel": "14",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字暗器dot.lua"
+      },
+      "mechanism": "命中非侠士后按心法选择伤害类型，子技能沿用触发等级。伤害读取结算记录。",
+      "scriptEvidence": [
+        {
+          "source": "黄字暗器dot.lua",
+          "lines": "60,109–120"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 55060,
+        "ID": "29540",
+        "Name": "黄字暗器内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "38966",
+        "damageSkillLevel": "9",
+        "skillRow": {
+          "line": 34646,
+          "SkillName": "黄字暗器子技能",
+          "SkillID": "38966",
+          "MaxLevel": "14",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/黄字暗器dot子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3428,
+        "baseField": "tDPSJingJianAnQiData[9]",
+        "nDamageBase": 31404,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 276,
+          "trigger": 253,
+          "damage": 253,
+          "complete": 253
+        }
+      }
+    },
+    {
+      "id": "3323",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_投掷囊_低攻会无+低攻破无特效",
+      "attribRow": {
+        "line": 115933,
+        "ID": "116173",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3323",
+        "Param1Max": "3323",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47662,
+          "id": "47972",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47663,
+          "id": "47973",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47665,
+          "id": "47975",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47666,
+          "id": "47976",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47704,
+          "id": "48014",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47705,
+          "id": "48015",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47707,
+          "id": "48017",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47708,
+          "id": "48018",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3085,
+      "eventRow": {
+        "ID": "3323",
+        "Name": "50级PVE_1220_试炼_投掷囊_低攻会无+低攻破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38950",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1035,
+      "description": "命中非侠士目标后对目标造成一段伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38950",
+      "effectiveSkillLevel": "10",
+      "skillRow": {
+        "line": 34631,
+        "SkillName": "黄字暗器",
+        "SkillID": "38950",
+        "MaxLevel": "14",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字暗器dot.lua"
+      },
+      "mechanism": "命中非侠士后按心法选择伤害类型，子技能沿用触发等级。伤害读取结算记录。",
+      "scriptEvidence": [
+        {
+          "source": "黄字暗器dot.lua",
+          "lines": "60,109–120"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 55060,
+        "ID": "29540",
+        "Name": "黄字暗器内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "38966",
+        "damageSkillLevel": "10",
+        "skillRow": {
+          "line": 34646,
+          "SkillName": "黄字暗器子技能",
+          "SkillID": "38966",
+          "MaxLevel": "14",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/黄字暗器dot子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3433,
+        "baseField": "tDPSJingJianAnQiData[10]",
+        "nDamageBase": 36638,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 367,
+          "trigger": 338,
+          "damage": 338,
+          "complete": 338
+        }
+      }
+    },
+    {
+      "id": "3324",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_暗器_纯速攻击",
+      "attribRow": {
+        "line": 115934,
+        "ID": "116174",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3324",
+        "Param1Max": "3324",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47728,
+          "id": "48038",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47729,
+          "id": "48039",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47742,
+          "id": "48052",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47743,
+          "id": "48053",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3086,
+      "eventRow": {
+        "ID": "3324",
+        "Name": "50级PVE_1280_试炼_暗器_纯速攻击",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "46727",
+        "SkillLevel": "2",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1036,
+      "description": "命中目标后，使自身全攻击提高189点，持续6至11秒。加速等级越高，持续时间越长，达到2024点加速等级时持续11秒。该效果每20秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "46727",
+      "effectiveSkillLevel": "2",
+      "skillRow": {
+        "line": 41940,
+        "SkillName": "50级PVE_试炼_暗器_纯速攻击",
+        "SkillID": "46727",
+        "MaxLevel": "2",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/试炼纯加速暗器_攻击.lua"
+      },
+      "mechanism": "命中增加全攻击。加速为 0、445、928、1452、2024 时对应 96、120、136、160、176 帧，按气劲起止计入。",
+      "scriptEvidence": [
+        {
+          "source": "试炼纯加速暗器_攻击.lua",
+          "lines": "4–17,35–46"
+        },
+        {
+          "source": "试炼纯加速暗器_攻击.disasm.txt",
+          "lines": "4–55"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 62529,
+          "ID": "34831",
+          "Name": "50级PVE_1280_试炼_暗器_纯速攻击",
+          "Level": "2",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "176",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "189"
+        }
+      ],
+      "cooldownRow": {
+        "line": 62530,
+        "ID": "34832",
+        "Name": "50级PVE_试炼_暗器_纯速攻击共用CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "320"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 49,
+          "trigger": 49,
+          "34831/2": 49,
+          "complete": 49
+        }
+      }
+    },
+    {
+      "id": "3325",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_暗器_纯速攻击",
+      "attribRow": {
+        "line": 115935,
+        "ID": "116175",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3325",
+        "Param1Max": "3325",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47726,
+          "id": "48036",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47727,
+          "id": "48037",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47740,
+          "id": "48050",
+          "level": "1195"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47741,
+          "id": "48051",
+          "level": "1195"
+        }
+      ],
+      "eventLine": 3087,
+      "eventRow": {
+        "ID": "3325",
+        "Name": "50级PVE_1220_试炼_暗器_纯速攻击",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "46727",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1037,
+      "description": "命中目标后，使自身全攻击提高181点，持续6至11秒。加速等级越高，持续时间越长，达到2024点加速等级时持续11秒。该效果每20秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "46727",
+      "effectiveSkillLevel": "1",
+      "skillRow": {
+        "line": 41940,
+        "SkillName": "50级PVE_试炼_暗器_纯速攻击",
+        "SkillID": "46727",
+        "MaxLevel": "2",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/试炼纯加速暗器_攻击.lua"
+      },
+      "mechanism": "命中增加全攻击。加速为 0、445、928、1452、2024 时对应 96、120、136、160、176 帧，按气劲起止计入。",
+      "scriptEvidence": [
+        {
+          "source": "试炼纯加速暗器_攻击.lua",
+          "lines": "4–17,35–46"
+        },
+        {
+          "source": "试炼纯加速暗器_攻击.disasm.txt",
+          "lines": "4–55"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 62528,
+          "ID": "34831",
+          "Name": "50级PVE_1220_试炼_暗器_纯速攻击",
+          "Level": "1",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "176",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "181"
+        }
+      ],
+      "cooldownRow": {
+        "line": 62530,
+        "ID": "34832",
+        "Name": "50级PVE_试炼_暗器_纯速攻击共用CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "320"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 275,
+          "trigger": 256,
+          "34831/1": 256,
+          "complete": 256
+        }
+      }
+    },
+    {
+      "id": "3326",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_投掷囊_双会无特效",
+      "attribRow": {
+        "line": 115936,
+        "ID": "116176",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3326",
+        "Param1Max": "3326",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47670,
+          "id": "47980",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47673,
+          "id": "47983",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47712,
+          "id": "48022",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47715,
+          "id": "48025",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3088,
+      "eventRow": {
+        "ID": "3326",
+        "Name": "50级PVE_1280_试炼_投掷囊_双会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38950",
+        "SkillLevel": "13",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1038,
+      "description": "命中非侠士目标后对目标造成一段伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38950",
+      "effectiveSkillLevel": "13",
+      "skillRow": {
+        "line": 34631,
+        "SkillName": "黄字暗器",
+        "SkillID": "38950",
+        "MaxLevel": "14",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字暗器dot.lua"
+      },
+      "mechanism": "命中非侠士后按心法选择伤害类型，子技能沿用触发等级。伤害读取结算记录。",
+      "scriptEvidence": [
+        {
+          "source": "黄字暗器dot.lua",
+          "lines": "60,109–120"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 55060,
+        "ID": "29540",
+        "Name": "黄字暗器内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "38966",
+        "damageSkillLevel": "13",
+        "skillRow": {
+          "line": 34646,
+          "SkillName": "黄字暗器子技能",
+          "SkillID": "38966",
+          "MaxLevel": "14",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/黄字暗器dot子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3448,
+        "baseField": "tDPSJingJianAnQiData[13]",
+        "nDamageBase": 33638,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "ordinary": {
+          "equipped": 187,
+          "trigger": 179,
+          "damage": 179,
+          "complete": 179
+        }
+      }
+    },
+    {
+      "id": "3327",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_投掷囊_会无偏无+破无偏无",
+      "attribRow": {
+        "line": 115937,
+        "ID": "116177",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3327",
+        "Param1Max": "3327",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47668,
+          "id": "47978",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47669,
+          "id": "47979",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47671,
+          "id": "47981",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47672,
+          "id": "47982",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47710,
+          "id": "48020",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47711,
+          "id": "48021",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47713,
+          "id": "48023",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Weapon.tab",
+          "line": 47714,
+          "id": "48024",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3089,
+      "eventRow": {
+        "ID": "3327",
+        "Name": "50级PVE_1280_试炼_投掷囊_会无偏无+破无偏无",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38950",
+        "SkillLevel": "14",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1039,
+      "description": "命中非侠士目标后对目标造成一段伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "effectiveSkillID": "38950",
+      "effectiveSkillLevel": "14",
+      "skillRow": {
+        "line": 34631,
+        "SkillName": "黄字暗器",
+        "SkillID": "38950",
+        "MaxLevel": "14",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字暗器dot.lua"
+      },
+      "mechanism": "命中非侠士后按心法选择伤害类型，子技能沿用触发等级。伤害读取结算记录。",
+      "scriptEvidence": [
+        {
+          "source": "黄字暗器dot.lua",
+          "lines": "60,109–120"
+        }
+      ],
+      "buffRows": [],
+      "cooldownRow": {
+        "line": 55060,
+        "ID": "29540",
+        "Name": "黄字暗器内置CD",
+        "Level": "1",
+        "MaxStackNum": "1",
+        "Count": "1",
+        "Interval": "160"
+      },
+      "fixedDamage": {
+        "damageSkillID": "38966",
+        "damageSkillLevel": "14",
+        "skillRow": {
+          "line": 34646,
+          "SkillName": "黄字暗器子技能",
+          "SkillID": "38966",
+          "MaxLevel": "14",
+          "KindType": "Adaptive",
+          "FunctionType": "Normal",
+          "HasCriticalStrike": "0",
+          "ScriptFile": "装备/黄字暗器dot子技能.lua"
+        },
+        "baseSource": "NewSkill.lh",
+        "baseLine": 3453,
+        "baseField": "tDPSJingJianAnQiData[14]",
+        "nDamageBase": 39244,
+        "nDamageRand": 0,
+        "call": "Skill_SuperCustomDamageToPlayer"
+      },
+      "observations": {
+        "7pw": {
+          "equipped": 5,
+          "trigger": 5,
+          "damage": 5,
+          "complete": 5
+        },
+        "ordinary": {
+          "equipped": 125,
+          "trigger": 119,
+          "damage": 119,
+          "complete": 119
+        }
+      }
+    },
+    {
+      "id": "3328",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯会特效",
+      "attribRow": {
+        "line": 115948,
+        "ID": "116188",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3328",
+        "Param1Max": "3328",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48056,
+          "id": "49930",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48071,
+          "id": "49945",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3090,
+      "eventRow": {
+        "ID": "3328",
+        "Name": "50级PVE_1280_副本_戒指_纯会特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40803",
+        "SkillLevel": "6",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1040,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身425点会心等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40803",
+      "effectiveSkillLevel": "6",
+      "skillRow": {
+        "line": 36440,
+        "SkillName": "精简戒指2加会心",
+        "SkillID": "40803",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指2加会心.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指2加会心.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57117,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_纯会特效_单戴",
+          "Level": "11",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "425"
+        },
+        {
+          "line": 57118,
+          "ID": "30756",
+          "Name": "50级PVE_1280_副本_戒指_纯会特效_双戴",
+          "Level": "12",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeCriticalStrike",
+          "BeginValue1A": "850"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 162,
+          "trigger": 149,
+          "30756/11": 149,
+          "complete": 149
+        }
+      }
+    },
+    {
+      "id": "3329",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯破特效",
+      "attribRow": {
+        "line": 115949,
+        "ID": "116189",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3329",
+        "Param1Max": "3329",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48058,
+          "id": "49932",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 48073,
+          "id": "49947",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3091,
+      "eventRow": {
+        "ID": "3329",
+        "Name": "50级PVE_1280_副本_戒指_纯破特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40802",
+        "SkillLevel": "6",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1041,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身425点破防等级，持续10秒。名剑大会中无法生效。",
+      "effectiveSkillID": "40802",
+      "effectiveSkillLevel": "6",
+      "skillRow": {
+        "line": 36439,
+        "SkillName": "精简戒指1加破防",
+        "SkillID": "40802",
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/精简戒指1加破防.lua"
+      },
+      "mechanism": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "scriptEvidence": [
+        {
+          "source": "精简戒指1加破防.lua",
+          "lines": "80–89"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 57105,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_纯破特效_单戴",
+          "Level": "11",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "425"
+        },
+        {
+          "line": 57106,
+          "ID": "30755",
+          "Name": "50级PVE_1280_副本_戒指_纯破特效_双戴",
+          "Level": "12",
+          "MaxStackNum": "1",
+          "Count": "1",
+          "Interval": "160",
+          "BeginAttrib1": "atAllTypeOvercomeBase",
+          "BeginValue1A": "850"
+        }
+      ],
+      "observations": {
+        "ordinary": {
+          "equipped": 69,
+          "trigger": 62,
+          "30755/11": 62,
+          "complete": 62
+        }
+      }
+    },
+    {
+      "id": "3330",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_纯速特效",
+      "attribRow": {
+        "line": 115950,
+        "ID": "116190",
+        "Value": "",
+        "ModifyType": "atSkillEventHandler",
+        "Param1Min": "3330",
+        "Param1Max": "3330",
+        "Param2Min": "",
+        "Param2Max": ""
+      },
+      "equipment": [
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49629,
+          "id": "51503",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49630,
+          "id": "51504",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49643,
+          "id": "51517",
+          "level": "1280"
+        },
+        {
+          "table": "Custom_Trinket.tab",
+          "line": 49644,
+          "id": "51518",
+          "level": "1280"
+        }
+      ],
+      "eventLine": 3092,
+      "eventRow": {
+        "ID": "3330",
+        "Name": "50级PVE_1280_试炼_项链_纯速特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "14",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "descriptionLine": 1042,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高68点，名剑大会中无法生效。",
+      "effectiveSkillID": "38946",
+      "effectiveSkillLevel": "14",
+      "skillRow": {
+        "line": 34627,
+        "SkillName": "黄字项链破防加攻击",
+        "SkillID": "38946",
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "ScriptFile": "装备/黄字项链破防加攻击.lua"
+      },
+      "mechanism": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "scriptEvidence": [
+        {
+          "source": "黄字项链破防加攻击.lua",
+          "lines": "81–123"
+        }
+      ],
+      "buffRows": [
+        {
+          "line": 55037,
+          "ID": "29529",
+          "Name": "50级PVE_1280_试炼_项链_纯速特效",
+          "Level": "14",
+          "MaxStackNum": "34",
+          "Count": "1",
+          "Interval": "1",
+          "BeginAttrib1": "atAllTypeAttackPowerBase",
+          "BeginValue1A": "2"
+        }
+      ],
+      "observations": {}
+    }
+  ]
+}

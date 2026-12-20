@@ -47,7 +47,8 @@ def log(*events, messages=()):
 
 
 def run(bld):
-    replay = DongfangWeimingReplayer(bld, {"p": "2d", "q": "5h"}, 1000, 40000, 39000, "东方未暝",
+    replay = DongfangWeimingReplayer(bld, {k: p.occ for k, p in bld.info.player.items()},
+                                      1000, 40000, 39000, "东方未暝",
                                       NS(item={"actor": {"filter": ""}}))
     replay.initBattle()
     for e in bld.log:
@@ -98,6 +99,40 @@ class DongfangReplayTests(unittest.TestCase):
         replay = run(bld)
         self.assertEqual((replay.win, replay.finalTime), (0, 35000))
 
+    def test_fourth_collapse_uses_actual_loss_and_does_not_end_the_fight(self):
+        # 五场四次覆灭中，前三场结算后仍有玩家输出，后两场末次扣血被剩余气血截断。
+        for effective, player_total, after in ((73177500, 609812500, 22904823),
+                                                (59469144, 623520856, 0),
+                                                (69913071, 613076929, 0)):
+            with self.subTest(effective=effective):
+                events = [skill(1100, "1", "p", "boss", player_total - after)]
+                for i, amount in enumerate((48785000, 97570000, 146355000, 73177500)):
+                    events.append(skill(2000 + 4000 * i, "45679", target="boss", amount=amount,
+                                        damageEff=amount if i < 3 else effective))
+                events.extend([skill(15000, "1", "p", "boss", after),
+                               skill(22000, "1", "p", "boss", 1000)])
+                replay = run(log(*events, messages=[victory()]))
+                self.assertEqual((replay.win, replay.finalTime), (1, 18000))
+                self.assertEqual(len(replay.detail['collapse']), 4)
+                fourth = replay.detail['collapse'][3]
+                self.assertEqual((fourth['rawDamage'], fourth['damage']), (73177500, effective))
+                self.assertEqual(replay.detail['bodyDamageSummary'],
+                                 {'players': player_total, 'mechanism': 292710000 + effective})
+                self.assertEqual(run(log(*events)).win, 0)
+        self.assertTrue(_needs_reanalysis(dict(mapDetail='浮屠寂庐', bossAnalyseName='东方未暝',
+                                               dongfangRevision=1, gameEdition='162', timestamp=1797693175)))
+
+    def test_star_burn_is_a_periodic_hit_not_an_extra_zodiac_collision(self):
+        replay = run(log(skill(1200, '45887', amount=200),
+                         skill(2200, '36077', scheme=2, amount=120),
+                         skill(3200, '36077', scheme=2, fullResult={'9': '300'}),
+                         skill(4200, '36077', scheme=1, amount=130),
+                         skill(5200, '36077', scheme=2, level=2, amount=130)))
+        waves = replay.detail['hazards']
+        self.assertEqual([wave['name'] for wave in waves], ['黄道星团', '星灼', '星灼'])
+        self.assertEqual(waves[-1]['hits'][0]['absorb'], 300)
+        self.assertEqual(replay.statDict['p']['battle']['zodiacHits'], 1)
+
     def test_multiple_targets_do_not_multiply_resonance_or_collapse(self):
         replay = run(log(NS(dataType="Cast", time=2000, id="45679", caster="i"),
                          NS(dataType="Shout", time=2010, id="boss", content="地迸天顷，众生同葬！"),
@@ -124,14 +159,95 @@ class DongfangReplayTests(unittest.TestCase):
         self.assertFalse(second["deaths"])
         self.assertEqual(replay.statDict["p"]["battle"]["shockHits"], 1)
 
-    def test_timeline_and_notice_use_same_absorption_window(self):
+    def test_nail_timeline_marks_onset_and_preserves_absorption_window_in_details(self):
         replay = example()
         note, = replay.potList
         self.assertEqual((note[2], note[6]), (2, 0))
         self.assertIn("治疗乙", "\n".join(note[5]))
         call, = [row for row in replay.bh.log["call"]["p"] if row["skillid"] == "35909"]
-        self.assertEqual((call["start"], call["duration"]), (9000, 200))
+        self.assertEqual((call["start"], call["duration"]), (9000, 0))
+        item, = replay.detail["dongfang"]["nails"]
+        self.assertEqual((item["start"], item["end"]), (8000, 8200))
         self.assertEqual(replay.statDict["q"]["battle"]["addDamage"], 800)
+
+    def test_cast_axis_omits_player_actions_and_settlements_without_losing_detail(self):
+        replay = run(log(buff(1200, "34306"), buff(1600, "34306", 0),
+                         NS(dataType="Shout", time=1980, id="boss", content="离殇舞，万物断！"),
+                         NS(dataType="Cast", time=2000, id="45650", caster="boss"),
+                         NS(dataType="Cast", time=6240, id="45651", caster="boss"),
+                         NS(dataType="Cast", time=6800, id="45679", caster="i"),
+                         skill(7100, "47075", "i"), skill(7700, "47108", amount=200),
+                         skill(8300, "45690", amount=300), skill(8550, "46949", amount=200),
+                         skill(12000, "45679", target="boss", amount=48785000),
+                         NS(dataType="Shout", time=20000, id="boss", content="地迸天顷，众生同葬！"),
+                         skill(32000, "45678", amount=1000)))
+        self.assertEqual([(e["skillname"], e["start"], e["duration"], e["type"])
+                          for e in replay.bh.log["environment"]],
+                         [("旋舞剪", 2000, 0, "cast"), ("天垣覆灭", 6800, 0, "cast"),
+                          ("刀风骨影", 8550, 0, "skill"), ("天垣覆灭", 20000, 0, "shout")])
+        self.assertFalse(replay.bh.log["call"])
+        self.assertEqual(replay.detail["platform"], [dict(playerID="p", start=200, end=600)])
+        self.assertEqual(replay.detail["resonance"][0]["color"], "红")
+        self.assertEqual(len(replay.detail["hazards"]), 4)
+        self.assertEqual(replay.detail["bodyDamageSummary"]["mechanism"], 48785000)
+        meta = dict(mapDetail='浮屠寂庐', bossAnalyseName='东方未暝', gameEdition='162',
+                    rhpsCalculatorRevision=None, win=1, timestamp=1797693175)
+        self.assertTrue(_needs_reanalysis(dict(meta, dongfangRevision=2)))
+        self.assertFalse(_needs_reanalysis(dict(meta, dongfangRevision=replay.detail["dongfangRevision"])))
+
+    def test_inner_windows_follow_entries_and_group_exits_or_combat_end(self):
+        def other(time, stack=1):
+            event = buff(time, "35843", stack)
+            event.target = "q"
+            return event
+
+        replay = run(log(NS(dataType="Shout", time=2000, id="boss", content="且入星盘"),
+                         buff(3070, "35843"), other(3300), buff(5100, "35843", 0), other(9800, 0),
+                         buff(18000, "35843"), other(18100), other(19000, 0), messages=[victory(29500)]))
+        env = replay.bh.log["environment"]
+        self.assertEqual([(e["start"], e["duration"]) for e in env], [(3070, 6730), (18000, 11500)])
+        self.assertEqual(replay.bh.log["call"]["q"][0]["teamStart"], 3070)
+        self.assertEqual(replay.bh.log["call"]["p"][0]["duration"], 2030)
+        self.assertEqual(replay.bh.log["call"]["p"][1]["duration"], 11500)
+        fallback = run(log(NS(dataType="Shout", time=2300, id="boss", content="且入星盘")))
+        shout, = fallback.bh.log["environment"]
+        self.assertEqual((shout["start"], shout["duration"], shout["type"]), (2300, 0, "shout"))
+
+    def test_simultaneous_deaths_do_not_end_a_survivors_inner_window(self):
+        # 23:43:31 团灭场，首轮进场不到半秒便有多人重伤，仍有人留到战斗结束。
+        def entry(time, target, stack=1):
+            event = buff(time, "35843", stack)
+            event.target = target
+            return event
+
+        for leave, expected in (("death", 40000), ("remove", 2450)):
+            with self.subTest(leave=leave):
+                exits = ([NS(dataType="Death", id="p", time=2430), NS(dataType="Death", id="q", time=2450)]
+                         if leave == "death" else [entry(2430, "p", 0), entry(2450, "q", 0)])
+                bld = log(entry(2000, "p"), entry(2050, "q"), entry(2100, "r"), *exits)
+                bld.info.addPlayer("r", "玩家丙", "2d", "0")
+                replay = run(bld)
+                env, = replay.bh.log["environment"]
+                self.assertEqual(env["start"] + env["duration"], expected)
+                self.assertEqual(replay.bh.log["call"]["p"][0]["duration"], 430)
+                self.assertEqual(replay.bh.log["call"]["r"][0]["duration"], expected - 2100)
+
+    @unittest.skipUnless(QApplication, "requires PySide6")
+    def test_team_uses_cast_and_personal_keeps_actual_target_time_after_json_reload(self):
+        from window.QtTimeline import CALLS, export_text, timeline_data
+        replay = run(log(NS(dataType="Cast", time=30900, id="45667", caster="boss"),
+                         buff(31100, "34564"), buff(35300, "34487"), buff(37000, "34487", 0)))
+        history = json.loads(json.dumps(replay.bh.log))
+        personal = dict(environment=history["environment"], call=history["call"]["p"])
+        actor = NS(bh=NS(log=history), playerNames={"p": "玩家甲"}, startTime=1000, finalTime=40000,
+                   occResult={"玩家甲": {"result": {"replay": personal}}})
+        for player in (None, "玩家甲"):
+            _, marks, exports = timeline_data(actor, player)
+            calls = [m for m in marks if m.track == CALLS]
+            self.assertEqual([(m.start, m.end) for m in calls], [(30100, 30100), (34300, 34300)])
+            self.assertEqual([m.anchor for m in calls], [29900, 29900] if player is None else [30100, 34300])
+            self.assertEqual(export_text(exports, 0), "29.9,骨锁连环;\n")
+            self.assertEqual(export_text(exports, 0, True).count("骨锁连环"), 1)
 
     def test_received_healing_profiles_do_not_modify_older_data(self):
         self.assertEqual(absorb_capacity("2,35909,1", None, game_edition=162), 12000)
@@ -142,6 +258,28 @@ class DongfangReplayTests(unittest.TestCase):
         self.assertEqual(axis.received.active["p"]["35862"][4], -820)
         axis.received.buff(buff(2000, "35862", 0))
         self.assertFalse(axis.received.active["p"])
+
+    @unittest.skipUnless(QApplication, "requires PySide6")
+    def test_collapse_page_preserves_raw_and_effective_amounts_after_reload(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QLabel, QTableView
+        from window.QtDongfang import DongfangView
+        app = QApplication.instance() or QApplication([])
+        replay = run(log(skill(1100, "1", "p", "boss", 623520856),
+                         skill(3000, "45679", target="boss", amount=73177500, damageEff=59469144)))
+        view = DongfangView(NS(detail=json.loads(json.dumps(replay.detail)), names_by_id={'p': 'p'},
+                               _redact=str, occupations={}))
+        try:
+            page = view.widget(3)
+            text = ' '.join(label.text() for label in page.findChildren(QLabel))
+            self.assertIn("623,520,856", text)
+            self.assertIn("59,469,144", text)
+            model = page.findChild(QTableView).model()
+            self.assertEqual([model.index(0, i).data() for i in (4, 5)], ["73,177,500", "59,469,144"])
+        finally:
+            view.close()
+            view.deleteLater()
+            app.processEvents()
 
     @unittest.skipUnless(QApplication, "requires PySide6")
     def test_saved_report_mask_and_wave_switch(self):

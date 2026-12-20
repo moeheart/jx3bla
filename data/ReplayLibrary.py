@@ -14,7 +14,8 @@ from data.RecorderProfiles import RecorderProfile, recorder_profiles
 from replayer.RaidHealing import RHPS_MODEL_REVISION
 from tools.HealingRank import sword_healing_encounter
 from tools.Names import getIDFromMap, getGameEditionFromTime
-from tools.ReplayRevision import RDPS_ATTRIBUTION_REVISION, SWORD_ANALYSIS_REVISION, in_scope as is_luoyang_boss
+from tools.ReplayRevision import (DONGFANG_REVISION, RDPS_ATTRIBUTION_REVISION, SWORD_ANALYSIS_REVISION,
+                                  in_scope as is_luoyang_boss)
 from tools.THPSConfig import THPS_MODEL_REVISION, get_thps_config
 
 
@@ -145,7 +146,7 @@ def _needs_victory_check(meta):
 
 def _needs_reanalysis(meta, path=None):
     if (getIDFromMap(meta.get('mapDetail')) == '868' and meta.get('bossAnalyseName') == '东方未暝'
-            and not meta.get('dongfangRevision')):
+            and (meta.get('dongfangRevision') or 0) in range(DONGFANG_REVISION)):
         return True
     # A cached 9.0.7 replay may have the old defense, mechanic verdict or ranking stage.
     if (getGameEditionFromTime(getIDFromMap(meta.get('mapDetail')), meta.get('timestamp') or 0) == '162'

@@ -4,7 +4,7 @@
 from ServerAddress import FALLBACK_ADDRESS, get_api_url, get_logs_url
 
 EDITION = "9.2.0"
-ANNOUNCEMENT = "剑三警长 9.1.0 已发布。洛阳之战以北京时间 12 月 14 日 7 点为界，按开战时间分为初版和一削榜。一削后失魂按 10 层判定，更新天陨巨剑等目标的防御与气血数据。掉率推算新增按系统分配记录核对物品，升级后首次解析会重新扫描本赛季，已贡献的同场记录不会重复计数。"
+ANNOUNCEMENT = "剑三警长 9.2.0 已发布。新增挑战浮屠寂庐·东方未暝复盘，可逐轮查看陨铁去向、碎钉刺治疗、工匠转火、星尘与覆灭、机傀索命链和机制受击。场地时间轴优先标记读条起点，保留星寰视界的内场时段。补充黄字鞋等装备特效，修正部分固定伤害的 rDPS 归因。旧记录请用原始 JCL 重新解析。"
 # IP is kept for old compatibility. New HTTP requests should use get_api_url()
 # or get_logs_url().
 IP = FALLBACK_ADDRESS["api"]["host"]

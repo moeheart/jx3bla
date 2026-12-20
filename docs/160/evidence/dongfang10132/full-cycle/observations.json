@@ -1,0 +1,2368 @@
+{
+  "schemaVersion": 1,
+  "clientVersion": "1.6.0.10132",
+  "mapID": 868,
+  "boss": "东方未暝",
+  "baseline": {
+    "reference": "../observations.json",
+    "effectCount": 265,
+    "description": "已纳入前 94 场审核记录的 9.2.0 目录，未加入这 5 场的补充。",
+    "catalogueSha256": "20a928cff90bd80e5fb4f673dc900453f73194c6c90d2221290118d9aec041af"
+  },
+  "method": "五份独立 JCL 按文件时间排序。用 4 号记录合并同一角色、同一心法装备，再核对每条效果及其适用心法。仅列出本次新增的缺口。value2 为空时以 0 匹配。players 按日志角色编号去重，playerFights 按编号和场次去重，occurrences 为所有装备和附魔来源出现次数。装备本身不证明触发次数。未写入姓名、角色或小队编号。",
+  "summary": {
+    "players": 125,
+    "playerFights": 125,
+    "fights": 5,
+    "completeEquipment": {
+      "players": 125,
+      "playerFights": 125,
+      "fights": 5
+    },
+    "missingEquipment": {
+      "players": 0,
+      "playerFights": 0,
+      "fights": 0
+    },
+    "unresolved": {
+      "players": 33,
+      "playerFights": 33,
+      "fights": 5
+    }
+  },
+  "sessions": [
+    {
+      "fight": 1,
+      "fileTime": "2026-12-19-16-49-17",
+      "sha256": "9e92df8418472f3b5277fb3ccd113783c841395ddd9d24cd3380dc7de87c1aaf",
+      "players": 25,
+      "playerFights": 25,
+      "fights": 1,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 25,
+        "fights": 1
+      },
+      "missingEquipment": {
+        "players": 0,
+        "playerFights": 0,
+        "fights": 0
+      },
+      "unresolved": {
+        "players": 9,
+        "playerFights": 9,
+        "fights": 1
+      }
+    },
+    {
+      "fight": 2,
+      "fileTime": "2026-12-20-13-59-24",
+      "sha256": "9735e83c694fc280b4b110ff5586f3d38390aa4ba1ec3c0241c8ed37df8b7e9f",
+      "players": 25,
+      "playerFights": 25,
+      "fights": 1,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 25,
+        "fights": 1
+      },
+      "missingEquipment": {
+        "players": 0,
+        "playerFights": 0,
+        "fights": 0
+      },
+      "unresolved": {
+        "players": 9,
+        "playerFights": 9,
+        "fights": 1
+      }
+    },
+    {
+      "fight": 3,
+      "fileTime": "2026-12-20-20-00-55",
+      "sha256": "f0db906ea488a5f3f701746590aa2afe29d760c6c5336bcc2d2a36f930e16f87",
+      "players": 25,
+      "playerFights": 25,
+      "fights": 1,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 25,
+        "fights": 1
+      },
+      "missingEquipment": {
+        "players": 0,
+        "playerFights": 0,
+        "fights": 0
+      },
+      "unresolved": {
+        "players": 6,
+        "playerFights": 6,
+        "fights": 1
+      }
+    },
+    {
+      "fight": 4,
+      "fileTime": "2026-12-20-21-35-56",
+      "sha256": "611de73d464b1f99d23c78f339c7a6b46970038b4f77ea4798a75a65aeb248a6",
+      "players": 25,
+      "playerFights": 25,
+      "fights": 1,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 25,
+        "fights": 1
+      },
+      "missingEquipment": {
+        "players": 0,
+        "playerFights": 0,
+        "fights": 0
+      },
+      "unresolved": {
+        "players": 4,
+        "playerFights": 4,
+        "fights": 1
+      }
+    },
+    {
+      "fight": 5,
+      "fileTime": "2026-12-20-23-33-01",
+      "sha256": "6d1150a6b77ab774afa82e7101bcdeeaab4bf347133c4c3e041291d8e1f77536",
+      "players": 25,
+      "playerFights": 25,
+      "fights": 1,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 25,
+        "fights": 1
+      },
+      "missingEquipment": {
+        "players": 0,
+        "playerFights": 0,
+        "fights": 0
+      },
+      "unresolved": {
+        "players": 5,
+        "playerFights": 5,
+        "fights": 1
+      }
+    }
+  ],
+  "unresolvedSignaturesByType": {
+    "atSetEquipmentRecipe": 47,
+    "atSkillEventHandler": 41,
+    "atExecuteScript": 2
+  },
+  "newIdentities": 52,
+  "additionalIdentitiesByOccupation": 38,
+  "identityOccupationPairs": 132,
+  "weaponStrain": {
+    "reference": "../weapon-evidence.json",
+    "players": 41,
+    "playerFights": 41,
+    "fights": 5,
+    "slots": 42,
+    "weaponCount": 32,
+    "countsByCalculatorID": {
+      "8,46450": 1,
+      "8,46519": 1,
+      "8,46561": 1,
+      "8,46572": 1,
+      "8,46576": 1,
+      "8,46638": 2,
+      "8,46639": 1,
+      "8,46643": 1,
+      "8,46644": 1,
+      "8,46647": 1,
+      "8,46650": 1,
+      "8,46654": 1,
+      "8,46661": 1,
+      "8,46664": 1,
+      "8,46665": 1,
+      "8,46701": 1,
+      "8,46709": 1,
+      "8,46713": 2,
+      "8,46714": 2,
+      "8,46715": 2,
+      "8,46717": 3,
+      "8,46723": 1,
+      "8,46728": 2,
+      "8,46731": 1,
+      "8,46732": 2,
+      "8,46734": 1,
+      "8,46737": 3,
+      "8,46778": 1,
+      "8,47525": 1,
+      "8,47540": 1,
+      "8,47542": 1,
+      "8,47924": 1
+    }
+  },
+  "effects": [
+    {
+      "type": "atExecuteScript",
+      "value1": "skill/装备/苍生铸世赛季输出帽子附魔_1280.lua",
+      "value2": "0",
+      "sources": [
+        "附魔16694"
+      ],
+      "players": 6,
+      "playerFights": 6,
+      "fights": 4,
+      "occurrences": 6,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "5dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atExecuteScript",
+      "value1": "skill/装备/苍生铸世赛季输出衣服附魔_1280.lua",
+      "value2": "0",
+      "sources": [
+        "附魔16693"
+      ],
+      "players": 6,
+      "playerFights": 6,
+      "fights": 4,
+      "occurrences": 6,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "5dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1516",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条23605"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1517",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条23606"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1520",
+      "value2": "1",
+      "sources": [
+        "装备8,45307词条23609"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1521",
+      "value2": "1",
+      "sources": [
+        "装备8,45307词条23610"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1540",
+      "value2": "1",
+      "sources": [
+        "装备8,45317词条23629"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1541",
+      "value2": "1",
+      "sources": [
+        "装备8,45317词条23630"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1548",
+      "value2": "1",
+      "sources": [
+        "套装6997/4件"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17239",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条63668",
+        "装备8,45307词条63668"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17250",
+      "value2": "1",
+      "sources": [
+        "套装6996/4件",
+        "套装7011/4件"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17300",
+      "value2": "1",
+      "sources": [
+        "装备8,45307词条65737"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17304",
+      "value2": "1",
+      "sources": [
+        "装备8,45307词条65768"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17340",
+      "value2": "1",
+      "sources": [
+        "装备8,45307词条65799"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17358",
+      "value2": "1",
+      "sources": [
+        "装备8,45330词条65760"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17364",
+      "value2": "1",
+      "sources": [
+        "装备8,45330词条65822"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17365",
+      "value2": "1",
+      "sources": [
+        "装备8,45330词条65791"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17399",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条65733"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17402",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条65764"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17403",
+      "value2": "1",
+      "sources": [
+        "装备8,45303词条65795"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17441",
+      "value2": "1",
+      "sources": [
+        "装备8,45317词条65747"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17444",
+      "value2": "1",
+      "sources": [
+        "装备8,45317词条65778"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17445",
+      "value2": "1",
+      "sources": [
+        "装备8,45317词条65809"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17447",
+      "value2": "1",
+      "sources": [
+        "装备8,45320词条65750",
+        "装备8,47784词条65750"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17450",
+      "value2": "1",
+      "sources": [
+        "装备8,45320词条65781",
+        "装备8,47784词条65781"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17451",
+      "value2": "1",
+      "sources": [
+        "装备8,45320词条65812",
+        "装备8,47784词条65812"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17470",
+      "value2": "1",
+      "sources": [
+        "装备8,47795词条65761",
+        "装备8,47828词条65761"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17473",
+      "value2": "1",
+      "sources": [
+        "装备8,47795词条65792",
+        "装备8,47828词条65792"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17474",
+      "value2": "1",
+      "sources": [
+        "装备8,47795词条65823",
+        "装备8,47828词条65823"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17511",
+      "value2": "1",
+      "sources": [
+        "装备8,45332词条93603"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17512",
+      "value2": "1",
+      "sources": [
+        "装备8,45332词条93604"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17513",
+      "value2": "1",
+      "sources": [
+        "装备8,45332词条93605"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1932",
+      "value2": "1",
+      "sources": [
+        "套装7000/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1933",
+      "value2": "1",
+      "sources": [
+        "套装7000/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1937",
+      "value2": "1",
+      "sources": [
+        "装备8,45320词条24549",
+        "装备8,47784词条24549"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1938",
+      "value2": "1",
+      "sources": [
+        "装备8,45320词条24550",
+        "装备8,47784词条24550"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1970",
+      "value2": "1",
+      "sources": [
+        "套装6985/4件"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "2h",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1972",
+      "value2": "1",
+      "sources": [
+        "套装6993/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "6h",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3186",
+      "value2": "1",
+      "sources": [
+        "装备8,45330词条56631"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3187",
+      "value2": "1",
+      "sources": [
+        "装备8,45330词条56632"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3188",
+      "value2": "1",
+      "sources": [
+        "套装7010/4件"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5438",
+      "value2": "1",
+      "sources": [
+        "套装7011/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5461",
+      "value2": "1",
+      "sources": [
+        "装备8,47795词条62302",
+        "装备8,47828词条62302"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5462",
+      "value2": "1",
+      "sources": [
+        "装备8,47795词条62303",
+        "装备8,47828词条62303"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5749",
+      "value2": "1",
+      "sources": [
+        "装备8,45332词条86278"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5750",
+      "value2": "1",
+      "sources": [
+        "装备8,45332词条86279"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "6102",
+      "value2": "1",
+      "sources": [
+        "套装7013/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "34",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "6103",
+      "value2": "1",
+      "sources": [
+        "套装7013/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "34",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "818",
+      "value2": "6",
+      "sources": [
+        "套装6996/4件"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1929",
+      "value2": "0",
+      "sources": [
+        "装备8,45303词条44028"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1931",
+      "value2": "0",
+      "sources": [
+        "装备8,45307词条44032"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1939",
+      "value2": "0",
+      "sources": [
+        "装备8,45317词条44042"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1940",
+      "value2": "0",
+      "sources": [
+        "装备8,45320词条44045",
+        "装备8,47784词条44045"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 1,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2392",
+      "value2": "0",
+      "sources": [
+        "装备8,45330词条56633"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2571",
+      "value2": "0",
+      "sources": [
+        "装备8,47795词条62304",
+        "装备8,47828词条62304"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2724",
+      "value2": "0",
+      "sources": [
+        "装备8,45332词条86281"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2725",
+      "value2": "0",
+      "sources": [
+        "装备8,45332词条86283"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "215",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2738",
+      "value2": "0",
+      "sources": [
+        "装备8,45317词条93623"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "9",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2739",
+      "value2": "0",
+      "sources": [
+        "装备8,45307词条93612"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2740",
+      "value2": "0",
+      "sources": [
+        "装备8,45303词条93617"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2741",
+      "value2": "0",
+      "sources": [
+        "装备8,45305词条93610"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "3d",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2747",
+      "value2": "0",
+      "sources": [
+        "装备8,45670词条93609"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2754",
+      "value2": "0",
+      "sources": [
+        "装备8,45320词条93624"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "21d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2757",
+      "value2": "0",
+      "sources": [
+        "装备8,45330词条93632"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "213",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3149",
+      "value2": "0",
+      "sources": [
+        "装备8,45303词条108126",
+        "装备8,45307词条108126"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3203",
+      "value2": "0",
+      "sources": [
+        "附魔16675"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3205",
+      "value2": "0",
+      "sources": [
+        "附魔16676"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3215",
+      "value2": "0",
+      "sources": [
+        "附魔16690"
+      ],
+      "players": 5,
+      "playerFights": 5,
+      "fights": 4,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3216",
+      "value2": "0",
+      "sources": [
+        "附魔16692"
+      ],
+      "players": 7,
+      "playerFights": 7,
+      "fights": 4,
+      "occurrences": 7,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "5dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "8w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3217",
+      "value2": "0",
+      "sources": [
+        "附魔16691"
+      ],
+      "players": 3,
+      "playerFights": 3,
+      "fights": 2,
+      "occurrences": 3,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3228",
+      "value2": "0",
+      "sources": [
+        "装备8,47769词条115838",
+        "装备8,47775词条115838",
+        "装备8,47784词条115838",
+        "装备8,47795词条115838"
+      ],
+      "players": 5,
+      "playerFights": 5,
+      "fights": 4,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "6d",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3237",
+      "value2": "0",
+      "sources": [
+        "装备8,47654词条115911"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "6d",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3239",
+      "value2": "0",
+      "sources": [
+        "装备8,46716词条115913",
+        "装备8,46729词条115913"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "22h",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "5h",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3240",
+      "value2": "0",
+      "sources": [
+        "装备8,46709词条115914",
+        "装备8,46731词条115915",
+        "装备8,46734词条115914",
+        "装备8,46737词条115915"
+      ],
+      "players": 4,
+      "playerFights": 4,
+      "fights": 3,
+      "occurrences": 4,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "214w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3253",
+      "value2": "0",
+      "sources": [
+        "装备8,47775词条115927"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "6d",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3262",
+      "value2": "0",
+      "sources": [
+        "装备8,47784词条115936"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3266",
+      "value2": "0",
+      "sources": [
+        "装备8,47854词条115940"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3273",
+      "value2": "0",
+      "sources": [
+        "装备8,47795词条115947",
+        "装备8,47828词条115947"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "214",
+          "players": 2,
+          "playerFights": 2,
+          "fights": 2
+        }
+      ],
+      "gap": "missing_identity"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3296",
+      "value2": "0",
+      "sources": [
+        "装备7,112457词条116146"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "5dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3297",
+      "value2": "0",
+      "sources": [
+        "装备7,112454词条116147"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3299",
+      "value2": "0",
+      "sources": [
+        "装备7,112456词条116149"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3303",
+      "value2": "0",
+      "sources": [
+        "装备7,112482词条116153"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3307",
+      "value2": "0",
+      "sources": [
+        "装备6,49949词条116157"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "24w",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3310",
+      "value2": "0",
+      "sources": [
+        "装备7,112783词条116160",
+        "装备7,112784词条116160"
+      ],
+      "players": 2,
+      "playerFights": 2,
+      "fights": 2,
+      "occurrences": 2,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3315",
+      "value2": "0",
+      "sources": [
+        "装备6,51442词条116165"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3316",
+      "value2": "0",
+      "sources": [
+        "装备6,51437词条116166"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3318",
+      "value2": "0",
+      "sources": [
+        "装备6,51501词条116168"
+      ],
+      "players": 3,
+      "playerFights": 3,
+      "fights": 2,
+      "occurrences": 3,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "4mw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        },
+        {
+          "occ": "5dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3319",
+      "value2": "0",
+      "sources": [
+        "装备6,51485词条116169"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3321",
+      "value2": "0",
+      "sources": [
+        "装备6,51447词条116171"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3322",
+      "value2": "0",
+      "sources": [
+        "装备8,48016词条116172"
+      ],
+      "players": 1,
+      "playerFights": 1,
+      "fights": 1,
+      "occurrences": 1,
+      "occupations": [
+        {
+          "occ": "212dw",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1
+        }
+      ],
+      "gap": "missing_occupation"
+    }
+  ]
+}

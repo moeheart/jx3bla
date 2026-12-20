@@ -70,6 +70,11 @@ class Mark:
     skill_name: str = ""
     lane: str = ""
     ticks: Optional[int] = None
+    team_start: Optional[float] = None
+
+    @property
+    def anchor(self):
+        return self.start if self.team_start is None else self.team_start
 
 
 def heat_series(replay, occ):
@@ -333,6 +338,12 @@ def timeline_data(actor, player, *, mask=False):
             track = lane
         mark = Mark(max(0, time), min(duration, end), track, label, str(row.get("color") or color),
                     " · ".join(detail), icon, resolved, skill_name=name, lane=lane, ticks=ticks)
+        # The team label follows the cast, even if its targets appear on the next strip.
+        # Keep each actual target timestamp for the details and the personal replay.
+        if player is None and track == CALLS and row.get("teamStart") is not None:
+            anchor = number(row["teamStart"]) - start
+            if 0 <= anchor <= duration:
+                mark = replace(mark, team_start=anchor, skill_name=display(row.get("teamName")) or name)
         if channel:
             channel_casts.append((mark, source, channel))
         else:
@@ -507,10 +518,10 @@ class TimelineCanvas(QAbstractScrollArea):
         bands_by_row = [{} for _ in range(count)]
         palette = {}
         for mark in self.marks:
-            first = min(count - 1, int(mark.start // span))
-            # Use half-open intervals except for a point on the encounter's final instant.
-            last = min(count - 1, max(first, ceil(mark.end / span) - 1))
+            first = min(count - 1, int(mark.anchor // span))
             if mark.band:
+                # Continuous state bands still cover every intersecting strip.
+                last = min(count - 1, max(first, ceil(mark.end / span) - 1))
                 for index in range(first, last + 1):
                     bands_by_row[index].setdefault(mark.track, []).append(mark)
                 continue
@@ -520,8 +531,8 @@ class TimelineCanvas(QAbstractScrollArea):
             identity = (track, mark.skill_name or mark.name)
             if identity not in palette:
                 palette[identity] = QColor(SKILL_PALETTE[len(palette) % len(SKILL_PALETTE)])
-            for index in range(first, last + 1):
-                events[index].setdefault(identity, []).append(mark)
+            # A cast has only one onset. Clip its line at the edge of that strip.
+            events[first].setdefault(identity, []).append(mark)
 
         # A strip has exactly one time axis. Arrange labels on both sides,
         # then apply the largest required label/band area to every strip.
@@ -580,7 +591,7 @@ class TimelineCanvas(QAbstractScrollArea):
     def group_records(self, identity, records, start, width, color):
         track, name = identity
         fm = self.fontMetrics()
-        records.sort(key=lambda m: m.start)
+        records.sort(key=lambda m: (m.anchor, m.start))
         # Prefer the boss's recorded event over near-simultaneous target
         # notifications for that same skill. Keep exact target times in details.
         primary = sorted({m.start for m in records if m.track != CALLS})
@@ -589,16 +600,16 @@ class TimelineCanvas(QAbstractScrollArea):
         for m in records:
             if m.track != CALLS:
                 continue
-            i = bisect_right(primary, m.start)
-            if track == '首领' and any(abs(t - m.start) <= 500 for t in primary[max(0, i - 1):i + 1]):
+            i = bisect_right(primary, m.anchor)
+            if track == '首领' and any(abs(t - m.anchor) <= 500 for t in primary[max(0, i - 1):i + 1]):
                 continue
-            if previous_call is None or m.start - previous_call > 250:
-                times.add(m.start)
-                previous_call = m.start
+            if previous_call is None or m.anchor - previous_call > 250:
+                times.add(m.anchor)
+                previous_call = m.anchor
         times = sorted(times)
         points = tuple(self.time_x(t, start) for t in times)
         ranges = tuple((self.time_x(m.start, start), self.time_x(m.end, start))
-                       for m in records if m.end > m.start)
+                       for m in records if m.end > m.start and m.team_start is None)
         label = name if len(times) == 1 else f"{name} ×{len(times)}"
         if track in ("招式命中", "技能效果"):
             label += " · 命中" if track == "招式命中" else " · 效果"
@@ -702,10 +713,12 @@ class TimelineCanvas(QAbstractScrollArea):
     @staticmethod
     def describe(mark):
         if isinstance(mark, SkillGroup):
-            span = clock(mark.times[0])
-            end = max(m.end for m in mark.records)
-            if end > mark.times[0]:
-                span += f" – {clock(end)}"
+            ends = {}
+            for m in mark.records:
+                if m.end > m.start and m.team_start is None:
+                    ends[m.start] = max(ends.get(m.start, m.end), m.end)
+            span = "、".join(f"{clock(t)} – {clock(ends[t])}" if t in ends else clock(t)
+                            for t in mark.times)
             kinds = " / ".join(dict.fromkeys(m.track for m in mark.records))
             return f"{span}  ·  {kinds}  ·  {mark.name}  ·  {len(mark.records)} 条记录"
         span = clock(mark.start)

@@ -1,8 +1,8 @@
 # 剑三警长(原剑网三战斗日志分析、奶歌复盘)
 
-JX3 **B**attle **L**og **A**nalyser v9.1.0
+JX3 **B**attle **L**og **A**nalyser v9.2.0
 
-[9.1.0 更新日志](https://jx3bla.moeheart.cn/changelog/#v9-1-0) · [洛阳之战一削分榜](docs/9.1/洛阳之战一削分榜.md) · [掉落解析说明](docs/9.1/聊天打码与掉率推算.md)
+[9.2.0 更新日志](https://jx3bla.moeheart.cn/changelog/#v9-2-0) · [东方未暝复盘](docs/9.2/9.2.0发布记录.md) · [装备特效核验](docs/9.2/装备特效核验.md) · [洛阳之战一削分榜](docs/9.1/洛阳之战一削分榜.md) · [掉落解析说明](docs/9.1/聊天打码与掉率推算.md)
 
 用于深入分析剑网三中茗伊战斗复盘的框架，包含对jcl/jx3dat复盘文件的支持。
 

@@ -1,0 +1,170 @@
+{
+  "version": "9.2.0",
+  "dongfangRevision": 3,
+  "localPreview": {
+    "sha256": "88f2b68cbac27a9d6bdc135bfaccaf3ed56400604983b889d348d532cc2894f1",
+    "bytes": 59576868,
+    "offline": true,
+    "smokeTest": "passed",
+    "replays": [
+      {
+        "file": "2026-12-18-23-43-31",
+        "win": 0
+      },
+      {
+        "file": "2026-12-19-01-10-44",
+        "win": 1
+      },
+      {
+        "file": "2026-12-19-22-30-44",
+        "win": 0
+      },
+      {
+        "file": "2026-12-20-13-59-24",
+        "win": 1
+      },
+      {
+        "file": "2026-12-20-20-00-55",
+        "win": 1
+      }
+    ]
+  },
+  "regression": {
+    "tests": 198,
+    "subtests": 602,
+    "pulls": 99,
+    "victories": 7,
+    "unchangedFightSummaries": 99,
+    "innerWindows": 275,
+    "platformUsesOffTimeline": 631,
+    "resonanceWavesOffTimeline": 206,
+    "unmatchedCalls": {
+      "工匠注视": 19
+    },
+    "earlyDeathExamples": [
+      {
+        "file": "2026-12-18-23-43-31",
+        "round": 1,
+        "startMs": 76212,
+        "stopMs": 89969,
+        "combatEndMs": 89969
+      },
+      {
+        "file": "2026-12-19-21-44-39",
+        "round": 5,
+        "startMs": 363433,
+        "stopMs": 371187,
+        "combatEndMs": 371187
+      },
+      {
+        "file": "2026-12-19-22-52-26",
+        "round": 3,
+        "startMs": 204210,
+        "stopMs": 239070,
+        "combatEndMs": 239070
+      }
+    ]
+  },
+  "qt": {
+    "secondsPerStrip": [
+      30,
+      60,
+      120
+    ],
+    "sample": [
+      {
+        "file": "2026-12-19-01-10-44",
+        "win": 1,
+        "exportedPoints": 55,
+        "innerWindows": 5,
+        "collapseStartMs": [
+          101797,
+          236827,
+          421853
+        ]
+      },
+      {
+        "file": "2026-12-19-22-30-44",
+        "win": 0,
+        "exportedPoints": 52,
+        "innerWindows": 5,
+        "collapseStartMs": [
+          101915,
+          236911,
+          421921
+        ]
+      },
+      {
+        "file": "2026-12-19-23-12-55",
+        "win": 1,
+        "exportedPoints": 69,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101925,
+          236924,
+          421937
+        ]
+      },
+      {
+        "file": "2026-12-19-16-49-17",
+        "win": 1,
+        "exportedPoints": 78,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101887,
+          236873,
+          421878,
+          606882
+        ]
+      },
+      {
+        "file": "2026-12-20-13-59-24",
+        "win": 1,
+        "exportedPoints": 79,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101949,
+          236948,
+          421940,
+          606940
+        ]
+      },
+      {
+        "file": "2026-12-20-20-00-55",
+        "win": 1,
+        "exportedPoints": 78,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101826,
+          236829,
+          421815,
+          606823
+        ]
+      },
+      {
+        "file": "2026-12-20-21-35-56",
+        "win": 1,
+        "exportedPoints": 77,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101886,
+          236885,
+          421881,
+          606910
+        ]
+      },
+      {
+        "file": "2026-12-20-23-33-01",
+        "win": 1,
+        "exportedPoints": 78,
+        "innerWindows": 7,
+        "collapseStartMs": [
+          101814,
+          236815,
+          421821,
+          606816
+        ]
+      }
+    ]
+  }
+}

@@ -355,7 +355,8 @@ class ActorProReplayer(ReplayerBase):
         self.strEquip = {}
 
         requests = {"server": self.bld.info.server, "players": []}
-        ad = AttributeDisplay(table_cache=getattr(self.window, "equipmentTableCache", None))
+        ad = AttributeDisplay(table_cache=getattr(self.window, "equipmentTableCache", None),
+                              battle_time=self.bld.info.battleTime)
         ea = EquipmentAnalyser(ad.ac.equipmentInfo)
         eee = ExcelExportEquipment()
         self.equipmentSourceNotes = {}

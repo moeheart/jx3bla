@@ -10,6 +10,14 @@ from functools import lru_cache
 
 from tools.ResourcePath import get_resource_path
 from tools.Attribute import CURRENT_GAME_EDITION
+from tools.Names import EQUIPMENT_10090
+
+# 10087 → 10090 只替换这批武器的 Magic5Type 引用，原词条本身不变。
+# docs/160/evidence/dongfang10132/weapon-evidence.json 记录 488 件武器的核对结果。
+WEAPON_STRAIN_10090 = {
+    '7904': '22932', '21891': '39948', '11800': '38234', '32497': '39231',
+    '35882': '52754', '39395': '39300', '40099': '89961', '33919': '33989',
+}
 
 KNOWN_NON_NUMERIC_EFFECTS = frozenset({
     "atExecuteScript", "atSetEquipmentRecipe", "atSkillEventHandler", "atSetEquipmentSkill",
@@ -131,6 +139,8 @@ class EquipmentInfo():
         for i in range(1, 17):
             attribName = "Magic%dType"%i
             attribID = self.getAttribute(full_id, attribName)
+            if i == 5 and self.useWeaponStrain10090 and full_id.startswith('8,'):
+                attribID = WEAPON_STRAIN_10090.get(attribID, attribID)
             if attribID in ["", "0", 0, "atInvalid"]:
                 continue
             attribRes = self.attrib[attribID]
@@ -329,8 +339,10 @@ class EquipmentInfo():
         table_cache.clear()
         table_cache[key] = tables
 
-    def __init__(self, gameEdition=CURRENT_GAME_EDITION):
+    def __init__(self, gameEdition=CURRENT_GAME_EDITION, *, battle_time=0):
         self.gameEdition = CURRENT_GAME_EDITION
+        # 多场复盘只共享原表。未提供战斗时间的历史数据工具沿用原始表值。
+        self.useWeaponStrain10090 = (battle_time or 0) >= EQUIPMENT_10090
         self.resourceRoot = 'equip/resources/cangshengtf'
         for name in self.TABLE_DICTS:
             setattr(self, name, {})

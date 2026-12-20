@@ -1,0 +1,442 @@
+[
+  {
+    "type": "atSkillEventHandler",
+    "value1": "1929",
+    "value2": "0",
+    "name": "110级新CW特效花间",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#1929",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "1931",
+    "value2": "0",
+    "name": "110级新CW特效气纯",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#1931",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "1939",
+    "value2": "0",
+    "name": "110级新CW特效丐帮",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#1939"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "1940",
+    "value2": "0",
+    "name": "110级新CW特效分山",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#1940"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2392",
+    "value2": "0",
+    "name": "110级CW额外伤害特效刀宗",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2392"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2571",
+    "value2": "0",
+    "name": "CW额外伤害特效万灵山庄",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2571"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2724",
+    "value2": "0",
+    "name": "段氏130CW触发",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2724"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2725",
+    "value2": "0",
+    "name": "cw额外伤害特效段氏",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2725"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2738",
+    "value2": "0",
+    "name": "130级丐帮cw特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2738"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2739",
+    "value2": "0",
+    "name": "130级气纯Cw特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2739",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2740",
+    "value2": "0",
+    "name": "130级花间CW特效第三条",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2740",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2741",
+    "value2": "0",
+    "name": "130级傲血cw特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2741"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2747",
+    "value2": "0",
+    "name": "130级洗髓经CW特效第三条",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2747"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2754",
+    "value2": "0",
+    "name": "130级橙武第三条分山",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2754"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "2757",
+    "value2": "0",
+    "name": "130级刀宗CW特效第三条",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#2757"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3149",
+    "value2": "0",
+    "name": "34000CW无双",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3149",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw",
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3203",
+    "value2": "0",
+    "name": "苍生铸世输出腰带_1110",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3203",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3205",
+    "value2": "0",
+    "name": "苍生铸世输出鞋子_1110",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3205",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "214w",
+      "8w"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3215",
+    "value2": "0",
+    "name": "苍生铸世输出腰带_1280",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3215",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "214w",
+      "24w",
+      "4mw",
+      "8w"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3216",
+    "value2": "0",
+    "name": "苍生铸世输出护手_1280",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3216",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "214w",
+      "24w",
+      "2dw",
+      "4mw",
+      "5dw",
+      "8w"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3217",
+    "value2": "0",
+    "name": "苍生铸世输出鞋子_1280",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3217",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "24w",
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3228",
+    "value2": "0",
+    "name": "50级1030品CW无双",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3228"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3237",
+    "value2": "0",
+    "name": "50级1110品PVX无双黄字",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3237"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3239",
+    "value2": "0",
+    "name": "50级1280品水·治疗",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3239"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3240",
+    "value2": "0",
+    "name": "50级1280品水·内功",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3240",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "214w",
+      "24w",
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3253",
+    "value2": "0",
+    "name": "50级橙武_蜕骨_主特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3253"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3262",
+    "value2": "0",
+    "name": "50级橙武_天下宏愿_主特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3262"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3266",
+    "value2": "0",
+    "name": "50级橙武_碧血豪侠_主特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3266"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3273",
+    "value2": "0",
+    "name": "50级橙武_金乌回首_主特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3273"
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3296",
+    "value2": "0",
+    "name": "50级PVE_1280_副本_腰带_会破无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3296",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "5dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3297",
+    "value2": "0",
+    "name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3297",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3299",
+    "value2": "0",
+    "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3299",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3303",
+    "value2": "0",
+    "name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3303",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3307",
+    "value2": "0",
+    "name": "50级PVE_1280_副本_戒指_低攻破无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3307",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "24w"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3310",
+    "value2": "0",
+    "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3310",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "4mw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3315",
+    "value2": "0",
+    "name": "50级PVE_1220_试炼_项链_会破无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3315",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "7pw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3316",
+    "value2": "0",
+    "name": "50级PVE_1220_试炼_项链_低攻会无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3316",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3318",
+    "value2": "0",
+    "name": "50级PVE_1220_试炼_项链_纯速",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3318",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "2dw",
+      "4mw",
+      "5dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3319",
+    "value2": "0",
+    "name": "50级PVE_1280_试炼_项链_会无偏无",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3319",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3321",
+    "value2": "0",
+    "name": "50级PVE_1280_试炼_项链_破无偏无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3321",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "7pw"
+    ]
+  },
+  {
+    "type": "atSkillEventHandler",
+    "value1": "3322",
+    "value2": "0",
+    "name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#3322",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw"
+    ]
+  }
+]

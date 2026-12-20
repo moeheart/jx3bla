@@ -145,19 +145,26 @@ class DongfangView(QTabWidget):
         show(0)
 
     def collapse(self, body):
-        body.addWidget(_label("星尘共鸣按伤害颜色合并同波次玩家。中止以本体扣血为据，未见结算时保留未知。"))
+        totals = self.detail.get("bodyDamageSummary")
+        if totals:
+            players, mechanism = totals["players"], totals["mechanism"]
+            body.addWidget(_label(f"玩家对本体有效伤害  {players:,}　　覆灭实际扣血  {mechanism:,}　　"
+                                  f"已记录本体扣血合计  {players + mechanism:,}"))
+        body.addWidget(_label("星尘共鸣按颜色合并同波次玩家。覆灭只统计本体实际扣血，"
+                              "气血不足时可能低于原始伤害。未见结算时保留未知。"))
         events = []
         for r in self.detail["resonance"]:
-            events.append((r["time"], [clock(r["time"]), "星尘共鸣", r["color"], len(r["players"]), "—",
+            events.append((r["time"], [clock(r["time"]), "星尘共鸣", r["color"], len(r["players"]), "—", "—",
                                       "、".join(map(self.name, r["players"]))]))
         for i, r in enumerate(self.detail["collapse"], 1):
             label = f'第 {i} 次覆灭'
             if r["start"] is not None:
-                events.append((r["start"], [clock(r["start"]), label, r.get("source", "读条"), "—", "—", "天垣覆灭"]))
+                events.append((r["start"], [clock(r["start"]), label, r.get("source", "读条"), "—", "—", "—", "天垣覆灭"]))
             if r["end"] is not None:
                 hit = next((h for h in self.detail["hazards"] if h["id"] == "45678" and h["time"] == r["end"]), None)
                 events.append((r["end"], [clock(r["end"]), label, r["result"], len(hit["hits"]) if hit else "—",
-                                          _amount(r["damage"] or None), "、".join(self.name(h["playerID"]) for h in hit["hits"])
+                                          _amount(r.get("rawDamage")), _amount(r["damage"] or None),
+                                          "、".join(self.name(h["playerID"]) for h in hit["hits"])
                                           if hit else "本体自身伤害，不计入玩家输出"]))
             elif r["start"] is not None:
                 events[-1][1][-1] = "记录截止，未见结算"
@@ -166,7 +173,7 @@ class DongfangView(QTabWidget):
             body.addStretch()
             return
         table = _table()
-        _fill(table, ["时间", "机制", "颜色 / 结果", "受击人数", "本体扣血", "受击玩家 / 说明"],
+        _fill(table, ["时间", "机制", "颜色 / 结果", "受击人数", "本体原始伤害", "本体实际扣血", "受击玩家 / 说明"],
               [row for _, row in sorted(events)])
         body.addWidget(table)
 

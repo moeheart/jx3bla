@@ -6,7 +6,11 @@
     "1.6.0.10009",
     "1.6.0.10072",
     "1.6.0.10082",
-    "1.6.0.10086"
+    "1.6.0.10086",
+    "1.6.0.10087",
+    "1.6.0.10090",
+    "1.6.0.10093",
+    "1.6.0.10132"
   ],
   "evidenceSources": [
     {
@@ -44,6 +48,34 @@
     {
       "file": "../heroic_equipment20261114/event-models.json",
       "sha256": "9ab9868e6b7083f8538698aec5a40de98db45de2b82bdeeb607631655b729d88"
+    },
+    {
+      "file": "../dongfang10132/recipe-models.json",
+      "sha256": "7ec55297aa6b100d37c08052694efa27c37fa5f9095ec4e2030920300621aab2"
+    },
+    {
+      "file": "../dongfang10132/script-models.json",
+      "sha256": "66cefa577bda0fb8e060ff8671af1a9ee1dfbbf6905365f170be28fd3c1ccd3f"
+    },
+    {
+      "file": "../dongfang10132/event-models.json",
+      "sha256": "c99b75ee0131958f8ff314afec8dbd17fe67cdb9f1d1d38398b62f40b27c3888"
+    },
+    {
+      "file": "../dongfang10132/yellow-models.json",
+      "sha256": "8a576670757baec2f82df2f2d56eb353528da83d95b13987aa7cd6c00b4ffda4"
+    },
+    {
+      "file": "../dongfang10132/full-cycle/recipe-models.json",
+      "sha256": "6b6d980ab9e549bb6c5288c54306d5b93fa131f80cd05c1473b93b620e76ea56"
+    },
+    {
+      "file": "../dongfang10132/full-cycle/script-models.json",
+      "sha256": "6fba765da2deee30a6e7efe370b0061d9485561646460a5439622414a73a63b1"
+    },
+    {
+      "file": "../dongfang10132/full-cycle/event-models.json",
+      "sha256": "21ec6f941850c2f8e0625fe24cff4d39145aa5f8e16a75389bd57c19b242a54b"
     }
   ],
   "effects": [
@@ -78,7 +110,18 @@
       "name": "定尘血玉·伤·帽",
       "ordinaryHandling": "logged_event",
       "staticAttributes": {},
-      "evidence": "../heroic_equipment10082/script-evidence.json#16694"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#16694",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw",
+        "214w",
+        "24w",
+        "2dw",
+        "4mw",
+        "5dw",
+        "7pw",
+        "8w"
+      ]
     },
     {
       "type": "atExecuteScript",
@@ -109,7 +152,18 @@
         "atAllTypeAttackPowerBase": 90,
         "atBeTherapyCoefficient": -102
       },
-      "evidence": "../heroic_equipment10082/script-evidence.json#16693"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#16693",
+      "wujieHandling": "static_attributes",
+      "wujieOccupations": [
+        "212dw",
+        "214w",
+        "24w",
+        "2dw",
+        "4mw",
+        "5dw",
+        "7pw",
+        "8w"
+      ]
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -129,11 +183,31 @@
     },
     {
       "type": "atSetEquipmentRecipe",
+      "value1": "1514",
+      "value2": "1",
+      "name": "90级洗髓橙武属性1",
+      "ordinaryHandling": "non_combat",
+      "evidence": "../dongfang10132/recipe-evidence.json#1514/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1515",
+      "value2": "1",
+      "name": "90级洗髓橙武属性2",
+      "ordinaryHandling": "non_combat",
+      "evidence": "../dongfang10132/recipe-evidence.json#1515/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
       "value1": "1516",
       "value2": "1",
       "name": "90级花间橙武属性1",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1516/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1516/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -141,7 +215,11 @@
       "value2": "1",
       "name": "90级花间橙武属性2",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1517/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1517/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -165,7 +243,11 @@
       "value2": "1",
       "name": "90级气纯橙武属性1",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1520/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1520/1",
+      "wujieOccupations": [
+        "4mw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -173,7 +255,11 @@
       "value2": "1",
       "name": "90级气纯橙武属性2",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1521/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1521/1",
+      "wujieOccupations": [
+        "4mw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -293,7 +379,11 @@
       "value2": "1",
       "name": "90级惊羽橙武属性1",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1534/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#1534/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "skill_coefficient"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -301,7 +391,27 @@
       "value2": "1",
       "name": "90级惊羽橙武属性2",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "recipe-evidence.json#1535/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#1535/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "skill_coefficient"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1540",
+      "value2": "1",
+      "name": "90级丐帮橙武属性1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1540/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1541",
+      "value2": "1",
+      "name": "90级丐帮橙武属性2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1541/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -341,7 +451,11 @@
       "value2": "1",
       "name": "花间PVE套装属性快雪",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "../heroic_equipment10082/recipe-evidence.json#1546/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#1546/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -357,14 +471,25 @@
     },
     {
       "type": "atSetEquipmentRecipe",
+      "value1": "1548",
+      "value2": "1",
+      "name": "丐帮PVE套装属性亢龙",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1548/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
       "value1": "17239",
       "value2": "1",
       "name": "【套装】【对阵招式】伤害提高2%",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "../heroic_equipment20261114/recipe-evidence.json#17239/1",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17239/1",
       "wujieOccupations": [
+        "2dw",
+        "4mw",
         "4pw",
-        "5dw"
+        "5dw",
+        "7pw"
       ],
       "wujieHandling": "skill_coefficient"
     },
@@ -390,11 +515,15 @@
       "value2": "1",
       "name": "【套装】【对阵招式】伤害提高5%",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "../heroic_equipment20261114/recipe-evidence.json#17250/1",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17250/1",
       "wujieOccupations": [
+        "214w",
         "23w",
+        "2dw",
         "4pw",
-        "5dw"
+        "5dw",
+        "7pw",
+        "8w"
       ],
       "wujieHandling": "skill_coefficient"
     },
@@ -412,7 +541,11 @@
       "value2": "1",
       "name": "【橙武】【傍身招式】伤害提高2%（四象轮回·太极无极）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17300/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17300/1",
+      "wujieOccupations": [
+        "4mw"
+      ],
+      "wujieHandling": "skill_coefficient"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -432,7 +565,11 @@
       "value2": "1",
       "name": "【橙武】释放【绝技招式】伤害提高持续一段时间（气破鸿蒙·悟+镇山河·悟）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17304/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17304/1",
+      "wujieOccupations": [
+        "4mw"
+      ],
+      "wujieHandling": "logged_event"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -604,7 +741,11 @@
       "value2": "1",
       "name": "【橙武】【对阵招式】后减【绝技招式】调息时间（紫霞）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17340/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17340/1",
+      "wujieOccupations": [
+        "4mw"
+      ],
+      "wujieHandling": "logged_event"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -652,11 +793,59 @@
     },
     {
       "type": "atSetEquipmentRecipe",
+      "value1": "17356",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】威胁值提高（普渡四方+立地成佛）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/recipe-evidence.json#17356/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17358",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】伤害提高2%（行云势+沧浪势）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17358/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17360",
+      "value2": "1",
+      "name": "【橙武】释放【绝技招式】威胁值提高持续一段时间（醍醐灌顶+舍身弘法）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/recipe-evidence.json#17360/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17361",
+      "value2": "1",
+      "name": "【橙武】【对阵招式】后减【绝技招式】调息时间（洗髓）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/recipe-evidence.json#17361/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
       "value1": "17362",
       "value2": "1",
       "name": "【橙武】【傍身招式】伤害提高2%（穿云·雷行）",
       "ordinaryHandling": "inactive_mobile",
       "evidence": "recipe-evidence.json#17362/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17364",
+      "value2": "1",
+      "name": "【橙武】【对阵招式】后减【绝技招式】调息时间（孤锋破浪+怒锋倾涛）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17364/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17365",
+      "value2": "1",
+      "name": "【橙武】释放【绝技招式】伤害提高持续一段时间（孤锋破浪+怒锋倾涛）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17365/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -764,7 +953,11 @@
       "value2": "1",
       "name": "【橙武】【傍身招式】伤害提高2%（快雪时晴·阳明指）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17399/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17399/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "skill_coefficient"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -772,7 +965,11 @@
       "value2": "1",
       "name": "【橙武】释放【绝技招式】伤害提高持续一段时间（水月无间+乱洒青荷）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17402/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17402/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "logged_event"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -780,7 +977,11 @@
       "value2": "1",
       "name": "【橙武】【对阵招式】后减【绝技招式】调息时间（花间）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17403/1"
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17403/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "logged_event"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -860,7 +1061,11 @@
       "value2": "1",
       "name": "【橙武】【傍身招式】伤害提高2%（夺魄箭+罡风镖·悟）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17435/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#17435/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "skill_coefficient"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -868,7 +1073,11 @@
       "value2": "1",
       "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（百里追魂+流火连星）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17438/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#17438/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "logged_event"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -876,7 +1085,59 @@
       "value2": "1",
       "name": "【橙武第四条】释放【对阵招式】降低绝技调息（百里追魂+流火连星）",
       "ordinaryHandling": "inactive_mobile",
-      "evidence": "recipe-evidence.json#17439/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#17439/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "logged_event"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17441",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】伤害提高2%（拨狗朝天+蛟龙翻江）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17441/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17444",
+      "value2": "1",
+      "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（神龙降世+天下无狗）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17444/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17445",
+      "value2": "1",
+      "name": "【橙武第四条】释放【对阵招式】降低绝技调息（神龙降世+天下无狗）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17445/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17447",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】伤害提高2%（盾刀/劫刀+盾击/隐刀）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17447/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17450",
+      "value2": "1",
+      "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（祭血关山+矢尽兵穷）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17450/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17451",
+      "value2": "1",
+      "name": "【橙武第四条】释放【对阵招式】降低绝技调息（祭血关山+矢尽兵穷）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17451/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -928,11 +1189,119 @@
     },
     {
       "type": "atSetEquipmentRecipe",
+      "value1": "17470",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】伤害提高2%（劲风簇+霖集簇）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17470/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17473",
+      "value2": "1",
+      "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（白虹贯日+归平野）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17473/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17474",
+      "value2": "1",
+      "name": "【橙武第四条】释放【对阵招式】降低绝技调息（白虹贯日+归平野）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17474/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17511",
+      "value2": "1",
+      "name": "【橙武】【傍身招式】伤害提高2%（劲风簇+霖集簇）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17511/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17512",
+      "value2": "1",
+      "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（白虹贯日+归平野）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17512/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17513",
+      "value2": "1",
+      "name": "【橙武第四条】释放【对阵招式】降低绝技调息（白虹贯日+归平野）",
+      "ordinaryHandling": "inactive_mobile",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#17513/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1932",
+      "value2": "1",
+      "name": "PVE4件套_分山绝刀",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1932/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1933",
+      "value2": "1",
+      "name": "PVE4件套_分山盾压",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1933/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1937",
+      "value2": "1",
+      "name": "90橙武分山劲属性1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1937/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1938",
+      "value2": "1",
+      "name": "90橙武分山劲属性2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1938/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
       "value1": "1969",
       "value2": "1",
       "name": "PVE6件套_箭弩_暴雨10%",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "../heroic_equipment10082/recipe-evidence.json#1969/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#1969/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "skill_coefficient"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1970",
+      "value2": "1",
+      "name": "PVE治疗2件套_离经",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1970/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1971",
+      "value2": "1",
+      "name": "PVE治疗2件套_云裳",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/recipe-evidence.json#1971/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1972",
+      "value2": "1",
+      "name": "PVE治疗2件套_补天",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#1972/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -1021,6 +1390,30 @@
       "name": "北天药宗灵素大橙武赤芍治疗5%",
       "ordinaryHandling": "skill_coefficient",
       "evidence": "recipe-evidence.json#2847/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3186",
+      "value2": "1",
+      "name": "刀宗大橙武属性加成1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#3186/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3187",
+      "value2": "1",
+      "name": "刀宗大橙武属性加成2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#3187/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "3188",
+      "value2": "1",
+      "name": "刀宗PVE套装效果1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#3188/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -1152,11 +1545,71 @@
     },
     {
       "type": "atSetEquipmentRecipe",
+      "value1": "5438",
+      "value2": "1",
+      "name": "万灵山庄pve四件套",
+      "ordinaryHandling": "skill_coefficient",
+      "wujieOccupations": [
+        "214w"
+      ],
+      "wujieHandling": "inactive_ordinary",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#5438/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5461",
+      "value2": "1",
+      "name": "万灵山庄大CW属性加成1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#5461/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5462",
+      "value2": "1",
+      "name": "万灵山庄大CW属性加成2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#5462/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5749",
+      "value2": "1",
+      "name": "段氏大CW属性加成1",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#5749/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "5750",
+      "value2": "1",
+      "name": "段氏大CW属性加成2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#5750/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
       "value1": "5909",
       "value2": "1",
       "name": "长歌PVE套装剑徵伤害提高10%",
       "ordinaryHandling": "skill_coefficient",
       "evidence": "../heroic_equipment10082/recipe-evidence.json#5909/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "6102",
+      "value2": "1",
+      "name": "无相楼pve四件套",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#6102/1"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "6103",
+      "value2": "1",
+      "name": "无相楼pve四件套2",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#6103/1"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -1172,7 +1625,11 @@
       "value2": "1",
       "name": "PVE6件套_花间",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "../heroic_equipment10082/recipe-evidence.json#817/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#817/1",
+      "wujieOccupations": [
+        "2dw"
+      ],
+      "wujieHandling": "inactive_ordinary"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -1205,6 +1662,18 @@
     {
       "type": "atSetEquipmentRecipe",
       "value1": "818",
+      "value2": "6",
+      "name": "PVE6件套_藏剑",
+      "ordinaryHandling": "skill_coefficient",
+      "evidence": "../dongfang10132/full-cycle/recipe-evidence.json#818/6",
+      "wujieOccupations": [
+        "8w"
+      ],
+      "wujieHandling": "inactive_ordinary"
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "818",
       "value2": "7",
       "name": "PVE6件套_毒经",
       "ordinaryHandling": "skill_coefficient",
@@ -1216,7 +1685,11 @@
       "value2": "1",
       "name": "PVE6件套_箭弩",
       "ordinaryHandling": "skill_coefficient",
-      "evidence": "../heroic_equipment10082/recipe-evidence.json#946/1"
+      "evidence": "../dongfang10132/recipe-evidence.json#946/1",
+      "wujieOccupations": [
+        "7pw"
+      ],
+      "wujieHandling": "skill_coefficient"
     },
     {
       "type": "atSetEquipmentRecipe",
@@ -1248,6 +1721,14 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "1222",
+      "value2": "0",
+      "name": "苍云MT4件套属性",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#1222"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "1910",
       "value2": "0",
       "name": "PVE四件套效果治疗奉天证道",
@@ -1260,7 +1741,11 @@
       "value2": "0",
       "name": "110级新CW特效花间",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#1929"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#1929",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
     },
     {
       "type": "atSkillEventHandler",
@@ -1280,7 +1765,11 @@
       "value2": "0",
       "name": "110级新CW特效气纯",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#1931"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#1931",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "4mw"
+      ]
     },
     {
       "type": "atSkillEventHandler",
@@ -1324,7 +1813,11 @@
       "value2": "0",
       "name": "110级新CW特效惊羽",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#1936"
+      "evidence": "../dongfang10132/event-evidence.json#1936",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
     },
     {
       "type": "atSkillEventHandler",
@@ -1333,6 +1826,22 @@
       "name": "110级新CW特效焚影",
       "ordinaryHandling": "logged_event",
       "evidence": "event-evidence.json#1938"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1939",
+      "value2": "0",
+      "name": "110级新CW特效丐帮",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#1939"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1940",
+      "value2": "0",
+      "name": "110级新CW特效分山",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#1940"
     },
     {
       "type": "atSkillEventHandler",
@@ -1400,6 +1909,14 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "1950",
+      "value2": "0",
+      "name": "110级新CW特效洗髓",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#1950"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "1952",
       "value2": "0",
       "name": "110级新CW特效明尊",
@@ -1424,11 +1941,35 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "2392",
+      "value2": "0",
+      "name": "110级CW额外伤害特效刀宗",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2392"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2571",
+      "value2": "0",
+      "name": "CW额外伤害特效万灵山庄",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2571"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "2717",
       "value2": "0",
       "name": "130级毒经cw特效",
       "ordinaryHandling": "logged_event",
       "evidence": "event-evidence.json#2717"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2718",
+      "value2": "0",
+      "name": "130级橙武第三条莫问",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#2718"
     },
     {
       "type": "atSkillEventHandler",
@@ -1468,6 +2009,22 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "2724",
+      "value2": "0",
+      "name": "段氏130CW触发",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2724"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2725",
+      "value2": "0",
+      "name": "cw额外伤害特效段氏",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2725"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "2736",
       "value2": "0",
       "name": "130级天罗诡道CW特效第三条",
@@ -1480,7 +2037,19 @@
       "value2": "0",
       "name": "130级惊羽诀CW特效第三条",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#2737"
+      "evidence": "../dongfang10132/event-evidence.json#2737",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2738",
+      "value2": "0",
+      "name": "130级丐帮cw特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2738"
     },
     {
       "type": "atSkillEventHandler",
@@ -1488,7 +2057,11 @@
       "value2": "0",
       "name": "130级气纯Cw特效",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#2739"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2739",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "4mw"
+      ]
     },
     {
       "type": "atSkillEventHandler",
@@ -1496,7 +2069,19 @@
       "value2": "0",
       "name": "130级花间CW特效第三条",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#2740"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2740",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2741",
+      "value2": "0",
+      "name": "130级傲血cw特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2741"
     },
     {
       "type": "atSkillEventHandler",
@@ -1505,6 +2090,14 @@
       "name": "130级凌雪cw特效",
       "ordinaryHandling": "logged_event",
       "evidence": "event-evidence.json#2745"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2747",
+      "value2": "0",
+      "name": "130级洗髓经CW特效第三条",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2747"
     },
     {
       "type": "atSkillEventHandler",
@@ -1541,6 +2134,22 @@
       "wujieOccupations": [
         "4pw"
       ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2754",
+      "value2": "0",
+      "name": "130级橙武第三条分山",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2754"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2757",
+      "value2": "0",
+      "name": "130级刀宗CW特效第三条",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#2757"
     },
     {
       "type": "atSkillEventHandler",
@@ -1596,11 +2205,14 @@
       "value2": "0",
       "name": "34000CW无双",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3149",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3149",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
+        "2dw",
+        "4mw",
         "4pw",
-        "5dw"
+        "5dw",
+        "7pw"
       ]
     },
     {
@@ -1609,9 +2221,10 @@
       "value2": "0",
       "name": "苍生铸世输出腰带_1110",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3203",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3203",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
+        "2dw",
         "4pw",
         "5dw",
         "7pw"
@@ -1623,10 +2236,11 @@
       "value2": "0",
       "name": "苍生铸世输出护手_1110",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3204",
+      "evidence": "../dongfang10132/event-evidence.json#3204",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
         "23w",
+        "2dw",
         "4pw",
         "5dw",
         "7pw"
@@ -1638,12 +2252,14 @@
       "value2": "0",
       "name": "苍生铸世输出鞋子_1110",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3205",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3205",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
+        "214w",
         "23w",
         "4pw",
-        "5dw"
+        "5dw",
+        "8w"
       ]
     },
     {
@@ -1669,6 +2285,14 @@
       "name": "苍生铸世治疗腰带_1110",
       "ordinaryHandling": "logged_event",
       "evidence": "event-evidence.json#3208"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3209",
+      "value2": "0",
+      "name": "苍生铸世T腰带_1110",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3209"
     },
     {
       "type": "atSkillEventHandler",
@@ -1716,10 +2340,17 @@
       "value2": "0",
       "name": "苍生铸世输出腰带_1280",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3215",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3215",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
-        "5dw"
+        "212dw",
+        "214w",
+        "24w",
+        "2dw",
+        "4mw",
+        "5dw",
+        "7pw",
+        "8w"
       ]
     },
     {
@@ -1728,7 +2359,18 @@
       "value2": "0",
       "name": "苍生铸世输出护手_1280",
       "ordinaryHandling": "logged_event",
-      "evidence": "event-evidence.json#3216"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3216",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw",
+        "214w",
+        "24w",
+        "2dw",
+        "4mw",
+        "5dw",
+        "7pw",
+        "8w"
+      ]
     },
     {
       "type": "atSkillEventHandler",
@@ -1736,11 +2378,40 @@
       "value2": "0",
       "name": "苍生铸世输出鞋子_1280",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3217",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3217",
       "wujieHandling": "logged_event",
       "wujieOccupations": [
-        "5dw"
+        "212dw",
+        "24w",
+        "2dw",
+        "4mw",
+        "5dw",
+        "7pw"
       ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3218",
+      "value2": "0",
+      "name": "苍生铸世治疗护手_1280",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3218"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3219",
+      "value2": "0",
+      "name": "苍生铸世治疗衣服_1280",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3219"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3220",
+      "value2": "0",
+      "name": "苍生铸世治疗腰带_1280",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3220"
     },
     {
       "type": "atSkillEventHandler",
@@ -1776,6 +2447,22 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "3225",
+      "value2": "0",
+      "name": "苍生铸世治疗鞋子_1280",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3225"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3226",
+      "value2": "0",
+      "name": "苍生铸世T鞋子_1280",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3226"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "3227",
       "value2": "0",
       "name": "50级960品CW无双",
@@ -1784,11 +2471,91 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "3228",
+      "value2": "0",
+      "name": "50级1030品CW无双",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3228"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3229",
+      "value2": "0",
+      "name": "50级1110品CW无双",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3229"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3230",
+      "value2": "0",
+      "name": "50级1170品CW无双",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3230"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3231",
+      "value2": "0",
+      "name": "50级1240品CW无双",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3231"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3237",
+      "value2": "0",
+      "name": "50级1110品PVX无双黄字",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3237"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3239",
+      "value2": "0",
+      "name": "50级1280品水·治疗",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3239"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "3240",
       "value2": "0",
       "name": "50级1280品水·内功",
       "ordinaryHandling": "logged_event",
-      "evidence": "../heroic_equipment20261114/event-evidence.json#3240"
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3240",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw",
+        "214w",
+        "24w",
+        "2dw",
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3242",
+      "value2": "0",
+      "name": "50级1280品水·防御",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3242"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3244",
+      "value2": "0",
+      "name": "50级橙武_降魔境_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3244"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3245",
+      "value2": "0",
+      "name": "50级橙武_意真_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3245"
     },
     {
       "type": "atSkillEventHandler",
@@ -1800,6 +2567,46 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "3250",
+      "value2": "0",
+      "name": "50级橙武_镇恶_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3250"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3253",
+      "value2": "0",
+      "name": "50级橙武_蜕骨_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3253"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3255",
+      "value2": "0",
+      "name": "50级橙武_碧岚幽炎_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3255"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3256",
+      "value2": "0",
+      "name": "50级橙武_银羽雪辉_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3256"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3260",
+      "value2": "0",
+      "name": "50级橙武_瀚海引_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3260"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "3261",
       "value2": "0",
       "name": "50级橙武_圣辉月雪_主特效",
@@ -1808,11 +2615,376 @@
     },
     {
       "type": "atSkillEventHandler",
+      "value1": "3262",
+      "value2": "0",
+      "name": "50级橙武_天下宏愿_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3262"
+    },
+    {
+      "type": "atSkillEventHandler",
       "value1": "3264",
       "value2": "0",
       "name": "50级橙武_栖贤韵_主特效",
       "ordinaryHandling": "logged_event",
       "evidence": "../heroic_equipment10082/event-evidence.json#3264"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3266",
+      "value2": "0",
+      "name": "50级橙武_碧血豪侠_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3266"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3271",
+      "value2": "0",
+      "name": "50级橙武_幽微夜_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/event-evidence.json#3271"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3273",
+      "value2": "0",
+      "name": "50级橙武_金乌回首_主特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3273"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3295",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_双会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3295"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3296",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_会破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3296",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "5dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3297",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3297",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw",
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3298",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带+护手_速无",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3298"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3299",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3299",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "4mw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3300",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_双会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3300"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3301",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_会破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3301"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3302",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_低攻会无+低攻破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3302"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3303",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3303",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3304",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_双会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3304"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3305",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_会破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3305"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3306",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_低攻会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3306"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3307",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_低攻破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3307",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "24w"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3308",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯速",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3308",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3310",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3310",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw",
+        "4mw",
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3313",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_鞋子_会无偏无",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3313"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3314",
+      "value2": "0",
+      "name": "50级PVE_1280_切糕_鞋子_破无偏无+纯无",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3314"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3315",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_会破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3315",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3316",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_低攻会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3316",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3317",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_低攻破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3317",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3318",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_项链_纯速",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3318",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "2dw",
+        "4mw",
+        "5dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3319",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_会无偏无",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3319",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3320",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_会破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3320",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3321",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_破无偏无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3321",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3322",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/full-cycle/event-evidence.json#3322",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "212dw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3323",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_投掷囊_低攻会无+低攻破无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3323"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3324",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_暗器_纯速攻击",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3324"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3325",
+      "value2": "0",
+      "name": "50级PVE_1220_试炼_暗器_纯速攻击",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3325"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3326",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_投掷囊_双会无特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3326"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3327",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_投掷囊_会无偏无+破无偏无",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3327",
+      "wujieHandling": "logged_event",
+      "wujieOccupations": [
+        "7pw"
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3328",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯会特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3328"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3329",
+      "value2": "0",
+      "name": "50级PVE_1280_副本_戒指_纯破特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3329"
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3330",
+      "value2": "0",
+      "name": "50级PVE_1280_试炼_项链_纯速特效",
+      "ordinaryHandling": "logged_event",
+      "evidence": "../dongfang10132/yellow-evidence.json#3330"
     },
     {
       "type": "atSkillEventHandler",

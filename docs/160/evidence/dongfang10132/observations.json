@@ -1,0 +1,2194 @@
+{
+  "schemaVersion": 1,
+  "clientVersion": "1.6.0.10132",
+  "mapID": 868,
+  "boss": "东方未暝",
+  "baseline": "16ab5696323c851022f843806f3f7f84dd7ad917",
+  "method": "按地图 868 筛选，每个 JCL 文件计一场。89 份文件名含首领名，另 5 份在日志内核对到首领。按 4 号记录中角色编号去重，通过 updateEquipment 合并同心法装备，按本地装备表和基线 resolve_equipment_effects 逐条检查。仅统计基线无法处理的词条，value2 为空时归一为 0。players 为不同角色编号数，playerFights 为去重角色场次，fights 为不同文件数，occurrences 为各来源词条总数。缺装备者未推断词条，词条出现不等同于触发。",
+  "summary": {
+    "players": 51,
+    "playerFights": 2349,
+    "fights": 94,
+    "completeEquipment": {
+      "players": 51,
+      "playerFights": 2338,
+      "fights": 94
+    },
+    "missingEquipment": {
+      "players": 11,
+      "playerFights": 11,
+      "fights": 5
+    },
+    "unresolved": {
+      "players": 47,
+      "playerFights": 2239,
+      "fights": 94
+    }
+  },
+  "sessions": [
+    {
+      "date": "2026-12-18",
+      "players": 25,
+      "playerFights": 1399,
+      "fights": 56,
+      "completeEquipment": {
+        "players": 25,
+        "playerFights": 1392,
+        "fights": 56
+      },
+      "missingEquipment": {
+        "players": 7,
+        "playerFights": 7,
+        "fights": 4
+      },
+      "unresolved": {
+        "players": 25,
+        "playerFights": 1392,
+        "fights": 56
+      }
+    },
+    {
+      "date": "2026-12-19",
+      "players": 51,
+      "playerFights": 950,
+      "fights": 38,
+      "completeEquipment": {
+        "players": 51,
+        "playerFights": 946,
+        "fights": 38
+      },
+      "missingEquipment": {
+        "players": 4,
+        "playerFights": 4,
+        "fights": 1
+      },
+      "unresolved": {
+        "players": 47,
+        "playerFights": 847,
+        "fights": 38
+      }
+    }
+  ],
+  "unresolvedSignaturesByType": {
+    "atExecuteScript": 2,
+    "atSetEquipmentRecipe": 18,
+    "atSkillEventHandler": 54
+  },
+  "effects": [
+    {
+      "type": "atExecuteScript",
+      "value1": "skill/装备/苍生铸世赛季输出帽子附魔_1280.lua",
+      "value2": "0",
+      "sources": [
+        "附魔16694"
+      ],
+      "players": 3,
+      "playerFights": 50,
+      "fights": 25,
+      "occurrences": 50,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 2,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atExecuteScript",
+      "value1": "skill/装备/苍生铸世赛季输出衣服附魔_1280.lua",
+      "value2": "0",
+      "sources": [
+        "附魔16693"
+      ],
+      "players": 2,
+      "playerFights": 45,
+      "fights": 25,
+      "occurrences": 45,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 20,
+          "fights": 20,
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "817",
+      "value2": "1",
+      "sources": [
+        "套装6984/4件"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "818",
+      "value2": "6",
+      "sources": [
+        "套装6996/4件"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "8",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "946",
+      "value2": "1",
+      "sources": [
+        "套装6995/4件"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1514",
+      "value2": "1",
+      "sources": [
+        "装备8,47766词条23603"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1515",
+      "value2": "1",
+      "sources": [
+        "装备8,47766词条23604"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1534",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条23623"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1535",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条23624"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1546",
+      "value2": "1",
+      "sources": [
+        "套装6984/4件"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1969",
+      "value2": "1",
+      "sources": [
+        "套装6995/4件"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "1971",
+      "value2": "1",
+      "sources": [
+        "套装6991/4件"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "5h",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17239",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条63668"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17250",
+      "value2": "1",
+      "sources": [
+        "套装6984/4件",
+        "套装6995/4件"
+      ],
+      "players": 2,
+      "playerFights": 30,
+      "fights": 25,
+      "occurrences": 30,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17356",
+      "value2": "1",
+      "sources": [
+        "装备8,47766词条65732"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17360",
+      "value2": "1",
+      "sources": [
+        "装备8,47766词条65763"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17361",
+      "value2": "1",
+      "sources": [
+        "装备8,47766词条65794"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17435",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条65744"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17438",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条65775"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSetEquipmentRecipe",
+      "value1": "17439",
+      "value2": "1",
+      "sources": [
+        "装备8,45314词条65806"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1222",
+      "value2": "0",
+      "sources": [
+        "套装7001/2件"
+      ],
+      "players": 1,
+      "playerFights": 68,
+      "fights": 68,
+      "occurrences": 68,
+      "occupations": [
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1936",
+      "value2": "0",
+      "sources": [
+        "装备8,45314词条44039"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "1950",
+      "value2": "0",
+      "sources": [
+        "装备8,47766词条44027"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2718",
+      "value2": "0",
+      "sources": [
+        "装备8,45322词条93626"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "2737",
+      "value2": "0",
+      "sources": [
+        "装备8,45314词条93619"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3149",
+      "value2": "0",
+      "sources": [
+        "装备8,45314词条108126"
+      ],
+      "players": 1,
+      "playerFights": 5,
+      "fights": 5,
+      "occurrences": 5,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3204",
+      "value2": "0",
+      "sources": [
+        "附魔16677"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3209",
+      "value2": "0",
+      "sources": [
+        "附魔16665"
+      ],
+      "players": 1,
+      "playerFights": 18,
+      "fights": 18,
+      "occurrences": 18,
+      "occupations": [
+        {
+          "occ": "3t",
+          "players": 1,
+          "playerFights": 18,
+          "fights": 18,
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3215",
+      "value2": "0",
+      "sources": [
+        "附魔16690"
+      ],
+      "players": 3,
+      "playerFights": 50,
+      "fights": 25,
+      "occurrences": 50,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 2,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3216",
+      "value2": "0",
+      "sources": [
+        "附魔16692"
+      ],
+      "players": 2,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 2,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3217",
+      "value2": "0",
+      "sources": [
+        "附魔16691"
+      ],
+      "players": 3,
+      "playerFights": 50,
+      "fights": 25,
+      "occurrences": 50,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 2,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3218",
+      "value2": "0",
+      "sources": [
+        "附魔16687"
+      ],
+      "players": 5,
+      "playerFights": 344,
+      "fights": 69,
+      "occurrences": 344,
+      "occupations": [
+        {
+          "occ": "212h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "22h",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "2h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "6h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3219",
+      "value2": "0",
+      "sources": [
+        "附魔16688"
+      ],
+      "players": 5,
+      "playerFights": 344,
+      "fights": 69,
+      "occurrences": 344,
+      "occupations": [
+        {
+          "occ": "212h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "22h",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "2h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "6h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3220",
+      "value2": "0",
+      "sources": [
+        "附魔16685"
+      ],
+      "players": 5,
+      "playerFights": 257,
+      "fights": 94,
+      "occurrences": 257,
+      "occupations": [
+        {
+          "occ": "212h",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "2h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5h",
+          "players": 2,
+          "playerFights": 94,
+          "fights": 94,
+          "occurrences": 94
+        },
+        {
+          "occ": "6h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3225",
+      "value2": "0",
+      "sources": [
+        "附魔16686"
+      ],
+      "players": 8,
+      "playerFights": 419,
+      "fights": 94,
+      "occurrences": 419,
+      "occupations": [
+        {
+          "occ": "212h",
+          "players": 2,
+          "playerFights": 94,
+          "fights": 94,
+          "occurrences": 94
+        },
+        {
+          "occ": "22h",
+          "players": 2,
+          "playerFights": 93,
+          "fights": 93,
+          "occurrences": 93
+        },
+        {
+          "occ": "2h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5h",
+          "players": 2,
+          "playerFights": 94,
+          "fights": 94,
+          "occurrences": 94
+        },
+        {
+          "occ": "6h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3226",
+      "value2": "0",
+      "sources": [
+        "附魔16681"
+      ],
+      "players": 5,
+      "playerFights": 255,
+      "fights": 94,
+      "occurrences": 255,
+      "occupations": [
+        {
+          "occ": "10t",
+          "players": 2,
+          "playerFights": 93,
+          "fights": 93,
+          "occurrences": 93
+        },
+        {
+          "occ": "21t",
+          "players": 2,
+          "playerFights": 93,
+          "fights": 93,
+          "occurrences": 93
+        },
+        {
+          "occ": "3t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3229",
+      "value2": "0",
+      "sources": [
+        "装备8,47800词条115839",
+        "装备8,47805词条115839",
+        "装备8,47810词条115839"
+      ],
+      "players": 4,
+      "playerFights": 231,
+      "fights": 94,
+      "occurrences": 231,
+      "occupations": [
+        {
+          "occ": "2d",
+          "players": 2,
+          "playerFights": 93,
+          "fights": 93,
+          "occurrences": 93
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7m",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3230",
+      "value2": "0",
+      "sources": [
+        "装备8,47835词条115840"
+      ],
+      "players": 1,
+      "playerFights": 68,
+      "fights": 68,
+      "occurrences": 68,
+      "occupations": [
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3231",
+      "value2": "0",
+      "sources": [
+        "装备8,47877词条115841",
+        "装备8,47885词条115841"
+      ],
+      "players": 2,
+      "playerFights": 138,
+      "fights": 69,
+      "occurrences": 138,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3240",
+      "value2": "0",
+      "sources": [
+        "装备8,46720词条115915"
+      ],
+      "players": 1,
+      "playerFights": 20,
+      "fights": 20,
+      "occurrences": 20,
+      "occupations": [
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 20,
+          "fights": 20,
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3242",
+      "value2": "0",
+      "sources": [
+        "装备8,46708词条115916",
+        "装备8,46725词条115916",
+        "装备8,46727词条115916"
+      ],
+      "players": 3,
+      "playerFights": 75,
+      "fights": 25,
+      "occurrences": 75,
+      "occupations": [
+        {
+          "occ": "10t",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "21t",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3244",
+      "value2": "0",
+      "sources": [
+        "装备8,47766词条115918"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "1t",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3245",
+      "value2": "0",
+      "sources": [
+        "装备8,47800词条115919"
+      ],
+      "players": 2,
+      "playerFights": 93,
+      "fights": 93,
+      "occurrences": 93,
+      "occupations": [
+        {
+          "occ": "2d",
+          "players": 2,
+          "playerFights": 93,
+          "fights": 93,
+          "occurrences": 93
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3250",
+      "value2": "0",
+      "sources": [
+        "装备8,47805词条115924"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3255",
+      "value2": "0",
+      "sources": [
+        "装备8,47810词条115929"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "7m",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3256",
+      "value2": "0",
+      "sources": [
+        "装备8,47877词条115930"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3260",
+      "value2": "0",
+      "sources": [
+        "装备8,47749词条115934"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "10d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3271",
+      "value2": "0",
+      "sources": [
+        "装备8,47826词条115945"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "212h",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3296",
+      "value2": "0",
+      "sources": [
+        "装备7,112457词条116146"
+      ],
+      "players": 1,
+      "playerFights": 68,
+      "fights": 68,
+      "occurrences": 68,
+      "occupations": [
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3297",
+      "value2": "0",
+      "sources": [
+        "装备7,112454词条116147",
+        "装备7,112470词条116147"
+      ],
+      "players": 2,
+      "playerFights": 45,
+      "fights": 25,
+      "occurrences": 45,
+      "occupations": [
+        {
+          "occ": "7m",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 20,
+          "fights": 20,
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3298",
+      "value2": "0",
+      "sources": [
+        "装备7,112503词条116148"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3299",
+      "value2": "0",
+      "sources": [
+        "装备7,112456词条116149",
+        "装备7,112468词条116149",
+        "装备7,112471词条116149"
+      ],
+      "players": 5,
+      "playerFights": 256,
+      "fights": 94,
+      "occurrences": 256,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "25",
+          "players": 1,
+          "playerFights": 24,
+          "fights": 24,
+          "occurrences": 24
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3300",
+      "value2": "0",
+      "sources": [
+        "装备7,112483词条116150"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3303",
+      "value2": "0",
+      "sources": [
+        "装备7,112497词条116153"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3304",
+      "value2": "0",
+      "sources": [
+        "装备6,49946词条116154"
+      ],
+      "players": 2,
+      "playerFights": 94,
+      "fights": 94,
+      "occurrences": 94,
+      "occupations": [
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3308",
+      "value2": "0",
+      "sources": [
+        "装备6,49936词条116158"
+      ],
+      "players": 1,
+      "playerFights": 25,
+      "fights": 25,
+      "occurrences": 25,
+      "occupations": [
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3310",
+      "value2": "0",
+      "sources": [
+        "装备7,112783词条116160",
+        "装备7,112785词条116160",
+        "装备7,112786词条116160",
+        "装备7,112788词条116160"
+      ],
+      "players": 9,
+      "playerFights": 483,
+      "fights": 94,
+      "occurrences": 483,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "4p",
+          "players": 2,
+          "playerFights": 138,
+          "fights": 69,
+          "occurrences": 138
+        },
+        {
+          "occ": "7p",
+          "players": 2,
+          "playerFights": 138,
+          "fights": 69,
+          "occurrences": 138
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 20,
+          "fights": 20,
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3313",
+      "value2": "0",
+      "sources": [
+        "装备7,112790词条116163"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3314",
+      "value2": "0",
+      "sources": [
+        "装备7,112789词条116164",
+        "装备7,112794词条116164"
+      ],
+      "players": 5,
+      "playerFights": 298,
+      "fights": 94,
+      "occurrences": 298,
+      "occupations": [
+        {
+          "occ": "212d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3315",
+      "value2": "0",
+      "sources": [
+        "装备6,51442词条116165",
+        "装备6,51484词条116165"
+      ],
+      "players": 4,
+      "playerFights": 232,
+      "fights": 94,
+      "occurrences": 232,
+      "occupations": [
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "24",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "4p",
+          "players": 2,
+          "playerFights": 138,
+          "fights": 69,
+          "occurrences": 138
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3316",
+      "value2": "0",
+      "sources": [
+        "装备6,51479词条116166",
+        "装备6,51482词条116166"
+      ],
+      "players": 3,
+      "playerFights": 205,
+      "fights": 69,
+      "occurrences": 205,
+      "occupations": [
+        {
+          "occ": "25",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "5d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3317",
+      "value2": "0",
+      "sources": [
+        "装备6,51438词条116167",
+        "装备6,51441词条116167",
+        "装备6,51480词条116167"
+      ],
+      "players": 5,
+      "playerFights": 256,
+      "fights": 94,
+      "occurrences": 256,
+      "occupations": [
+        {
+          "occ": "10d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "212d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "2dw",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "8",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3318",
+      "value2": "0",
+      "sources": [
+        "装备6,51515词条116168"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "6d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3319",
+      "value2": "0",
+      "sources": [
+        "装备6,51446词条116169"
+      ],
+      "players": 2,
+      "playerFights": 137,
+      "fights": 69,
+      "occurrences": 137,
+      "occupations": [
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3320",
+      "value2": "0",
+      "sources": [
+        "装备6,51445词条116170",
+        "装备6,51448词条116170"
+      ],
+      "players": 3,
+      "playerFights": 99,
+      "fights": 94,
+      "occurrences": 99,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "3d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3321",
+      "value2": "0",
+      "sources": [
+        "装备6,51444词条116171"
+      ],
+      "players": 3,
+      "playerFights": 206,
+      "fights": 69,
+      "occurrences": 206,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "4m",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "7m",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3322",
+      "value2": "0",
+      "sources": [
+        "装备8,47974词条116172",
+        "装备8,48016词条116172",
+        "装备8,48019词条116172"
+      ],
+      "players": 4,
+      "playerFights": 276,
+      "fights": 69,
+      "occurrences": 276,
+      "occupations": [
+        {
+          "occ": "22d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "6d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7m",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3323",
+      "value2": "0",
+      "sources": [
+        "装备8,47972词条116173",
+        "装备8,47975词条116173",
+        "装备8,48015词条116173",
+        "装备8,48017词条116173"
+      ],
+      "players": 6,
+      "playerFights": 367,
+      "fights": 94,
+      "occurrences": 367,
+      "occupations": [
+        {
+          "occ": "10d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "212d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "25",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "4m",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "5d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3324",
+      "value2": "0",
+      "sources": [
+        "装备8,48038词条116174",
+        "装备8,48052词条116174"
+      ],
+      "players": 2,
+      "playerFights": 49,
+      "fights": 25,
+      "occurrences": 49,
+      "occupations": [
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "6d",
+          "players": 1,
+          "playerFights": 24,
+          "fights": 24,
+          "occurrences": 24
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3325",
+      "value2": "0",
+      "sources": [
+        "装备8,48037词条116175",
+        "装备8,48050词条116175",
+        "装备8,48051词条116175"
+      ],
+      "players": 4,
+      "playerFights": 275,
+      "fights": 69,
+      "occurrences": 275,
+      "occupations": [
+        {
+          "occ": "24",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 68,
+          "fights": 68,
+          "occurrences": 68
+        },
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3326",
+      "value2": "0",
+      "sources": [
+        "装备8,47980词条116176",
+        "装备8,47983词条116176"
+      ],
+      "players": 4,
+      "playerFights": 187,
+      "fights": 94,
+      "occurrences": 187,
+      "occupations": [
+        {
+          "occ": "23",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "2d",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        },
+        {
+          "occ": "3d",
+          "players": 2,
+          "playerFights": 137,
+          "fights": 69,
+          "occurrences": 137
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3327",
+      "value2": "0",
+      "sources": [
+        "装备8,47981词条116177",
+        "装备8,47982词条116177"
+      ],
+      "players": 5,
+      "playerFights": 130,
+      "fights": 94,
+      "occurrences": 130,
+      "occupations": [
+        {
+          "occ": "3d",
+          "players": 2,
+          "playerFights": 30,
+          "fights": 25,
+          "occurrences": 30
+        },
+        {
+          "occ": "3t",
+          "players": 1,
+          "playerFights": 1,
+          "fights": 1,
+          "occurrences": 1
+        },
+        {
+          "occ": "7p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "7pw",
+          "players": 1,
+          "playerFights": 5,
+          "fights": 5,
+          "occurrences": 5
+        },
+        {
+          "occ": "8",
+          "players": 1,
+          "playerFights": 25,
+          "fights": 25,
+          "occurrences": 25
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3328",
+      "value2": "0",
+      "sources": [
+        "装备6,49930词条116188",
+        "装备6,49945词条116188"
+      ],
+      "players": 3,
+      "playerFights": 162,
+      "fights": 93,
+      "occurrences": 162,
+      "occupations": [
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "5d",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        },
+        {
+          "occ": "6d",
+          "players": 1,
+          "playerFights": 24,
+          "fights": 24,
+          "occurrences": 24
+        }
+      ]
+    },
+    {
+      "type": "atSkillEventHandler",
+      "value1": "3329",
+      "value2": "0",
+      "sources": [
+        "装备6,49947词条116189"
+      ],
+      "players": 1,
+      "playerFights": 69,
+      "fights": 69,
+      "occurrences": 69,
+      "occupations": [
+        {
+          "occ": "4p",
+          "players": 1,
+          "playerFights": 69,
+          "fights": 69,
+          "occurrences": 69
+        }
+      ]
+    }
+  ]
+}

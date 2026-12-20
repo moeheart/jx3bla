@@ -6,9 +6,11 @@ from data.DataContent import get_reflected_damage
 from replayer.boss.General import GeneralReplayer
 from replayer.boss.futujilu.Adds import AddTracker
 from replayer.boss.futujilu.Chains import ChainTracker
-from replayer.boss.futujilu.Iron import IronTracker
+from replayer.boss.futujilu.Iron import INNER, IronTracker
 from replayer.boss.futujilu.Nails import NailTracker, nail_pot
 from replayer.boss.futujilu.Names import BUFFS, CALLS, CASTS, RESONANCE, SKILLS, ZODIAC_DAMAGE
+from replayer.boss.futujilu.Timeline import CAST_SHOUTS, SHOUTS, build_timeline
+from tools.ReplayRevision import DONGFANG_REVISION
 
 BODY = "138051"
 INSTRUMENT = "139662"
@@ -19,9 +21,6 @@ RISKS = {"45640", "45643", "45645", "45648", "45651", "45670", "45678", "45681",
 COUNTERS = {"45640": "cleaveHits", "45651": "spinHits", "45670": "pierceHits",
             "45690": "bladeHits", "46948": "breakHits", "47108": "shockHits"}
 PEAKS = {"35862": "woundsPeak", "36082": "shockPeak", "31409": "fragilePeak"}
-KEY_HITS = {"45670", "45690", "46948", "45678", "46949", "47108"}
-SHOUTS = {"且入星盘": "星寰视界", "就拿你来": "索命链·机傀", "杀了他们": "召唤工匠",
-          "双锋逐影": "猎影刺", "剔命判死": "剔命刃"}
 
 
 def dongfang_encounter(bld, boss):
@@ -68,7 +67,8 @@ class DongfangWeimingReplayer(GeneralReplayer):
         for npc in self.bodies:
             self.bh.setMainTarget(npc)
         self.win = int(bool(self.reason))
-        self.detail.update(dongfangRevision=1, winReason=self.reason, hazards=[], collapse=[], resonance=[])
+        self.detail.update(dongfangRevision=DONGFANG_REVISION, winReason=self.reason, hazards=[],
+                           collapse=[], resonance=[], platform=[])
         if self.reason:
             self.detail["winEvidence"] = [dict(time=self.finalTime, rule=self.reason)]
         self.trackers = {name: cls(self.bld.info, self.startTime) for name, cls in (
@@ -82,8 +82,8 @@ class DongfangWeimingReplayer(GeneralReplayer):
             row["battle"].update(dict.fromkeys(("bodyDamage", "addDamage", "nailCount", "zodiacHits",
                                                 *COUNTERS.values(), *PEAKS.values()), 0))
 
-    def _environment(self, event, label, duration=0, color="#336699"):
-        self.timeline.append((event.time, str(event.id), label, duration, event.dataType.lower(), color))
+    def _environment(self, event, label, skill=None, color="#336699"):
+        self.timeline.append((event.time, skill or str(event.id), label, 0, event.dataType.lower(), color))
 
     def _buff(self, e):
         if e.target not in self.statDict:
@@ -99,14 +99,25 @@ class DongfangWeimingReplayer(GeneralReplayer):
         if e.id in CALLS and e.id != "35909":
             key = (e.target, e.id)
             if stack:
+                # 上轮内场可能缺少移除。新一轮获得时不能继续沿用上轮的起点。
+                if (e.id == INNER and key in self.active_calls and not getattr(e, "isInitial", False)
+                        and e.time - self.active_calls[key] > 4000):
+                    self._close_call(key, e.time, "missing")
                 self.active_calls.setdefault(key, e.time)
             elif key in self.active_calls:
                 self._close_call(key, e.time)
 
-    def _close_call(self, key, end):
+    def _close_call(self, key, end, reason="remove"):
         player, skill = key
         start = self.active_calls.pop(key)
-        self.bh.setCall(skill, CALLS[skill], "12452", start, max(0, end-start), player, "气劲记录")
+        if skill == "34306":
+            self.detail["platform"].append(dict(playerID=player, start=start-self.startTime,
+                                                end=end-self.startTime))
+            return
+        duration = max(0, end-start) if skill == INNER else 0
+        self.bh.setCall(skill, CALLS[skill], "12452", start, duration, player, "气劲记录")
+        if skill == INNER:
+            self.bh.log["call"][player][-1]["endReason"] = reason
 
     def _cast_collapse(self, e, source):
         rows = self.detail["collapse"]
@@ -127,7 +138,8 @@ class DongfangWeimingReplayer(GeneralReplayer):
         row = rows[-1]
         row.update(end=t, result=outcome, damage=damage, line=getattr(e, "sourceLine", None))
         if outcome == "本体扣血":
-            self._environment(e, "覆灭中止·本体扣血", color="#0f766e")
+            # 第四次可能只扣除剩余气血。原始值仅供核对，不用它反推玩家伤害或判胜。
+            row["rawDamage"] = e.damage or None
 
     def _hit(self, e, absorb):
         # 一次群伤按施法者、技能、等级聚合，保留每次实际结算和对应行号。
@@ -135,7 +147,7 @@ class DongfangWeimingReplayer(GeneralReplayer):
         key = (e.id, e.level, e.caster)
         wave = self.last_wave.get(key)
         if wave is None or t - wave["time"] > 150:
-            name = SKILLS[e.id]
+            name = BUFFS[e.id] if e.scheme == 2 else SKILLS[e.id]
             if e.id in ZODIAC_DAMAGE and e.level == 2:
                 name += "·加强"
             if e.id == "45648" and e.level == 1:
@@ -146,7 +158,8 @@ class DongfangWeimingReplayer(GeneralReplayer):
                         hits=[], damage=0, deaths=[])
             self.last_wave[key] = wave
             self.detail["hazards"].append(wave)
-            if e.id in KEY_HITS or (e.id == "45648" and e.level == 1):
+            # 刀风骨影没有独立读条，按场地群伤记一次。玩家操作、失败受击和结算只进明细。
+            if e.id == "46949":
                 self._environment(e, name, color="#b91c1c")
             if e.id == "45678":
                 self._collapse(e, "覆灭命中")
@@ -172,7 +185,14 @@ class DongfangWeimingReplayer(GeneralReplayer):
             return
         if e.target in self.statDict and e.damageEff > 0:
             self.last_damage.pop(e.target, None)
-        if e.scheme != 1 or e.caster in self.statDict:
+        if e.caster in self.statDict:
+            return
+        if e.scheme != 1:
+            # 星灼是气劲的周期伤害，与黄道星团的初次命中分开记录。
+            if e.scheme == 2 and e.id == "36077" and e.level == 1 and e.target in self.statDict:
+                absorb = int(e.fullResult.get("9", 0))
+                if e.damage or e.damageEff or absorb:
+                    self._hit(e, absorb)
             return
         if e.id == "45679" and e.caster == e.target and e.target in self.bodies and e.damageEff > 0:
             self._collapse(e, "本体扣血", e.damageEff)
@@ -183,7 +203,6 @@ class DongfangWeimingReplayer(GeneralReplayer):
             rows = self.detail["resonance"]
             if not rows or rows[-1]["id"] != e.id or t - rows[-1]["time"] > 150:
                 rows.append(dict(time=t, id=e.id, color=RESONANCE[e.id], players=[]))
-                self._environment(e, SKILLS[e.id], color="#0f766e")
             if e.target not in rows[-1]["players"]:
                 rows[-1]["players"].append(e.target)
         if e.id in RISKS:
@@ -210,6 +229,10 @@ class DongfangWeimingReplayer(GeneralReplayer):
         elif kind == "Shout" and event.id in self.bodies:
             if "地迸天" in event.content:
                 self._cast_collapse(event, "喊话")
+            for prefix, skill in CAST_SHOUTS.items():
+                if prefix in event.content:
+                    self._environment(event, CASTS[skill], skill)
+                    break
             for prefix, label in SHOUTS.items():
                 if prefix in event.content:
                     self._environment(event, label)
@@ -223,22 +246,26 @@ class DongfangWeimingReplayer(GeneralReplayer):
                     hit["death"] = t
                     wave["deaths"].append(event.id)
             for key in [key for key in self.active_calls if key[0] == event.id]:
-                self._close_call(key, event.time)
+                self._close_call(key, event.time, "death")
             self.stacks.pop(event.id, None)
 
     def countFinal(self):
         if self.detail.get("dongfang"):
             return
         for key in list(self.active_calls):
-            self._close_call(key, self.finalTime)
+            self._close_call(key, self.finalTime, "missing")
         raid = {name: tracker.finish(self.finalTime) for name, tracker in self.trackers.items()}
         self.detail["dongfang"] = raid
+        self.detail["bodyDamageSummary"] = {
+            "players": sum(r["battle"]["bodyDamage"] for r in self.statDict.values()),
+            "mechanism": sum(row["damage"] for row in self.detail["collapse"]),
+        }
         for item in raid["nails"]:
             self.statDict[item["playerID"]]["battle"]["nailCount"] += 1
             self.addPot(nail_pot(item, self.occDetailList, self.bossNamePrint))
             label = "碎钉刺（推定）" if item["inferred"] else "碎钉刺"
             self.bh.setCall("35909", label, "12452", self.startTime + item["start"],
-                            item["end"] - item["start"], item["playerID"],
+                            0, item["playerID"],
                             "第%d轮 · %s · %s" % (item["round"], item["outcome"], item["ironText"]))
         for wave in raid["adds"]:
             for pid, row in wave["players"].items():
@@ -246,14 +273,9 @@ class DongfangWeimingReplayer(GeneralReplayer):
         for row in self.detail["collapse"]:
             if row["start"] is not None:
                 t = self.startTime + row["start"]
-                stop = self.finalTime if row["end"] is None else self.startTime + row["end"]
-                self.timeline.append((t, "45679", "天垣覆灭", min(10000, stop-t), "cast", "#9333a8"))
-        for t, skill, name, duration, kind, color in sorted(self.timeline):
-            if kind[0] + skill not in self.bhBlackList:
-                self.bh.setEnvironment(skill, name, "4516" if kind == "skill" else "2031",
-                                       t, duration, 1, name, kind, color)
-        for calls in self.bh.log["call"].values():
-            calls.sort(key=lambda item: item["start"])
+                kind = "cast" if row["source"] == "读条" else "shout"
+                self.timeline.append((t, "45679", "天垣覆灭", 0, kind, "#9333a8"))
+        build_timeline(self.bh, self.timeline, self.bhBlackList)
         self.detail["phaseSummary"] = "星寰视界 %d 轮   ·   碎钉刺 %d 人次   ·   工匠 %d 轮   ·   覆灭 %d 次" % (
             len({r["round"] for r in raid["iron"]}), len(raid["nails"]), len(raid["adds"]),
             len(self.detail["collapse"]))

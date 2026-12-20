@@ -1,0 +1,676 @@
+{
+  "schemaVersion": 1,
+  "clientVersion": "1.6.0.10132",
+  "logs": "observations.json#sessions",
+  "method": [
+    "逐一比对实际穿戴的附魔或装备事件、10132 的 SkillEvent.tab 与 skills.tab、日志中技能的种类、编号和等级。固伤模型取自下列脚本与反汇编证据，技能是否可会心仅用于交叉检查。",
+    "每个子技能匹配同一场、同一玩家、同一 NPC 上时间最近且尚未匹配的对应包装技能。minMedianMaxWrapperDelayMs 为包装记录减子技能记录的最小、中位和最大毫秒差。只保存聚合值，未写入角色编号。",
+    "按完整原始文件统计，未裁剪战斗时间或主目标。events 是子技能记录总数，effectiveEvents 要求结果 13 为正，damage 是该字段的总和。schools 为原始结果的伤害类型字段，0 外功、2 混元、4 毒性。commonDamage 为最常见的三种有效伤害值及次数。",
+    "只新增下列实测心法与子技能组合。包装记录没有直接伤害，护手可因气血不足而没有子技能。两种附魔的子技能都固定为 1 级，暗器保留触发等级。普通增益和目标易伤不参与固定伤害分成，保留玩法及活动终伤。",
+    "第五场未见新增的固定归因组合。橙武的其他额外伤害仍走普通模型。"
+  ],
+  "sources": {
+    "tables": {
+      "SkillEvent.tab": "81a269a7265cc8b70b64217bdc059b58440403f6884d4a9faf1cc22748733b3d",
+      "skills.tab": "999399926db2e476c914278d9fd269381d7aa7ff6cfa0691c75c2793a598e5b4"
+    },
+    "enchantHelpers": [
+      "../../equipment_effects/fixed-damage-evidence.json",
+      "../../heroic_equipment20261114/fixed-damage-evidence.json",
+      "../event-evidence.json"
+    ],
+    "yellowScripts": [
+      "../yellow-evidence.json#3303",
+      "../yellow-evidence.json#3322"
+    ]
+  },
+  "eventRows": [
+    {
+      "line": 2967,
+      "ID": "3205",
+      "Name": "苍生铸世输出鞋子_1110",
+      "EventType": "CriticalStrike",
+      "SkillID": "46464",
+      "SkillLevel": "1"
+    },
+    {
+      "line": 2978,
+      "ID": "3216",
+      "Name": "苍生铸世输出护手_1280",
+      "EventType": "Hit",
+      "SkillID": "46463",
+      "SkillLevel": "2"
+    },
+    {
+      "line": 2979,
+      "ID": "3217",
+      "Name": "苍生铸世输出鞋子_1280",
+      "EventType": "CriticalStrike",
+      "SkillID": "46464",
+      "SkillLevel": "2"
+    },
+    {
+      "line": 3065,
+      "ID": "3303",
+      "Name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+      "EventType": "Hit",
+      "SkillID": "40788",
+      "SkillLevel": "7"
+    },
+    {
+      "line": 3084,
+      "ID": "3322",
+      "Name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+      "EventType": "Hit",
+      "SkillID": "38950",
+      "SkillLevel": "9"
+    }
+  ],
+  "skills": [
+    {
+      "line": 33321,
+      "SkillID": "37561",
+      "SkillName": "附魔鞋伤害子技能",
+      "MaxLevel": "1",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/输出附魔鞋固定伤害子技能.lua"
+    },
+    {
+      "line": 33322,
+      "SkillID": "37562",
+      "SkillName": "附魔护手伤害子技能",
+      "MaxLevel": "1",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/输出附魔护手固定伤害子技能.lua"
+    },
+    {
+      "line": 34631,
+      "SkillID": "38950",
+      "SkillName": "黄字暗器",
+      "MaxLevel": "14",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/黄字暗器dot.lua"
+    },
+    {
+      "line": 34646,
+      "SkillID": "38966",
+      "SkillName": "黄字暗器子技能",
+      "MaxLevel": "14",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/黄字暗器dot子技能.lua"
+    },
+    {
+      "line": 36425,
+      "SkillID": "40788",
+      "SkillName": "精简护手特效伤害",
+      "MaxLevel": "7",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/精简护手特效伤害.lua"
+    },
+    {
+      "line": 36426,
+      "SkillID": "40789",
+      "SkillName": "精简护手特效伤害子技能",
+      "MaxLevel": "1",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/精简护手特效伤害子技能.lua"
+    },
+    {
+      "line": 41744,
+      "SkillID": "46463",
+      "SkillName": "苍生铸世输出护手固定伤害",
+      "MaxLevel": "2",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/苍生铸世赛季输出护手固定伤害.lua"
+    },
+    {
+      "line": 41745,
+      "SkillID": "46464",
+      "SkillName": "苍生铸世输出鞋子固定伤害",
+      "MaxLevel": "2",
+      "KindType": "Adaptive",
+      "HasCriticalStrike": "0",
+      "ScriptFile": "装备/苍生铸世赛季输出鞋子固定伤害.lua"
+    }
+  ],
+  "ordinarySkills": [
+    {
+      "line": 22328,
+      "SkillID": "25779",
+      "SkillName": "110级CW新增特效丐帮",
+      "MaxLevel": "1",
+      "KindType": "Physics",
+      "HasCriticalStrike": "1",
+      "ScriptFile": "江湖/110级CW新增特效丐帮伤害子技能.lua"
+    },
+    {
+      "line": 22329,
+      "SkillID": "25780",
+      "SkillName": "110级CW新增特效分山",
+      "MaxLevel": "1",
+      "KindType": "Physics",
+      "HasCriticalStrike": "1",
+      "ScriptFile": "江湖/110级CW新增特效分山伤害子技能.lua"
+    },
+    {
+      "line": 29199,
+      "SkillID": "33239",
+      "SkillName": "刀宗新cw特效行云额外伤害",
+      "MaxLevel": "1",
+      "KindType": "Physics",
+      "HasCriticalStrike": "1",
+      "ScriptFile": "江湖/刀宗新cw特效行云额外伤害.lua"
+    },
+    {
+      "line": 32376,
+      "SkillID": "36579",
+      "SkillName": "万灵山庄橙武额外伤害",
+      "MaxLevel": "1",
+      "KindType": "Physics",
+      "HasCriticalStrike": "1",
+      "ScriptFile": "江湖/万灵山庄橙武额外伤害.lua"
+    },
+    {
+      "line": 34760,
+      "SkillID": "39081",
+      "SkillName": "段氏橙武额外伤害",
+      "MaxLevel": "1",
+      "KindType": "NeutralMagic",
+      "HasCriticalStrike": "1",
+      "ScriptFile": "江湖/段氏橙武额外伤害.lua"
+    }
+  ],
+  "allFixedChildren": {
+    "events": 7867,
+    "effectiveEvents": 7856,
+    "damage": 130837065
+  },
+  "fixedByChild": {
+    "1,37561,1": {
+      "events": 3140,
+      "effectiveEvents": 3135,
+      "damage": 34998037
+    },
+    "1,37562,1": {
+      "events": 2059,
+      "effectiveEvents": 2056,
+      "damage": 35283586
+    },
+    "1,38966,10": {
+      "events": 486,
+      "effectiveEvents": 486,
+      "damage": 15636359
+    },
+    "1,38966,13": {
+      "events": 109,
+      "effectiveEvents": 109,
+      "damage": 3133775
+    },
+    "1,38966,14": {
+      "events": 52,
+      "effectiveEvents": 52,
+      "damage": 1839471
+    },
+    "1,38966,9": {
+      "events": 457,
+      "effectiveEvents": 456,
+      "damage": 12643004
+    },
+    "1,40789,1": {
+      "events": 564,
+      "effectiveEvents": 564,
+      "damage": 26053202
+    },
+    "1,42837,1": {
+      "events": 1000,
+      "effectiveEvents": 998,
+      "damage": 1249631
+    }
+  },
+  "added": {
+    "events": 566,
+    "effectiveEvents": 566,
+    "damage": 10775621
+  },
+  "observations": [
+    {
+      "event": "3205",
+      "source": "附魔16676",
+      "fight": 1,
+      "occ": "214w",
+      "wrapper": "1,46464,1",
+      "child": "1,37561,1",
+      "wrapperCount": 44,
+      "wrapperDamage": 0,
+      "events": 44,
+      "effectiveEvents": 44,
+      "damage": 330513,
+      "schools": {
+        "0": 44
+      },
+      "matchingTargets": 44,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        2
+      ],
+      "commonDamage": [
+        [
+          7360,
+          24
+        ],
+        [
+          7213,
+          15
+        ],
+        [
+          10953,
+          2
+        ]
+      ]
+    },
+    {
+      "event": "3216",
+      "source": "附魔16692",
+      "fight": 1,
+      "occ": "214w",
+      "wrapper": "1,46463,2",
+      "child": "1,37562,1",
+      "wrapperCount": 35,
+      "wrapperDamage": 0,
+      "events": 35,
+      "effectiveEvents": 35,
+      "damage": 571862,
+      "schools": {
+        "0": 35
+      },
+      "matchingTargets": 35,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0,
+        1
+      ],
+      "commonDamage": [
+        [
+          16119,
+          18
+        ],
+        [
+          15796,
+          13
+        ],
+        [
+          23987,
+          2
+        ]
+      ]
+    },
+    {
+      "event": "3217",
+      "source": "附魔16691",
+      "fight": 2,
+      "occ": "212dw",
+      "wrapper": "1,46464,2",
+      "child": "1,37561,1",
+      "wrapperCount": 52,
+      "wrapperDamage": 0,
+      "events": 52,
+      "effectiveEvents": 52,
+      "damage": 610229,
+      "schools": {
+        "4": 52
+      },
+      "matchingTargets": 52,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        46
+      ],
+      "commonDamage": [
+        [
+          10746,
+          24
+        ],
+        [
+          10531,
+          13
+        ],
+        [
+          15991,
+          8
+        ]
+      ]
+    },
+    {
+      "event": "3216",
+      "source": "附魔16692",
+      "fight": 2,
+      "occ": "212dw",
+      "wrapper": "1,46463,2",
+      "child": "1,37562,1",
+      "wrapperCount": 40,
+      "wrapperDamage": 0,
+      "events": 40,
+      "effectiveEvents": 40,
+      "damage": 673131,
+      "schools": {
+        "4": 40
+      },
+      "matchingTargets": 40,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        1
+      ],
+      "commonDamage": [
+        [
+          16119,
+          19
+        ],
+        [
+          15796,
+          9
+        ],
+        [
+          23987,
+          7
+        ]
+      ]
+    },
+    {
+      "event": "3322",
+      "source": "装备8,48016词条116172",
+      "fight": 2,
+      "occ": "212dw",
+      "wrapper": "1,38950,9",
+      "child": "1,38966,9",
+      "wrapperCount": 56,
+      "wrapperDamage": 0,
+      "events": 56,
+      "effectiveEvents": 56,
+      "damage": 1582908,
+      "schools": {
+        "4": 56
+      },
+      "matchingTargets": 56,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        1
+      ],
+      "commonDamage": [
+        [
+          25638,
+          27
+        ],
+        [
+          25123,
+          13
+        ],
+        [
+          38150,
+          7
+        ]
+      ]
+    },
+    {
+      "event": "3217",
+      "source": "附魔16691",
+      "fight": 2,
+      "occ": "24w",
+      "wrapper": "1,46464,2",
+      "child": "1,37561,1",
+      "wrapperCount": 52,
+      "wrapperDamage": 0,
+      "events": 52,
+      "effectiveEvents": 52,
+      "damage": 620782,
+      "schools": {
+        "0": 52
+      },
+      "matchingTargets": 52,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        2
+      ],
+      "commonDamage": [
+        [
+          10746,
+          31
+        ],
+        [
+          15991,
+          11
+        ],
+        [
+          10531,
+          5
+        ]
+      ]
+    },
+    {
+      "event": "3216",
+      "source": "附魔16692",
+      "fight": 2,
+      "occ": "24w",
+      "wrapper": "1,46463,2",
+      "child": "1,37562,1",
+      "wrapperCount": 44,
+      "wrapperDamage": 0,
+      "events": 44,
+      "effectiveEvents": 44,
+      "damage": 804770,
+      "schools": {
+        "0": 44
+      },
+      "matchingTargets": 44,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        2
+      ],
+      "commonDamage": [
+        [
+          16119,
+          23
+        ],
+        [
+          23987,
+          9
+        ],
+        [
+          15796,
+          7
+        ]
+      ]
+    },
+    {
+      "event": "3303",
+      "source": "装备7,112482词条116153",
+      "fight": 2,
+      "occ": "2dw",
+      "wrapper": "1,40788,7",
+      "child": "1,40789,1",
+      "wrapperCount": 71,
+      "wrapperDamage": 0,
+      "events": 57,
+      "effectiveEvents": 57,
+      "damage": 3146449,
+      "schools": {
+        "2": 57
+      },
+      "matchingTargets": 57,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0,
+        17
+      ],
+      "commonDamage": [
+        [
+          50967,
+          25
+        ],
+        [
+          49943,
+          16
+        ],
+        [
+          75841,
+          8
+        ]
+      ]
+    },
+    {
+      "event": "3205",
+      "source": "附魔16676",
+      "fight": 3,
+      "occ": "8w",
+      "wrapper": "1,46464,1",
+      "child": "1,37561,1",
+      "wrapperCount": 54,
+      "wrapperDamage": 0,
+      "events": 54,
+      "effectiveEvents": 54,
+      "damage": 444075,
+      "schools": {
+        "0": 54
+      },
+      "matchingTargets": 54,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        19
+      ],
+      "commonDamage": [
+        [
+          7360,
+          28
+        ],
+        [
+          7213,
+          11
+        ],
+        [
+          10953,
+          10
+        ]
+      ]
+    },
+    {
+      "event": "3216",
+      "source": "附魔16692",
+      "fight": 3,
+      "occ": "8w",
+      "wrapper": "1,46463,2",
+      "child": "1,37562,1",
+      "wrapperCount": 39,
+      "wrapperDamage": 0,
+      "events": 39,
+      "effectiveEvents": 39,
+      "damage": 687384,
+      "schools": {
+        "0": 39
+      },
+      "matchingTargets": 39,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0,
+        1
+      ],
+      "commonDamage": [
+        [
+          16119,
+          20
+        ],
+        [
+          15796,
+          12
+        ],
+        [
+          23987,
+          5
+        ]
+      ]
+    },
+    {
+      "event": "3217",
+      "source": "附魔16691",
+      "fight": 4,
+      "occ": "4mw",
+      "wrapper": "1,46464,2",
+      "child": "1,37561,1",
+      "wrapperCount": 54,
+      "wrapperDamage": 0,
+      "events": 54,
+      "effectiveEvents": 54,
+      "damage": 617938,
+      "schools": {
+        "2": 54
+      },
+      "matchingTargets": 54,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0.0,
+        47
+      ],
+      "commonDamage": [
+        [
+          10746,
+          30
+        ],
+        [
+          10531,
+          9
+        ],
+        [
+          15991,
+          9
+        ]
+      ]
+    },
+    {
+      "event": "3216",
+      "source": "附魔16692",
+      "fight": 4,
+      "occ": "4mw",
+      "wrapper": "1,46463,2",
+      "child": "1,37562,1",
+      "wrapperCount": 39,
+      "wrapperDamage": 0,
+      "events": 39,
+      "effectiveEvents": 39,
+      "damage": 685580,
+      "schools": {
+        "2": 39
+      },
+      "matchingTargets": 39,
+      "minMedianMaxWrapperDelayMs": [
+        0,
+        0,
+        1
+      ],
+      "commonDamage": [
+        [
+          16119,
+          23
+        ],
+        [
+          23987,
+          7
+        ],
+        [
+          15796,
+          6
+        ]
+      ]
+    }
+  ]
+}

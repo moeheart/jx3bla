@@ -1,0 +1,4103 @@
+{
+  "schemaVersion": 1,
+  "clientVersion": "1.6.0.10132",
+  "method": [
+    "新增 5 场地图 868 的 125 份装备。按旧目录未识别的精确 type、value1、value2 三元组核查。所有来源均逐件对应到装备、属性或附魔表，空的 value2 归一为 0。",
+    "客户端技能、气劲、事件与说明使用 10132 归档。通用装备表和历史脚本另列来源。表路径相对本机 26 项目目录，references 相对本文件。装备类别沿用警长装备表编号。",
+    "穿戴者按每场每人每个签名去重。S 是其施放的 21 号 scheme 1 记录，B 是其身上非移除且层数为正的 13 号记录，含刷新和快照。两者均不代表由装备独立触发的次数。",
+    "沿用已审定的普通端处理和静态属性。无界只扩展实际穿戴的心法。无界专表没有覆盖本次相关的技能 ID 或气劲等级，未观测到的触发只保留原有日志处理语义。",
+    "橙武条目同时核对场景分发表。面板不重复添加招式状态，副本可走主动路径，不能根据被动事件概率模拟。普通额外伤害使用技能系数，附魔及黄字固伤另按实际子技能判定。"
+  ],
+  "files": {
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/skills.tab": "999399926db2e476c914278d9fd269381d7aa7ff6cfa0691c75c2793a598e5b4",
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/SkillEvent.tab": "81a269a7265cc8b70b64217bdc059b58440403f6884d4a9faf1cc22748733b3d",
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/Buff.tab": "4211c23459f0b1723a98350c67e9187cb338ffa06260c3e7c5212b5e8c4f5375",
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/ui/scheme/case/skillevent.txt": "73c470836dece3400fbe5e65e41473ebf89563eab427d05b98d4b2ebd34bc32f",
+    "jx3decrypt/unpack_result/settings/item/Attrib.tab": "83c167a4e4914ddbf9468e1d06e033a4f2205422e42eb47b546202d4ed47b5a8",
+    "jx3decrypt/unpack_result/settings/item/Enchant.tab": "9bbdd0fbab77042b2e1df4de444f30e9a8e62ba6f26fca54195638275760d20e",
+    "jx3decrypt/unpack_result/settings/item/Custom_Trinket.tab": "af287215e29d5061a123f2cb56ef61b755f0d30cdcd5fb3b079cc88e77f3f96b",
+    "jx3decrypt/unpack_result/settings/item/Custom_Armor.tab": "ce8fa45da32de1a7b9be294753661fa52946abd488d7d6b77c4075e9b02e5963",
+    "jx3decrypt/unpack_result/settings/item/Custom_Weapon.tab": "07349039004ba56011b6e58a0e668e97c634a31b8063b2b1895e673c4d331348",
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill_mobile/skills.tab": "02d77bef0b4646df5ca698815b5cc389210a5b3a8e09aa85d65df27af46a6c3e",
+    "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill_mobile/Buff.tab": "7603953968f9a56093851711714dfa8c3c322e68f0dba554e0ce55cc1071714a"
+  },
+  "baselineSha256": "20a928cff90bd80e5fb4f673dc900453f73194c6c90d2221290118d9aec041af",
+  "strain": {
+    "buff": 29608,
+    "effective": "2026-11-19 07:00 Asia/Shanghai",
+    "boundary": "按 10090 公告日期和项目更新日常用时间划分，具体开服分钟未核定。",
+    "versions": {
+      "10087": {
+        "path": "jx3jingyu/data/patch_20261116/mechanics/source-1794816614160194100/unpack_result/settings/skill/Buff.tab",
+        "sha256": "3fd69a48a491d161b7d7d30c2556dbd9ce8f1f37e69aae96697e34a4dae2bd6d",
+        "perStack": {
+          "17": 15,
+          "19": 22,
+          "28": 21
+        }
+      },
+      "10090": {
+        "path": "jx3jingyu/data/patch_20261119/mechanics/source-1795067976181217400/unpack_result/settings/skill/Buff.tab",
+        "sha256": "d6315f34239a89f72885060ce97bf62fafb6022cc64293bb353b62b434adf70c",
+        "perStack": {
+          "17": 15,
+          "19": 64,
+          "28": 52
+        }
+      },
+      "10132": {
+        "path": "jx3decrypt/reports/dongfang-20261219/10132/unpack_result/settings/skill/Buff.tab",
+        "sha256": "4211c23459f0b1723a98350c67e9187cb338ffa06260c3e7c5212b5e8c4f5375",
+        "perStack": {
+          "17": 15,
+          "19": 64,
+          "28": 52
+        }
+      }
+    }
+  },
+  "dispatcher": {
+    "file": "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua",
+    "sha256": "22fd96298f1e02247db82dfabebf3052643ae8715508bd35c005c4be3ffc41f6"
+  },
+  "events": {
+    "1929": {
+      "name": "110级新CW特效花间",
+      "sources": [
+        {
+          "source": "装备8,45303词条44028",
+          "table": "Custom_Weapon.tab",
+          "line": 44993,
+          "name": "意真",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 44030,
+          "attribute": [
+            "atSkillEventHandler",
+            "1929",
+            "1929",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "1929",
+        "Name": "110级新CW特效花间",
+        "EventType": "Cast",
+        "Odds": "614",
+        "SkillID": "25768",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "0",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "18730",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "25768/1",
+      "dispatcher": "",
+      "skill": "25768/1",
+      "skillName": "110CW新增特效花间游",
+      "script": "江湖/110CW新增特效花间游伤害子技能.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "NeutralMagic",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/江湖/110CW新增特效花间游伤害子技能.lua",
+        "../../equipment_effects/event-evidence.json#1929"
+      ],
+      "handling": "花间游兰摧玉折的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S25768/1": {
+          "2dw": 0
+        }
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "descriptionLine": 470,
+      "description": "装备：施展“兰摧玉折”有几率额外造成一次少量伤害效果"
+    },
+    "1931": {
+      "name": "110级新CW特效气纯",
+      "sources": [
+        {
+          "source": "装备8,45307词条44032",
+          "table": "Custom_Weapon.tab",
+          "line": 44997,
+          "name": "仙灵",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 44034,
+          "attribute": [
+            "atSkillEventHandler",
+            "1931",
+            "1931",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "1931",
+        "Name": "110级新CW特效气纯",
+        "EventType": "Cast",
+        "Odds": "307",
+        "SkillID": "25770",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "0",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "367",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "25770/1",
+      "dispatcher": "",
+      "skill": "25770/1",
+      "skillName": "110CW新增特效紫霞功",
+      "script": "江湖/110CW新增特效紫霞功.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "NeutralMagic",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/江湖/110CW新增特效紫霞功.lua",
+        "../../equipment_effects/event-evidence.json#1931"
+      ],
+      "handling": "紫霞功四象轮回的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "4mw": 1
+      },
+      "logRecords": {
+        "S25770/1": {
+          "4mw": 0
+        }
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "descriptionLine": 472,
+      "description": "装备：施展“四象轮回”有几率额外造成一次少量伤害效果"
+    },
+    "1939": {
+      "name": "110级新CW特效丐帮",
+      "sources": [
+        {
+          "source": "装备8,45317词条44042",
+          "table": "Custom_Weapon.tab",
+          "line": 45007,
+          "name": "暴龙震江",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 44044,
+          "attribute": [
+            "atSkillEventHandler",
+            "1939",
+            "1939",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "1939",
+        "Name": "110级新CW特效丐帮",
+        "EventType": "Cast",
+        "Odds": "512",
+        "SkillID": "25779",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "0",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "5266",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "25779/1",
+      "dispatcher": "",
+      "skill": "25779/1",
+      "skillName": "110级CW新增特效丐帮",
+      "script": "江湖/110级CW新增特效丐帮伤害子技能.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "Physics",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [],
+      "handling": "丐帮龙战于野的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "9": 1
+      },
+      "logRecords": {
+        "S25779/1": {
+          "9": 2
+        }
+      },
+      "descriptionLine": 480,
+      "description": "装备：施展“龙战于野”有几率额外造成一次少量伤害效果"
+    },
+    "1940": {
+      "name": "110级新CW特效分山",
+      "sources": [
+        {
+          "source": "装备8,45320词条44045",
+          "table": "Custom_Weapon.tab",
+          "line": 45010,
+          "name": "天下宏愿",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 44047,
+          "attribute": [
+            "atSkillEventHandler",
+            "1940",
+            "1940",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source": "装备8,47784词条44045",
+          "table": "Custom_Weapon.tab",
+          "line": 47474,
+          "name": "边魂不寐",
+          "level": "1030",
+          "field": "Magic10Type",
+          "attribLine": 44047,
+          "attribute": [
+            "atSkillEventHandler",
+            "1940",
+            "1940",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "1940",
+        "Name": "110级新CW特效分山",
+        "EventType": "Cast",
+        "Odds": "307",
+        "SkillID": "25780",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "0",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "13047",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "25780/1",
+      "dispatcher": "",
+      "skill": "25780/1",
+      "skillName": "110级CW新增特效分山",
+      "script": "江湖/110级CW新增特效分山伤害子技能.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "Physics",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [],
+      "handling": "苍云盾击的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "21d": 1,
+        "21t": 1
+      },
+      "logRecords": {
+        "S25780/1": {
+          "21d": 0,
+          "21t": 0
+        }
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "descriptionLine": 481,
+      "description": "装备：施展“盾击”有几率额外造成一次少量伤害效果"
+    },
+    "2392": {
+      "name": "110级CW额外伤害特效刀宗",
+      "sources": [
+        {
+          "source": "装备8,45330词条56633",
+          "table": "Custom_Weapon.tab",
+          "line": 45020,
+          "name": "烛微刀",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 56635,
+          "attribute": [
+            "atSkillEventHandler",
+            "2392",
+            "2392",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2392",
+        "Name": "110级CW额外伤害特效刀宗",
+        "EventType": "Cast",
+        "Odds": "256",
+        "SkillID": "33239",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "67108864",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "33239/1",
+      "dispatcher": "",
+      "skill": "33239/1",
+      "skillName": "刀宗新cw特效行云额外伤害",
+      "script": "江湖/刀宗新cw特效行云额外伤害.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "Physics",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [],
+      "handling": "刀宗行云势的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "213": 1
+      },
+      "logRecords": {
+        "S33239/1": {
+          "213": 13
+        }
+      },
+      "descriptionLine": 580,
+      "description": "装备：施展“行云势”有几率额外造成一次少量伤害效果"
+    },
+    "2571": {
+      "name": "CW额外伤害特效万灵山庄",
+      "sources": [
+        {
+          "source": "装备8,47795词条62304",
+          "table": "Custom_Weapon.tab",
+          "line": 47485,
+          "name": "穹霄待游",
+          "level": "1030",
+          "field": "Magic10Type",
+          "attribLine": 62306,
+          "attribute": [
+            "atSkillEventHandler",
+            "2571",
+            "2571",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source": "装备8,47828词条62304",
+          "table": "Custom_Weapon.tab",
+          "line": 47518,
+          "name": "穹霄待游",
+          "level": "1110",
+          "field": "Magic10Type",
+          "attribLine": 62306,
+          "attribute": [
+            "atSkillEventHandler",
+            "2571",
+            "2571",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2571",
+        "Name": "CW额外伤害特效万灵山庄",
+        "EventType": "Cast",
+        "Odds": "256",
+        "SkillID": "36579",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "67108864",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "36579/1",
+      "dispatcher": "",
+      "skill": "36579/1",
+      "skillName": "万灵山庄橙武额外伤害",
+      "script": "江湖/万灵山庄橙武额外伤害.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "Physics",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [],
+      "handling": "万灵劲风簇的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "214": 2
+      },
+      "logRecords": {
+        "S36579/1": {
+          "214": 267
+        }
+      },
+      "descriptionLine": 642,
+      "description": "装备：施展“劲风簇”有几率额外造成一次少量伤害效果"
+    },
+    "2724": {
+      "name": "段氏130CW触发",
+      "sources": [
+        {
+          "source": "装备8,45332词条86281",
+          "table": "Custom_Weapon.tab",
+          "line": 45022,
+          "name": "伏龙阳焰",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 86283,
+          "attribute": [
+            "atSkillEventHandler",
+            "2724",
+            "2724",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2724",
+        "Name": "段氏130CW触发",
+        "EventType": "Cast",
+        "Odds": "25",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "128",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "39078/2",
+      "skillName": "段氏橙武特效触发",
+      "script": "item\\橙武_周天功_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "段氏橙武。按实际技能与对应气劲计，气劲层数和刷新次数不等于触发次数。",
+      "buffs": {
+        "29604/2": {
+          "name": "段氏橙武效果",
+          "maxStack": 3,
+          "count": 10,
+          "interval": 16,
+          "attributes": []
+        }
+      },
+      "wearers": {
+        "215": 1
+      },
+      "logRecords": {
+        "S39078/2": {
+          "215": 12
+        },
+        "B29604/2": {
+          "215": 36
+        }
+      },
+      "observedMaxStack": {
+        "B29604/2": 3
+      },
+      "dispatcherLine": 41,
+      "descriptionLine": 691,
+      "description": "装备：施展内功招式命中后，一定几率回复100点任督二脉能量，使自身10秒内下3次“引窍”或“破穴”伤害提高100%，施展后回复30点任督二脉能量。该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2725": {
+      "name": "cw额外伤害特效段氏",
+      "sources": [
+        {
+          "source": "装备8,45332词条86283",
+          "table": "Custom_Weapon.tab",
+          "line": 45022,
+          "name": "伏龙阳焰",
+          "level": "719",
+          "field": "Magic10Type",
+          "attribLine": 86285,
+          "attribute": [
+            "atSkillEventHandler",
+            "2725",
+            "2725",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2725",
+        "Name": "cw额外伤害特效段氏",
+        "EventType": "Cast",
+        "Odds": "256",
+        "SkillID": "39081",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "67108864",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "39081/1",
+      "dispatcher": "",
+      "skill": "39081/1",
+      "skillName": "段氏橙武额外伤害",
+      "script": "江湖/段氏橙武额外伤害.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "NeutralMagic",
+        "FunctionType": "Damage",
+        "HasCriticalStrike": "1",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [],
+      "handling": "段氏断脉的额外伤害。使用技能系数，可会心，按普通伤害事件结算。",
+      "buffs": {},
+      "wearers": {
+        "215": 1
+      },
+      "logRecords": {
+        "S39081/1": {
+          "215": 12
+        }
+      },
+      "descriptionLine": 692,
+      "description": "装备：施展“断脉”有几率额外造成一次少量伤害"
+    },
+    "2738": {
+      "name": "130级丐帮cw特效",
+      "sources": [
+        {
+          "source": "装备8,45317词条93623",
+          "table": "Custom_Weapon.tab",
+          "line": 45007,
+          "name": "暴龙震江",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93625,
+          "attribute": [
+            "atSkillEventHandler",
+            "2738",
+            "2738",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2738",
+        "Name": "130级丐帮cw特效",
+        "EventType": "Cast",
+        "Odds": "15",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "12",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "6950/8",
+      "skillName": "丐帮_橙武_挂buff",
+      "script": "丐帮\\丐帮_橙武_挂buff.lua",
+      "skillFields": {
+        "MaxLevel": "20",
+        "KindType": "Physics",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "丐帮橙武。按技能、气劲以及相关招式修饰的实际结算处理。",
+      "buffs": {
+        "6466/8": {
+          "name": "丐帮_橙武buff",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atSkillEventHandler",
+              "1065",
+              ""
+            ],
+            [
+              "atSkillEventHandler",
+              "1140",
+              ""
+            ],
+            [
+              "atSetTalentRecipe",
+              "5569",
+              "1"
+            ],
+            [
+              "atSetTalentRecipe",
+              "5570",
+              "1"
+            ],
+            [
+              "atSetTalentRecipe",
+              "5571",
+              "1"
+            ],
+            [
+              "atExecuteScript",
+              "skill\\丐帮\\套路及子技能\\橙武重置亢龙.lua",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "9": 1
+      },
+      "logRecords": {
+        "S6950/8": {
+          "9": 11
+        },
+        "B6466/8": {
+          "9": 11
+        }
+      },
+      "observedMaxStack": {
+        "B6466/8": 1
+      },
+      "dispatcherLine": 26,
+      "descriptionLine": 699,
+      "description": "装备：施展外功伤害招式命中后，一定几率使6秒内施展“亢龙有悔”伤害提高44%，无调息时间，不消耗内力值，且对当前目标触发一段额外伤害，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2739": {
+      "name": "130级气纯Cw特效",
+      "sources": [
+        {
+          "source": "装备8,45307词条93612",
+          "table": "Custom_Weapon.tab",
+          "line": 44997,
+          "name": "仙灵",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93614,
+          "attribute": [
+            "atSkillEventHandler",
+            "2739",
+            "2739",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2739",
+        "Name": "130级气纯Cw特效",
+        "EventType": "Cast",
+        "Odds": "25",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "128",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1853/8",
+      "skillName": "紫霞功_加buff",
+      "script": "item\\橙武_紫霞功_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "20",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/item/橙武_紫霞功_加buff.lua",
+        "../../equipment_effects/event-evidence.json#2739",
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "紫霞功橙武。监测 1916/8 的回气和招式修饰，实际记录之外不模拟。",
+      "buffs": {
+        "1916/8": {
+          "name": "80橙武_紫霞功_两仪化形回气",
+          "maxStack": 3,
+          "count": 1,
+          "interval": 160,
+          "attributes": [
+            [
+              "atExecuteScript",
+              "skill\\纯阳\\套路及子技能\\气纯瞬间满气剑.lua",
+              ""
+            ],
+            [
+              "atSetTalentRecipe",
+              "5756",
+              "1"
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "4mw": 1
+      },
+      "logRecords": {
+        "S1853/8": {
+          "4mw": 0
+        },
+        "B1916/8": {
+          "4mw": 0
+        }
+      },
+      "observedMaxStack": {
+        "B1916/8": 0
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "dispatcherLine": 16,
+      "descriptionLine": 700,
+      "description": "装备：施展混元招式命中后，一定几率立刻获得5柄“气剑”，且10秒内下3个“万世不竭·二段”伤害提高50%，命中目标后再次获得5柄“气剑”，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2740": {
+      "name": "130级花间CW特效第三条",
+      "sources": [
+        {
+          "source": "装备8,45303词条93617",
+          "table": "Custom_Weapon.tab",
+          "line": 44993,
+          "name": "意真",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93619,
+          "attribute": [
+            "atSkillEventHandler",
+            "2740",
+            "2740",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2740",
+        "Name": "130级花间CW特效第三条",
+        "EventType": "Cast",
+        "Odds": "41",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "128",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1856/8",
+      "skillName": "花间游_加buff",
+      "script": "item\\橙武_花间游_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/item/橙武_花间游_加buff.lua",
+        "../../equipment_effects/event-evidence.json#2740",
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "花间游橙武。监测 1913/8 重置调息的招式状态。",
+      "buffs": {
+        "1913/8": {
+          "name": "130橙武_花间游_玉石附钟林毓秀",
+          "maxStack": 1,
+          "count": 16,
+          "interval": 4,
+          "attributes": [
+            [
+              "atClearCoolDown",
+              "176",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S1856/8": {
+          "2dw": 0
+        },
+        "B1913/8": {
+          "2dw": 0
+        }
+      },
+      "observedMaxStack": {
+        "B1913/8": 0
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "dispatcherLine": 12,
+      "descriptionLine": 701,
+      "description": "装备：施展混元招式命中后，一定几率使4秒内“玉石俱焚”无调息时间，结算前将刷新目标身上属于自身的持续伤害，命中目标后附带“商阳指”“钟林毓秀”不利效果，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2741": {
+      "name": "130级傲血cw特效",
+      "sources": [
+        {
+          "source": "装备8,45305词条93610",
+          "table": "Custom_Weapon.tab",
+          "line": 44995,
+          "name": "掠炎",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93612,
+          "attribute": [
+            "atSkillEventHandler",
+            "2741",
+            "2741",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2741",
+        "Name": "130级傲血cw特效",
+        "EventType": "Cast",
+        "Odds": "82",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "12",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1850/8",
+      "skillName": "傲血战意_加buff",
+      "script": "item\\橙武_傲血战意_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/item/橙武_傲血战意_加buff.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "傲血战意橙武。监测 1911/8 的调息重置和招式修饰。",
+      "buffs": {
+        "1911/8": {
+          "name": "130级橙武_傲血战意_龙牙附致残",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "6442",
+              "1"
+            ],
+            [
+              "atExecuteScript",
+              "skill\\天策\\重置龙吟调息.lua",
+              ""
+            ],
+            [
+              "atSkillEventHandler",
+              "573",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "3d": 2
+      },
+      "logRecords": {
+        "S1850/8": {
+          "3d": 22
+        },
+        "B1911/8": {
+          "3d": 22
+        }
+      },
+      "observedMaxStack": {
+        "B1911/8": 1
+      },
+      "dispatcherLine": 14,
+      "descriptionLine": 702,
+      "description": "装备：施展外功招式命中后，一定几率立即回复5点战意，6秒内施展“龙吟”无调息时间，施展“龙牙”命中目标后回复5点战意并额外造成1次伤害，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2747": {
+      "name": "130级洗髓经CW特效第三条",
+      "sources": [
+        {
+          "source": "装备8,45670词条93609",
+          "table": "Custom_Weapon.tab",
+          "line": 45360,
+          "name": "煞·降魔境",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93611,
+          "attribute": [
+            "atSkillEventHandler",
+            "2747",
+            "2747",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2747",
+        "Name": "130级洗髓经CW特效第三条",
+        "EventType": "Cast",
+        "Odds": "31",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "16",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1855/8",
+      "skillName": "洗髓经_加buff",
+      "script": "item\\橙武_洗髓经_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "洗髓经橙武。1855/8 由场景脚本分发。1920/8 为同级洗髓经气劲，关联 2862/1 的招式修饰，未在本批样本验证触发。",
+      "buffs": {
+        "1920/8": {
+          "name": "130橙武_洗髓经_威胁提高",
+          "maxStack": 1,
+          "count": 24,
+          "interval": 4,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "2862",
+              "1"
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "1t": 1
+      },
+      "logRecords": {
+        "S1855/8": {
+          "1t": 0
+        },
+        "B1920/8": {
+          "1t": 0
+        }
+      },
+      "observedMaxStack": {
+        "B1920/8": 0
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "dispatcherLine": 11,
+      "descriptionLine": 708,
+      "description": "装备：施展阳性招式命中后，一定几率恢复3点禅那，施展“韦陀献杵”命中目标后获得3点禅那，“韦陀献杵”伤害提高90%，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2754": {
+      "name": "130级橙武第三条分山",
+      "sources": [
+        {
+          "source": "装备8,45320词条93624",
+          "table": "Custom_Weapon.tab",
+          "line": 45010,
+          "name": "天下宏愿",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93626,
+          "attribute": [
+            "atSkillEventHandler",
+            "2754",
+            "2754",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2754",
+        "Name": "130级橙武第三条分山",
+        "EventType": "Cast",
+        "Odds": "31",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131084",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "13410/15",
+      "skillName": "苍云橙武加buff",
+      "script": "item\\橙武_苍云_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "20",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "分山劲橙武。场景分发为 13410/15，同级气劲 8474/15 记录招式修饰与调息。",
+      "buffs": {
+        "8474/15": {
+          "name": "苍云橙武触发buff效果",
+          "maxStack": 1,
+          "count": 16,
+          "interval": 4,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "1941",
+              "1"
+            ],
+            [
+              "atExecuteScript",
+              "skill/苍云/90级奇穴/清绝刀和盾压的CD.lua",
+              ""
+            ],
+            [
+              "atClearCoolDown",
+              "800",
+              ""
+            ],
+            [
+              "atClearCoolDown",
+              "802",
+              ""
+            ],
+            [
+              "atExecuteScript",
+              "skill/苍云/90级奇穴/清绝刀和盾压的CD.lua",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "21d": 1
+      },
+      "logRecords": {
+        "S13410/15": {
+          "21d": 10
+        },
+        "B8474/15": {
+          "21d": 10
+        }
+      },
+      "observedMaxStack": {
+        "B8474/15": 1
+      },
+      "dispatcherLine": 29,
+      "descriptionLine": 713,
+      "description": "装备：施展外功招式命中后，一定几率回复70点怒气，4秒内，擎刀姿态下绝刀伤害提高30%，消耗降低100%，且为目标添加一层持续伤害效果，最多叠加3层。擎盾姿态下盾压无调息，获得的怒气值提高100%，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "2757": {
+      "name": "130级刀宗CW特效第三条",
+      "sources": [
+        {
+          "source": "装备8,45330词条93632",
+          "table": "Custom_Weapon.tab",
+          "line": 45020,
+          "name": "烛微刀",
+          "level": "719",
+          "field": "Magic9Type",
+          "attribLine": 93634,
+          "attribute": [
+            "atSkillEventHandler",
+            "2757",
+            "2757",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "2757",
+        "Name": "130级刀宗CW特效第三条",
+        "EventType": "Cast",
+        "Odds": "25",
+        "SkillID": "19",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131084",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "33238/3",
+      "skillName": "刀宗橙武特效触发",
+      "script": "item\\橙武_孤锋诀_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "20",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "刀宗橙武。对应 24752/3 断云和 33673/3 孤锋，保留两者各自的刷新和层数。",
+      "buffs": {
+        "24752/3": {
+          "name": "刀宗橙武效果_断云",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "6406",
+              "1"
+            ]
+          ]
+        },
+        "33673/3": {
+          "name": "刀宗橙武效果_孤锋",
+          "maxStack": 8,
+          "count": 1,
+          "interval": 720,
+          "attributes": []
+        }
+      },
+      "wearers": {
+        "213": 1
+      },
+      "logRecords": {
+        "S33238/3": {
+          "213": 9
+        },
+        "B24752/3": {
+          "213": 9
+        },
+        "B33673/3": {
+          "213": 12
+        }
+      },
+      "observedMaxStack": {
+        "B24752/3": 1,
+        "B33673/3": 8
+      },
+      "dispatcherLine": 39,
+      "descriptionLine": 716,
+      "description": "装备：施展外功招式命中后，一定几率获得100点锐意并切换至“双持武器”状态，下8次“孤锋破浪”命中时对至多1个目标造成的伤害提高130%（优先当前选中目标），6秒内“断云势”无消耗，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "3149": {
+      "name": "34000CW无双",
+      "sources": [
+        {
+          "source": "装备8,45303词条108126",
+          "table": "Custom_Weapon.tab",
+          "line": 44993,
+          "name": "意真",
+          "level": "719",
+          "field": "Magic15Type",
+          "attribLine": 107887,
+          "attribute": [
+            "atSkillEventHandler",
+            "3149",
+            "3149",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,45307词条108126",
+          "table": "Custom_Weapon.tab",
+          "line": 44997,
+          "name": "仙灵",
+          "level": "719",
+          "field": "Magic15Type",
+          "attribLine": 107887,
+          "attribute": [
+            "atSkillEventHandler",
+            "3149",
+            "3149",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3149",
+        "Name": "34000CW无双",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "39088",
+        "SkillLevel": "17",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "39088/17",
+      "dispatcher": "",
+      "skill": "39088/17",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "skillFields": {
+        "MaxLevel": "29",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../../dongfang10132/event-evidence.json#3149"
+      ],
+      "handling": "每层无双 15，最多 5 层。",
+      "buffs": {
+        "29608/17": {
+          "name": "34000CW无双黄字",
+          "maxStack": 5,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atStrainBase",
+              "15",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1,
+        "4mw": 1
+      },
+      "logRecords": {
+        "S39088/17": {
+          "2dw": 1216,
+          "4mw": 1094
+        },
+        "B29608/17": {
+          "2dw": 888,
+          "4mw": 864
+        }
+      },
+      "observedMaxStack": {
+        "B29608/17": 5
+      },
+      "descriptionLine": 918,
+      "description": "装备：命中后获得神兵·无双气劲，自身提升无双等级，可叠加五层，持续6秒"
+    },
+    "3203": {
+      "name": "苍生铸世输出腰带_1110",
+      "sources": [
+        {
+          "source": "附魔16675",
+          "table": "Enchant.tab",
+          "line": 13047,
+          "name": "定尘血石·伤·腰",
+          "attribute": [
+            "atSkillEventHandler",
+            "3203",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3203",
+        "Name": "苍生铸世输出腰带_1110",
+        "EventType": "Hit",
+        "Odds": "205",
+        "SkillID": "22169",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "492",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "22169/1",
+      "dispatcher": "",
+      "skill": "22169/1",
+      "skillName": "输出附魔伤害波动",
+      "script": "装备\\输出附魔伤害波动.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/输出附魔伤害波动.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/输出附魔伤害波动.lua",
+        "../../heroic_equipment20261114/event-evidence.json#3203"
+      ],
+      "handling": "伤害波动按实录 15455/1 和 15455/2 分别计入 10/1024 和 51/1024 伤害加成。",
+      "buffs": {
+        "15455/1": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 128,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "10",
+              ""
+            ]
+          ]
+        },
+        "15455/2": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 128,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "51",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S22169/1": {
+          "2dw": 17
+        },
+        "B15455/1": {
+          "2dw": 5
+        },
+        "B15455/2": {
+          "2dw": 12
+        }
+      },
+      "observedMaxStack": {
+        "B15455/1": 1,
+        "B15455/2": 1
+      }
+    },
+    "3205": {
+      "name": "苍生铸世输出鞋子_1110",
+      "sources": [
+        {
+          "source": "附魔16676",
+          "table": "Enchant.tab",
+          "line": 13048,
+          "name": "定尘血石·伤·鞋",
+          "attribute": [
+            "atSkillEventHandler",
+            "3205",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3205",
+        "Name": "苍生铸世输出鞋子_1110",
+        "EventType": "CriticalStrike",
+        "Odds": "1024",
+        "SkillID": "46464",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "492",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "46464/1",
+      "dispatcher": "",
+      "skill": "46464/1",
+      "skillName": "苍生铸世输出鞋子固定伤害",
+      "script": "装备/苍生铸世赛季输出鞋子固定伤害.lua",
+      "skillFields": {
+        "MaxLevel": "2",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua",
+        "../../heroic_equipment20261114/event-evidence.json#3205"
+      ],
+      "handling": "鞋子附魔。只按 37561/1 的实际固定伤害归因，46464/1 不补伤害。",
+      "buffs": {},
+      "wearers": {
+        "214w": 1,
+        "8w": 1
+      },
+      "logRecords": {
+        "S46464/1": {
+          "214w": 44,
+          "8w": 54
+        },
+        "S37561/1": {
+          "214w": 44,
+          "8w": 54
+        }
+      },
+      "fixedDamageChild": "37561/1"
+    },
+    "3215": {
+      "name": "苍生铸世输出腰带_1280",
+      "sources": [
+        {
+          "source": "附魔16690",
+          "table": "Enchant.tab",
+          "line": 13062,
+          "name": "定尘血玉·伤·腰",
+          "attribute": [
+            "atSkillEventHandler",
+            "3215",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3215",
+        "Name": "苍生铸世输出腰带_1280",
+        "EventType": "Hit",
+        "Odds": "205",
+        "SkillID": "22169",
+        "SkillLevel": "1",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "492",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "22169/1",
+      "dispatcher": "",
+      "skill": "22169/1",
+      "skillName": "输出附魔伤害波动",
+      "script": "装备\\输出附魔伤害波动.lua",
+      "skillFields": {
+        "MaxLevel": "1",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/输出附魔伤害波动.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/输出附魔伤害波动.lua",
+        "../../dongfang10132/event-evidence.json#3215"
+      ],
+      "handling": "按气劲等级计入 10/1024 或 51/1024 伤害加成。",
+      "buffs": {
+        "15455/1": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 128,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "10",
+              ""
+            ]
+          ]
+        },
+        "15455/2": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 128,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "51",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "212dw": 1,
+        "214w": 1,
+        "24w": 1,
+        "4mw": 1,
+        "8w": 1
+      },
+      "logRecords": {
+        "S22169/1": {
+          "212dw": 19,
+          "214w": 16,
+          "24w": 20,
+          "4mw": 19,
+          "8w": 19
+        },
+        "B15455/1": {
+          "212dw": 5,
+          "214w": 5,
+          "24w": 6,
+          "4mw": 7,
+          "8w": 7
+        },
+        "B15455/2": {
+          "212dw": 14,
+          "214w": 11,
+          "24w": 14,
+          "4mw": 12,
+          "8w": 12
+        }
+      },
+      "observedMaxStack": {
+        "B15455/1": 1,
+        "B15455/2": 1
+      }
+    },
+    "3216": {
+      "name": "苍生铸世输出护手_1280",
+      "sources": [
+        {
+          "source": "附魔16692",
+          "table": "Enchant.tab",
+          "line": 13064,
+          "name": "定尘血玉·伤·腕",
+          "attribute": [
+            "atSkillEventHandler",
+            "3216",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3216",
+        "Name": "苍生铸世输出护手_1280",
+        "EventType": "Hit",
+        "Odds": "102",
+        "SkillID": "46463",
+        "SkillLevel": "2",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "492",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "46463/2",
+      "dispatcher": "",
+      "skill": "46463/2",
+      "skillName": "苍生铸世输出护手固定伤害",
+      "script": "装备/苍生铸世赛季输出护手固定伤害.lua",
+      "skillFields": {
+        "MaxLevel": "2",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua",
+        "../../dongfang10132/event-evidence.json#3216"
+      ],
+      "handling": "护手固定伤害，包装技能为 2 级，子技能仍是 1 级。",
+      "buffs": {},
+      "wearers": {
+        "212dw": 1,
+        "214w": 1,
+        "24w": 1,
+        "2dw": 1,
+        "4mw": 1,
+        "5dw": 1,
+        "8w": 1
+      },
+      "logRecords": {
+        "S46463/2": {
+          "212dw": 40,
+          "214w": 35,
+          "24w": 44,
+          "2dw": 41,
+          "4mw": 39,
+          "5dw": 40,
+          "8w": 39
+        },
+        "S37562/1": {
+          "212dw": 40,
+          "214w": 35,
+          "24w": 44,
+          "2dw": 41,
+          "4mw": 39,
+          "5dw": 40,
+          "8w": 39
+        }
+      },
+      "fixedDamageChild": "37562/1"
+    },
+    "3217": {
+      "name": "苍生铸世输出鞋子_1280",
+      "sources": [
+        {
+          "source": "附魔16691",
+          "table": "Enchant.tab",
+          "line": 13063,
+          "name": "定尘血玉·伤·鞋",
+          "attribute": [
+            "atSkillEventHandler",
+            "3217",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3217",
+        "Name": "苍生铸世输出鞋子_1280",
+        "EventType": "CriticalStrike",
+        "Odds": "1024",
+        "SkillID": "46464",
+        "SkillLevel": "2",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "492",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "46464/2",
+      "dispatcher": "",
+      "skill": "46464/2",
+      "skillName": "苍生铸世输出鞋子固定伤害",
+      "script": "装备/苍生铸世赛季输出鞋子固定伤害.lua",
+      "skillFields": {
+        "MaxLevel": "2",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua",
+        "../../dongfang10132/event-evidence.json#3217"
+      ],
+      "handling": "鞋子固定伤害，包装技能为 2 级，子技能仍是 1 级。",
+      "buffs": {},
+      "wearers": {
+        "212dw": 1,
+        "24w": 1,
+        "4mw": 1
+      },
+      "logRecords": {
+        "S46464/2": {
+          "212dw": 52,
+          "24w": 52,
+          "4mw": 54
+        },
+        "S37561/1": {
+          "212dw": 52,
+          "24w": 52,
+          "4mw": 54
+        }
+      },
+      "fixedDamageChild": "37561/1"
+    },
+    "3228": {
+      "name": "50级1030品CW无双",
+      "sources": [
+        {
+          "source": "装备8,47769词条115838",
+          "table": "Custom_Weapon.tab",
+          "line": 47459,
+          "name": "寒锋凌日",
+          "level": "1030",
+          "field": "Magic15Type",
+          "attribLine": 115598,
+          "attribute": [
+            "atSkillEventHandler",
+            "3228",
+            "3228",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,47775词条115838",
+          "table": "Custom_Weapon.tab",
+          "line": 47465,
+          "name": "承瞑愿",
+          "level": "1030",
+          "field": "Magic15Type",
+          "attribLine": 115598,
+          "attribute": [
+            "atSkillEventHandler",
+            "3228",
+            "3228",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,47784词条115838",
+          "table": "Custom_Weapon.tab",
+          "line": 47474,
+          "name": "边魂不寐",
+          "level": "1030",
+          "field": "Magic15Type",
+          "attribLine": 115598,
+          "attribute": [
+            "atSkillEventHandler",
+            "3228",
+            "3228",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,47795词条115838",
+          "table": "Custom_Weapon.tab",
+          "line": 47485,
+          "name": "穹霄待游",
+          "level": "1030",
+          "field": "Magic15Type",
+          "attribLine": 115598,
+          "attribute": [
+            "atSkillEventHandler",
+            "3228",
+            "3228",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3228",
+        "Name": "50级1030品CW无双",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "39088",
+        "SkillLevel": "19",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "39088/19",
+      "dispatcher": "event_handler.lua",
+      "skill": "39088/19",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "skillFields": {
+        "MaxLevel": "29",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "1030 品橙武，每层无双由 22 提高到 64，按 29608/19 记录层数计算。",
+      "buffs": {
+        "29608/19": {
+          "name": "50级1030品CW无双黄字",
+          "maxStack": 5,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atStrainBase",
+              "64",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "214": 1,
+        "21t": 1,
+        "3d": 1,
+        "6d": 2
+      },
+      "logRecords": {
+        "S39088/19": {
+          "214": 963,
+          "21t": 15,
+          "3d": 860,
+          "6d": 983
+        },
+        "B29608/19": {
+          "214": 519,
+          "21t": 14,
+          "3d": 581,
+          "6d": 709
+        }
+      },
+      "observedMaxStack": {
+        "B29608/19": 5
+      },
+      "descriptionLine": 950,
+      "description": "装备：命中后获得神兵·无双气劲，自身提升无双等级，可叠加五层，持续6秒"
+    },
+    "3237": {
+      "name": "50级1110品PVX无双黄字",
+      "sources": [
+        {
+          "source": "装备8,47654词条115911",
+          "table": "Custom_Weapon.tab",
+          "line": 47344,
+          "name": "陶然意·笛曛笛",
+          "level": "1125",
+          "field": "Magic6Type",
+          "attribLine": 115671,
+          "attribute": [
+            "atSkillEventHandler",
+            "3237",
+            "3237",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3237",
+        "Name": "50级1110品PVX无双黄字",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "39088",
+        "SkillLevel": "28",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "39088/28",
+      "dispatcher": "event_handler.lua",
+      "skill": "39088/28",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "skillFields": {
+        "MaxLevel": "29",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "1110 品 PVX 武器，每层无双由 21 提高到 52，按 29608/28 记录层数计算。仅扩展此等级。",
+      "buffs": {
+        "29608/28": {
+          "name": "50级1110品PVX无双黄字",
+          "maxStack": 5,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atStrainBase",
+              "52",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "6d": 1
+      },
+      "logRecords": {
+        "S39088/28": {
+          "6d": 487
+        },
+        "B29608/28": {
+          "6d": 342
+        }
+      },
+      "observedMaxStack": {
+        "B29608/28": 5
+      },
+      "descriptionLine": 959,
+      "description": "装备：命中后获得游刃·无双气劲，自身提升无双等级，可叠加五层，持续6秒"
+    },
+    "3239": {
+      "name": "50级1280品水·治疗",
+      "sources": [
+        {
+          "source": "装备8,46716词条115913",
+          "table": "Custom_Weapon.tab",
+          "line": 46406,
+          "name": "袖暖千家",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115673,
+          "attribute": [
+            "atSkillEventHandler",
+            "3239",
+            "3239",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,46729词条115913",
+          "table": "Custom_Weapon.tab",
+          "line": 46419,
+          "name": "冰弦万壑",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115673,
+          "attribute": [
+            "atSkillEventHandler",
+            "3239",
+            "3239",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3239",
+        "Name": "50级1280品水·治疗",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "4877",
+        "SkillLevel": "86",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "4096",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "4877/86",
+      "dispatcher": "",
+      "skill": "4877/86",
+      "skillName": "水(2级)",
+      "script": "装备\\特殊属性水.lua",
+      "skillFields": {
+        "MaxLevel": "89",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment20261114/event-readable/scripts/skill/装备/特殊属性水.lua"
+      ],
+      "handling": "水·百川。4761/86 每层 8 点根骨和 14 点内功会心，最多 10 层。",
+      "buffs": {
+        "4761/86": {
+          "name": "50级1280品水·百川",
+          "maxStack": 10,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atSpiritBase",
+              "8",
+              ""
+            ],
+            [
+              "atMagicCriticalStrike",
+              "14",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "22h": 1,
+        "5h": 1
+      },
+      "logRecords": {
+        "S4877/86": {
+          "22h": 10809,
+          "5h": 2319
+        },
+        "B4761/86": {
+          "22h": 1039,
+          "5h": 774
+        }
+      },
+      "observedMaxStack": {
+        "B4761/86": 10
+      },
+      "descriptionLine": 961,
+      "description": "装备：命中后获得水·百川气劲，自身提升基础根骨和会心等级，可叠加十层，持续6秒。不可与该类其他气劲并存。名剑大会中无法生效。"
+    },
+    "3240": {
+      "name": "50级1280品水·内功",
+      "sources": [
+        {
+          "source": "装备8,46709词条115914",
+          "table": "Custom_Weapon.tab",
+          "line": 46399,
+          "name": "墨痕印月",
+          "level": "1280",
+          "field": "Magic6Type",
+          "attribLine": 115674,
+          "attribute": [
+            "atSkillEventHandler",
+            "3240",
+            "3240",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,46731词条115915",
+          "table": "Custom_Weapon.tab",
+          "line": 46421,
+          "name": "涛夜问渡",
+          "level": "1280",
+          "field": "Magic6Type",
+          "attribLine": 115675,
+          "attribute": [
+            "atSkillEventHandler",
+            "3240",
+            "3240",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,46734词条115914",
+          "table": "Custom_Weapon.tab",
+          "line": 46424,
+          "name": "鸩羽封霜",
+          "level": "1280",
+          "field": "Magic6Type",
+          "attribLine": 115674,
+          "attribute": [
+            "atSkillEventHandler",
+            "3240",
+            "3240",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备8,46737词条115915",
+          "table": "Custom_Weapon.tab",
+          "line": 46427,
+          "name": "鹰风掠野",
+          "level": "1280",
+          "field": "Magic6Type",
+          "attribLine": 115675,
+          "attribute": [
+            "atSkillEventHandler",
+            "3240",
+            "3240",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3240",
+        "Name": "50级1280品水·内功",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "4877",
+        "SkillLevel": "87",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "",
+        "ScriptFile": ""
+      },
+      "declared": "4877/87",
+      "dispatcher": "",
+      "skill": "4877/87",
+      "skillName": "水(2级)",
+      "script": "装备\\特殊属性水.lua",
+      "skillFields": {
+        "MaxLevel": "89",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment20261114/event-readable/scripts/skill/装备/特殊属性水.lua",
+        "../../dongfang10132/event-evidence.json#3240"
+      ],
+      "handling": "水·灭虚，每层全攻击 22，最多 10 层。",
+      "buffs": {
+        "4761/87": {
+          "name": "50级1280品水·灭虚",
+          "maxStack": 10,
+          "count": 1,
+          "interval": 96,
+          "attributes": [
+            [
+              "atAllTypeAttackPowerBase",
+              "22",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "212dw": 1,
+        "214w": 1,
+        "24w": 1,
+        "2dw": 1
+      },
+      "logRecords": {
+        "S4877/87": {
+          "212dw": 1364,
+          "214w": 1307,
+          "24w": 1626,
+          "2dw": 623
+        },
+        "B4761/87": {
+          "212dw": 781,
+          "214w": 752,
+          "24w": 1026,
+          "2dw": 463
+        }
+      },
+      "observedMaxStack": {
+        "B4761/87": 10
+      },
+      "descriptionLine": 962,
+      "description": "装备：命中后获得水·灭虚气劲，自身提升全攻击，可叠加十层，持续6秒。不可与该类其他气劲并存。名剑大会中无法生效。"
+    },
+    "3253": {
+      "name": "50级橙武_蜕骨_主特效",
+      "sources": [
+        {
+          "source": "装备8,47775词条115927",
+          "table": "Custom_Weapon.tab",
+          "line": 47465,
+          "name": "承瞑愿",
+          "level": "1030",
+          "field": "Magic9Type",
+          "attribLine": 115687,
+          "attribute": [
+            "atSkillEventHandler",
+            "3253",
+            "3253",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3253",
+        "Name": "50级橙武_蜕骨_主特效",
+        "EventType": "Cast",
+        "Odds": "115",
+        "SkillID": "3065",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "256",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "3065/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "3065/9",
+      "skillName": "毒经_加BUFF",
+      "script": "item\\橙武_毒经_加BUFF.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "Poison",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/item/橙武_毒经_加BUFF.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "毒经橙武。气劲 3028/9 记录招式状态，不追加常驻属性。",
+      "buffs": {
+        "3028/9": {
+          "name": "50级橙武_蜕骨_主特效",
+          "maxStack": 1,
+          "count": 24,
+          "interval": 4,
+          "attributes": []
+        }
+      },
+      "wearers": {
+        "6d": 2
+      },
+      "logRecords": {
+        "S3065/9": {
+          "6d": 18
+        },
+        "B3028/9": {
+          "6d": 18
+        }
+      },
+      "observedMaxStack": {
+        "B3028/9": 1
+      },
+      "dispatcherLine": 53,
+      "descriptionLine": 975,
+      "description": "装备：施展毒性招式命中后，一定几率使6秒内施展“蝎心”后立即造成一段毒性伤害并刷新目标身上属于自身“千劫万毒手”持续伤害效果时间，同时随机获得1点对应的“虫魄”，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "3262": {
+      "name": "50级橙武_天下宏愿_主特效",
+      "sources": [
+        {
+          "source": "装备8,47784词条115936",
+          "table": "Custom_Weapon.tab",
+          "line": 47474,
+          "name": "边魂不寐",
+          "level": "1030",
+          "field": "Magic9Type",
+          "attribLine": 115696,
+          "attribute": [
+            "atSkillEventHandler",
+            "3262",
+            "3262",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3262",
+        "Name": "50级橙武_天下宏愿_主特效",
+        "EventType": "Cast",
+        "Odds": "31",
+        "SkillID": "13410",
+        "SkillLevel": "19",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131084",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "13410/19",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "13410/19",
+      "skillName": "苍云橙武加buff",
+      "script": "item\\橙武_苍云_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "20",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "事件名写天下宏愿。实装边魂不寐，表和场景脚本均指定 13410/19。按同级气劲 8474/19 核对，不借用分山劲 15 级的实录。",
+      "buffs": {
+        "8474/19": {
+          "name": "50级橙武_边魂不寐_主特效",
+          "maxStack": 1,
+          "count": 16,
+          "interval": 4,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "1941",
+              "1"
+            ],
+            [
+              "atExecuteScript",
+              "skill/苍云/90级奇穴/清绝刀和盾压的CD.lua",
+              ""
+            ],
+            [
+              "atClearCoolDown",
+              "800",
+              ""
+            ],
+            [
+              "atClearCoolDown",
+              "802",
+              ""
+            ],
+            [
+              "atExecuteScript",
+              "skill/苍云/90级奇穴/清绝刀和盾压的CD.lua",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "21t": 1
+      },
+      "logRecords": {
+        "S13410/19": {
+          "21t": 0
+        },
+        "B8474/19": {
+          "21t": 0
+        }
+      },
+      "observedMaxStack": {
+        "B8474/19": 0
+      },
+      "sampleLimit": "有穿戴，未见该技能或气劲。此处只确认表和脚本所指向的记录路径，不对本场补算或判定必定触发。",
+      "dispatcherLine": 62,
+      "descriptionLine": 984,
+      "description": "装备：施展外功招式命中后，一定几率回复70点怒气，4秒内，擎刀姿态下绝刀伤害提高30%，消耗降低100%，且为目标添加一层持续伤害效果，最多叠加3层。擎盾姿态下盾压无调息，获得的怒气值提高100%，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "3266": {
+      "name": "50级橙武_碧血豪侠_主特效",
+      "sources": [
+        {
+          "source": "装备8,47854词条115940",
+          "table": "Custom_Weapon.tab",
+          "line": 47544,
+          "name": "悬翎在握",
+          "level": "1170",
+          "field": "Magic9Type",
+          "attribLine": 115700,
+          "attribute": [
+            "atSkillEventHandler",
+            "3266",
+            "3266",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3266",
+        "Name": "50级橙武_碧血豪侠_主特效",
+        "EventType": "Cast",
+        "Odds": "31",
+        "SkillID": "16984",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "12",
+        "EventMask2": "0",
+        "Save": "",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "16984/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "16984/9",
+      "skillName": "北傲诀_破釜沉舟无CD和能量消耗",
+      "script": "item\\橙武_霸刀北傲诀_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../equipment_effects/event-readable/scripts/skill/item/橙武_霸刀北傲诀_加buff.lua",
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "霸刀橙武。按 11376/9 关联的招式修饰 6577/1 处理。",
+      "buffs": {
+        "11376/9": {
+          "name": "50级橙武_碧血豪侠_主特效",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 128,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "6577",
+              "1"
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "23": 1
+      },
+      "logRecords": {
+        "S16984/9": {
+          "23": 11
+        },
+        "B11376/9": {
+          "23": 11
+        }
+      },
+      "observedMaxStack": {
+        "B11376/9": 1
+      },
+      "dispatcherLine": 66,
+      "descriptionLine": 988,
+      "description": "装备：施展外功招式命中后，一定几率重置“上将军印”、“醉斩白蛇”调息时间，回复全部能量，8秒内自身下3次施展“破釜沉舟”无调息时间，命中时对范围内的一个目标追加一次额外伤害（优先当前选中目标）并附带持续伤害，消耗降低100%；施展“醉斩白蛇”无调息时间、消耗降低100%且伤害提高145%；可额外施展一次“四面楚歌”；该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "3273": {
+      "name": "50级橙武_金乌回首_主特效",
+      "sources": [
+        {
+          "source": "装备8,47795词条115947",
+          "table": "Custom_Weapon.tab",
+          "line": 47485,
+          "name": "穹霄待游",
+          "level": "1030",
+          "field": "Magic9Type",
+          "attribLine": 115707,
+          "attribute": [
+            "atSkillEventHandler",
+            "3273",
+            "3273",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "source": "装备8,47828词条115947",
+          "table": "Custom_Weapon.tab",
+          "line": 47518,
+          "name": "穹霄待游",
+          "level": "1110",
+          "field": "Magic9Type",
+          "attribLine": 115707,
+          "attribute": [
+            "atSkillEventHandler",
+            "3273",
+            "3273",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3273",
+        "Name": "50级橙武_金乌回首_主特效",
+        "EventType": "Cast",
+        "Odds": "25",
+        "SkillID": "36578",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "8",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "",
+        "ExecuteType": "Script",
+        "ScriptFile": "item/OrangeWeaponSceneEntry.lua"
+      },
+      "declared": "36578/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "36578/9",
+      "skillName": "万灵山庄橙武特效触发",
+      "script": "item\\橙武_山海心诀_加buff.lua",
+      "skillFields": {
+        "MaxLevel": "9",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "万灵橙武。按 27543/9 对应的免读条状态处理。",
+      "buffs": {
+        "27543/9": {
+          "name": "50级橙武_金乌回首_主特效",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 144,
+          "attributes": [
+            [
+              "atDirectCastMask",
+              "4096",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "214": 2
+      },
+      "logRecords": {
+        "S36578/9": {
+          "214": 19
+        },
+        "B27543/9": {
+          "214": 19
+        }
+      },
+      "observedMaxStack": {
+        "B27543/9": 1
+      },
+      "dispatcherLine": 73,
+      "descriptionLine": 995,
+      "description": "装备：施展外功招式命中后，一定几率补充箭矢至8枚并附带“金乌见坠”效果，9秒内“饮羽簇”无需运功、无调息，“饮羽簇”释放后对当前目标额外造成一次伤害，该效果最多30秒触发一次。\n在秘境、主城、试炼之地和帮会领地场景，可主动使用武器触发上述效果，不再由被动触发，调息时间50秒。名剑大会中无法触发。"
+    },
+    "3296": {
+      "name": "50级PVE_1280_副本_腰带_会破无特效",
+      "sources": [
+        {
+          "source": "装备7,112457词条116146",
+          "table": "Custom_Armor.tab",
+          "line": 81803,
+          "name": "道风烟",
+          "level": "1280",
+          "field": "Magic6Type",
+          "attribLine": 115906,
+          "attribute": [
+            "atSkillEventHandler",
+            "3296",
+            "3296",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3296",
+        "Name": "50级PVE_1280_副本_腰带_会破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "40790",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "40790/5",
+      "dispatcher": "event_handler.lua",
+      "skill": "40790/5",
+      "skillName": "精简腰带提高属性_正常版",
+      "script": "装备/精简腰带提高属性_正常版.lua",
+      "skillFields": {
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3296"
+      ],
+      "handling": "进战时同时增加会心和破防，按实际气劲起止计入。",
+      "buffs": {
+        "30742/5": {
+          "name": "50级PVE_1280_副本_腰带_会破无特效",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 0,
+          "attributes": [
+            [
+              "atAllTypeCriticalStrike",
+              "219",
+              ""
+            ],
+            [
+              "atAllTypeOvercomeBase",
+              "219",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "5dw": 1
+      },
+      "logRecords": {
+        "S40790/5": {
+          "5dw": 1
+        },
+        "B30742/5": {
+          "5dw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B30742/5": 1
+      },
+      "descriptionLine": 1008,
+      "description": "进入战斗后，提高自身219点会心等级和破防等级。名剑大会中无法生效。"
+    },
+    "3297": {
+      "name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+      "sources": [
+        {
+          "source": "装备7,112454词条116147",
+          "table": "Custom_Armor.tab",
+          "line": 81800,
+          "name": "万里逐",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115907,
+          "attribute": [
+            "atSkillEventHandler",
+            "3297",
+            "3297",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3297",
+        "Name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "40790",
+        "SkillLevel": "6",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "40790/6",
+      "dispatcher": "event_handler.lua",
+      "skill": "40790/6",
+      "skillName": "精简腰带提高属性_正常版",
+      "script": "装备/精简腰带提高属性_正常版.lua",
+      "skillFields": {
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3297"
+      ],
+      "handling": "进战时同时增加会心和破防，按实际气劲起止计入。",
+      "buffs": {
+        "30742/6": {
+          "name": "50级PVE_1280_副本_腰带_低攻会无特效+低攻破无特效",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 0,
+          "attributes": [
+            [
+              "atAllTypeCriticalStrike",
+              "219",
+              ""
+            ],
+            [
+              "atAllTypeOvercomeBase",
+              "219",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S40790/6": {
+          "2dw": 1
+        },
+        "B30742/6": {
+          "2dw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B30742/6": 1
+      },
+      "descriptionLine": 1009,
+      "description": "进入战斗后，提高自身219点会心等级和破防等级。名剑大会中无法生效。"
+    },
+    "3299": {
+      "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+      "sources": [
+        {
+          "source": "装备7,112456词条116149",
+          "table": "Custom_Armor.tab",
+          "line": 81802,
+          "name": "涧鹤眠",
+          "level": "1280",
+          "field": "Magic4Type",
+          "attribLine": 115909,
+          "attribute": [
+            "atSkillEventHandler",
+            "3299",
+            "3299",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3299",
+        "Name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40791",
+        "SkillLevel": "4",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "40791/4",
+      "dispatcher": "event_handler.lua",
+      "skill": "40791/4",
+      "skillName": "精简腰带提高属性_高级版",
+      "script": "装备/精简腰带提高属性_高级版.lua",
+      "skillFields": {
+        "MaxLevel": "4",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3299"
+      ],
+      "handling": "命中时选较低的属性，基础破防不低于会心时加会心，否则加破防。分支以记录为准。",
+      "buffs": {
+        "30743/9": {
+          "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效_会心分支",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 320,
+          "attributes": [
+            [
+              "atAllTypeCriticalStrike",
+              "595",
+              ""
+            ]
+          ]
+        },
+        "30743/10": {
+          "name": "50级PVE_1280_副本_腰带_纯会特效+纯破特效_破防分支",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 320,
+          "attributes": [
+            [
+              "atAllTypeOvercomeBase",
+              "595",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "4mw": 1
+      },
+      "logRecords": {
+        "S40791/4": {
+          "4mw": 30
+        },
+        "B30743/9": {
+          "4mw": 0
+        },
+        "B30743/10": {
+          "4mw": 30
+        }
+      },
+      "observedMaxStack": {
+        "B30743/9": 0,
+        "B30743/10": 1
+      },
+      "descriptionLine": 1011,
+      "description": "命中目标后，自身破防等级、会心等级中最低的属性将获得595点增幅，持续20秒，该效果每20秒最多生效一次。名剑大会中无法生效。"
+    },
+    "3303": {
+      "name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+      "sources": [
+        {
+          "source": "装备7,112482词条116153",
+          "table": "Custom_Armor.tab",
+          "line": 81828,
+          "name": "清尘雨",
+          "level": "1280",
+          "field": "Magic4Type",
+          "attribLine": 115913,
+          "attribute": [
+            "atSkillEventHandler",
+            "3303",
+            "3303",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3303",
+        "Name": "50级PVE_1280_副本_护手_纯会+纯破特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40788",
+        "SkillLevel": "7",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "40788/7",
+      "dispatcher": "event_handler.lua",
+      "skill": "40788/7",
+      "skillName": "精简护手特效伤害",
+      "script": "装备/精简护手特效伤害.lua",
+      "skillFields": {
+        "MaxLevel": "7",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3303"
+      ],
+      "handling": "命中非侠士且自身气血不低于 75% 时触发。多档共用同一子技能，直接取已结算伤害。",
+      "buffs": {},
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S40788/7": {
+          "2dw": 71
+        },
+        "S40789/1": {
+          "2dw": 57
+        }
+      },
+      "descriptionLine": 1015,
+      "description": "若自身生命值高于最大生命值的75%，则命中非侠士目标后对目标造成一次伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "fixedDamageChild": "40789/1"
+    },
+    "3307": {
+      "name": "50级PVE_1280_副本_戒指_低攻破无特效",
+      "sources": [
+        {
+          "source": "装备6,49949词条116157",
+          "table": "Custom_Trinket.tab",
+          "line": 48075,
+          "name": "寄长风",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115917,
+          "attribute": [
+            "atSkillEventHandler",
+            "3307",
+            "3307",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3307",
+        "Name": "50级PVE_1280_副本_戒指_低攻破无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "40802",
+        "SkillLevel": "5",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "40802/5",
+      "dispatcher": "event_handler.lua",
+      "skill": "40802/5",
+      "skillName": "精简戒指1加破防",
+      "script": "装备/精简戒指1加破防.lua",
+      "skillFields": {
+        "MaxLevel": "6",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3307"
+      ],
+      "handling": "命中时自身气血百分比不低于选中目标时触发。单戴和双戴的数值已经体现在气劲等级中，按记录等级计一次。",
+      "buffs": {
+        "30755/9": {
+          "name": "50级PVE_1280_副本_戒指_低攻破无特效_单戴",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 160,
+          "attributes": [
+            [
+              "atAllTypeOvercomeBase",
+              "313",
+              ""
+            ]
+          ]
+        },
+        "30755/10": {
+          "name": "50级PVE_1280_副本_戒指_低攻破无特效_双戴",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 160,
+          "attributes": [
+            [
+              "atAllTypeOvercomeBase",
+              "626",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "24w": 1
+      },
+      "logRecords": {
+        "S40802/5": {
+          "24w": 1626
+        },
+        "B30755/9": {
+          "24w": 948
+        },
+        "B30755/10": {
+          "24w": 0
+        }
+      },
+      "observedMaxStack": {
+        "B30755/9": 1,
+        "B30755/10": 0
+      },
+      "descriptionLine": 1019,
+      "description": "招式命中生命值百分比低于自身的目标时，提高自身313点破防等级，持续10秒。名剑大会中无法生效。"
+    },
+    "3310": {
+      "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+      "sources": [
+        {
+          "source": "装备7,112783词条116160",
+          "table": "Custom_Armor.tab",
+          "line": 82129,
+          "name": "无观冠·内·荒",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115920,
+          "attribute": [
+            "atSkillEventHandler",
+            "3310",
+            "3310",
+            "",
+            ""
+          ]
+        },
+        {
+          "source": "装备7,112784词条116160",
+          "table": "Custom_Armor.tab",
+          "line": 82130,
+          "name": "无观冠·内·荒",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115920,
+          "attribute": [
+            "atSkillEventHandler",
+            "3310",
+            "3310",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3310",
+        "Name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38934",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38934/10",
+      "dispatcher": "event_handler.lua",
+      "skill": "38934/10",
+      "skillName": "黄字帽子适应之力",
+      "script": "装备/黄字帽子适应之力.lua",
+      "skillFields": {
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3310"
+      ],
+      "handling": "进战时选较高属性，基础破防不低于会心时加破防，否则加会心。按记录等级计入。",
+      "buffs": {
+        "29519/28": {
+          "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破_破防分支",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atAllTypeOvercomeBase",
+              "563",
+              ""
+            ]
+          ]
+        },
+        "29519/29": {
+          "name": "50级PVE_1280_切糕_帽子_会无偏会+会破无+破无偏破_会心分支",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atAllTypeCriticalStrike",
+              "563",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "212dw": 1,
+        "4mw": 1
+      },
+      "logRecords": {
+        "S38934/10": {
+          "212dw": 2,
+          "4mw": 1
+        },
+        "B29519/28": {
+          "212dw": 2,
+          "4mw": 0
+        },
+        "B29519/29": {
+          "212dw": 0,
+          "4mw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B29519/28": 1,
+        "B29519/29": 1
+      },
+      "descriptionLine": 1022,
+      "description": "进入战斗后使当前破防等级、会心等级中最高的属性提高563点，名剑大会中无法生效。"
+    },
+    "3315": {
+      "name": "50级PVE_1220_试炼_项链_会破无特效",
+      "sources": [
+        {
+          "source": "装备6,51442词条116165",
+          "table": "Custom_Trinket.tab",
+          "line": 49568,
+          "name": "无观项链·外·荒",
+          "level": "1195",
+          "field": "Magic6Type",
+          "attribLine": 115925,
+          "attribute": [
+            "atSkillEventHandler",
+            "3315",
+            "3315",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3315",
+        "Name": "50级PVE_1220_试炼_项链_会破无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38946/9",
+      "dispatcher": "event_handler.lua",
+      "skill": "38946/9",
+      "skillName": "黄字项链破防加攻击",
+      "script": "装备/黄字项链破防加攻击.lua",
+      "skillFields": {
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3315"
+      ],
+      "handling": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "buffs": {
+        "29529/9": {
+          "name": "50级PVE_1220_试炼_项链_会破无特效",
+          "maxStack": 128,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atAllTypeAttackPowerBase",
+              "2",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "7pw": 1
+      },
+      "logRecords": {
+        "S38946/9": {
+          "7pw": 1
+        },
+        "B29529/9": {
+          "7pw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B29529/9": 128
+      },
+      "descriptionLine": 1027,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高256点，名剑大会中无法生效。"
+    },
+    "3316": {
+      "name": "50级PVE_1220_试炼_项链_低攻会无特效",
+      "sources": [
+        {
+          "source": "装备6,51437词条116166",
+          "table": "Custom_Trinket.tab",
+          "line": 49563,
+          "name": "无观项链·内·荒",
+          "level": "1195",
+          "field": "Magic5Type",
+          "attribLine": 115926,
+          "attribute": [
+            "atSkillEventHandler",
+            "3316",
+            "3316",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3316",
+        "Name": "50级PVE_1220_试炼_项链_低攻会无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38945",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38945/9",
+      "dispatcher": "event_handler.lua",
+      "skill": "38945/9",
+      "skillName": "黄字项链会心加会效",
+      "script": "装备/黄字项链会心加会效.lua",
+      "skillFields": {
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3316"
+      ],
+      "handling": "进战时每 10 点会心换 1 层，每层提高 2 点无双。取记录层数并受等级上限约束。",
+      "buffs": {
+        "29528/9": {
+          "name": "50级PVE_1220_试炼_项链_低攻会无特效",
+          "maxStack": 224,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atStrainBase",
+              "2",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1
+      },
+      "logRecords": {
+        "S38945/9": {
+          "2dw": 1
+        },
+        "B29528/9": {
+          "2dw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B29528/9": 224
+      },
+      "descriptionLine": 1028,
+      "description": "进入战斗后，自身每10点会心等级提高2点无双等级，最多提高448点。名剑大会中无法生效。"
+    },
+    "3318": {
+      "name": "50级PVE_1220_试炼_项链_纯速",
+      "sources": [
+        {
+          "source": "装备6,51501词条116168",
+          "table": "Custom_Trinket.tab",
+          "line": 49627,
+          "name": "无观项链·内·荒",
+          "level": "1195",
+          "field": "Magic4Type",
+          "attribLine": 115928,
+          "attribute": [
+            "atSkillEventHandler",
+            "3318",
+            "3318",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3318",
+        "Name": "50级PVE_1220_试炼_项链_纯速",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "11",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38946/11",
+      "dispatcher": "event_handler.lua",
+      "skill": "38946/11",
+      "skillName": "黄字项链破防加攻击",
+      "script": "装备/黄字项链破防加攻击.lua",
+      "skillFields": {
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3318"
+      ],
+      "handling": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "buffs": {
+        "29529/11": {
+          "name": "50级PVE_1220_试炼_项链_纯速",
+          "maxStack": 32,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atAllTypeAttackPowerBase",
+              "2",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "2dw": 1,
+        "4mw": 1,
+        "5dw": 1
+      },
+      "logRecords": {
+        "S38946/11": {
+          "2dw": 1,
+          "4mw": 1,
+          "5dw": 1
+        },
+        "B29529/11": {
+          "2dw": 1,
+          "4mw": 1,
+          "5dw": 1
+        }
+      },
+      "observedMaxStack": {
+        "B29529/11": 32
+      },
+      "descriptionLine": 1030,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高64点，名剑大会中无法生效。"
+    },
+    "3319": {
+      "name": "50级PVE_1280_试炼_项链_会无偏无",
+      "sources": [
+        {
+          "source": "装备6,51485词条116169",
+          "table": "Custom_Trinket.tab",
+          "line": 49611,
+          "name": "无观项链·内·荒",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115929,
+          "attribute": [
+            "atSkillEventHandler",
+            "3319",
+            "3319",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3319",
+        "Name": "50级PVE_1280_试炼_项链_会无偏无",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38945",
+        "SkillLevel": "10",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38945/10",
+      "dispatcher": "event_handler.lua",
+      "skill": "38945/10",
+      "skillName": "黄字项链会心加会效",
+      "script": "装备/黄字项链会心加会效.lua",
+      "skillFields": {
+        "MaxLevel": "10",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3319"
+      ],
+      "handling": "进战时每 10 点会心换 1 层，每层提高 2 点无双。取记录层数并受等级上限约束。",
+      "buffs": {
+        "29528/10": {
+          "name": "50级PVE_1280_试炼_项链_会无偏无",
+          "maxStack": 235,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atStrainBase",
+              "2",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "212dw": 1
+      },
+      "logRecords": {
+        "S38945/10": {
+          "212dw": 2
+        },
+        "B29528/10": {
+          "212dw": 2
+        }
+      },
+      "observedMaxStack": {
+        "B29528/10": 235
+      },
+      "descriptionLine": 1031,
+      "description": "进入战斗后，自身每10点会心等级提高2点无双等级，最多提高470点。名剑大会中无法生效。"
+    },
+    "3321": {
+      "name": "50级PVE_1280_试炼_项链_破无偏无特效",
+      "sources": [
+        {
+          "source": "装备6,51447词条116171",
+          "table": "Custom_Trinket.tab",
+          "line": 49573,
+          "name": "无观项链·外·荒",
+          "level": "1280",
+          "field": "Magic5Type",
+          "attribLine": 115931,
+          "attribute": [
+            "atSkillEventHandler",
+            "3321",
+            "3321",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3321",
+        "Name": "50级PVE_1280_试炼_项链_破无偏无特效",
+        "EventType": "EnterFight",
+        "Odds": "1024",
+        "SkillID": "38946",
+        "SkillLevel": "13",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventCaster",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38946/13",
+      "dispatcher": "event_handler.lua",
+      "skill": "38946/13",
+      "skillName": "黄字项链破防加攻击",
+      "script": "装备/黄字项链破防加攻击.lua",
+      "skillFields": {
+        "MaxLevel": "14",
+        "KindType": "None",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "1"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3321"
+      ],
+      "handling": "进战时每 10 点基础破防换 1 层，每层提高 2 点全攻击。取记录层数并受等级上限约束。",
+      "buffs": {
+        "29529/13": {
+          "name": "50级PVE_1280_试炼_项链_破无偏无特效",
+          "maxStack": 134,
+          "count": 1,
+          "interval": 1,
+          "attributes": [
+            [
+              "atAllTypeAttackPowerBase",
+              "2",
+              ""
+            ]
+          ]
+        }
+      },
+      "wearers": {
+        "7pw": 1
+      },
+      "logRecords": {
+        "S38946/13": {
+          "7pw": 2
+        },
+        "B29529/13": {
+          "7pw": 2
+        }
+      },
+      "observedMaxStack": {
+        "B29529/13": 134
+      },
+      "descriptionLine": 1033,
+      "description": "进入战斗后，自身每10点基础破防等级将提高2点全攻击，最多提高268点，名剑大会中无法生效。"
+    },
+    "3322": {
+      "name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+      "sources": [
+        {
+          "source": "装备8,48016词条116172",
+          "table": "Custom_Weapon.tab",
+          "line": 47706,
+          "name": "无观囊·内·荒",
+          "level": "1195",
+          "field": "Magic6Type",
+          "attribLine": 115932,
+          "attribute": [
+            "atSkillEventHandler",
+            "3322",
+            "3322",
+            "",
+            ""
+          ]
+        }
+      ],
+      "eventRow": {
+        "ID": "3322",
+        "Name": "50级PVE_1220_试炼_投掷囊_双会无特效",
+        "EventType": "Hit",
+        "Odds": "1024",
+        "SkillID": "38950",
+        "SkillLevel": "9",
+        "SkillCaster": "EventCaster",
+        "SkillTarget": "EventTarget",
+        "EventMask1": "131564",
+        "EventMask2": "0",
+        "Save": "0",
+        "Useage": "16",
+        "EventSkillID": "0",
+        "EventSkillLevel": "0",
+        "AngleFlag": "0",
+        "BeginAngle": "0",
+        "EndAngle": "0",
+        "EventMask3": "0",
+        "ExecuteType": "CastSkill",
+        "ScriptFile": "event_handler.lua"
+      },
+      "declared": "38950/9",
+      "dispatcher": "event_handler.lua",
+      "skill": "38950/9",
+      "skillName": "黄字暗器",
+      "script": "装备/黄字暗器dot.lua",
+      "skillFields": {
+        "MaxLevel": "14",
+        "KindType": "Adaptive",
+        "FunctionType": "Normal",
+        "HasCriticalStrike": "0",
+        "UseSkillCoefficient": "0"
+      },
+      "references": [
+        "../../dongfang10132/yellow-evidence.json#3322"
+      ],
+      "handling": "命中非侠士后按心法选择伤害类型，子技能沿用触发等级。伤害读取结算记录。",
+      "buffs": {},
+      "wearers": {
+        "212dw": 1
+      },
+      "logRecords": {
+        "S38950/9": {
+          "212dw": 56
+        },
+        "S38966/9": {
+          "212dw": 56
+        }
+      },
+      "descriptionLine": 1034,
+      "description": "命中非侠士目标后对目标造成一段伤害，该效果每10秒最多触发一次。名剑大会中无法生效。",
+      "fixedDamageChild": "38966/9"
+    }
+  },
+  "scripts": {
+    "16694": {
+      "name": "定尘血玉·伤·帽",
+      "sources": [
+        {
+          "source": "附魔16694",
+          "table": "Enchant.tab",
+          "line": 13066,
+          "name": "定尘血玉·伤·帽",
+          "attribute": [
+            "atExecuteScript",
+            "skill/装备/苍生铸世赛季输出帽子附魔_1280.lua",
+            ""
+          ]
+        }
+      ],
+      "references": [
+        "../../dongfang10132/event-evidence.json#16694",
+        "../../heroic_equipment10082/script-evidence.json#16694"
+      ],
+      "handling": "监控 15435/19，按实际获得和移除 15436/19 计入破防 90。",
+      "wearers": {
+        "212dw": 1,
+        "214w": 1,
+        "24w": 1,
+        "4mw": 1,
+        "5dw": 1,
+        "8w": 1
+      },
+      "logRecords": {
+        "B15435/19": {
+          "212dw": 0,
+          "214w": 1,
+          "24w": 1,
+          "4mw": 0,
+          "5dw": 0,
+          "8w": 1
+        },
+        "B15436/19": {
+          "212dw": 26,
+          "214w": 27,
+          "24w": 24,
+          "4mw": 25,
+          "5dw": 26,
+          "8w": 24
+        }
+      },
+      "observedMaxStack": {
+        "B15435/19": 1,
+        "B15436/19": 1
+      },
+      "buffs": {
+        "15435/19": {
+          "name": "苍生铸世输出帽子监控_1280",
+          "maxStack": 1,
+          "count": 3333,
+          "interval": 16,
+          "attributes": [
+            [
+              "atExecuteScript",
+              "skill/装备/苍生铸世赛季气血循环判定_1280.lua",
+              ""
+            ],
+            [
+              "atCallBuff",
+              "15435",
+              "19"
+            ]
+          ]
+        },
+        "15436/19": {
+          "name": "苍生铸世输出帽子破防_1280",
+          "maxStack": 1,
+          "count": 1,
+          "interval": 480,
+          "attributes": [
+            [
+              "atAllTypeOvercomeBase",
+              "90",
+              ""
+            ]
+          ]
+        }
+      }
+    },
+    "16693": {
+      "name": "定尘血玉·伤·衣",
+      "sources": [
+        {
+          "source": "附魔16693",
+          "table": "Enchant.tab",
+          "line": 13065,
+          "name": "定尘血玉·伤·衣",
+          "attribute": [
+            "atExecuteScript",
+            "skill/装备/苍生铸世赛季输出衣服附魔_1280.lua",
+            ""
+          ]
+        }
+      ],
+      "references": [
+        "../../dongfang10132/event-evidence.json#16693",
+        "../../heroic_equipment10082/script-evidence.json#16693"
+      ],
+      "handling": "被动全攻击 +90，受疗系数 -102，只应用一次。",
+      "wearers": {
+        "212dw": 1,
+        "214w": 1,
+        "24w": 1,
+        "4mw": 1,
+        "5dw": 1,
+        "8w": 1
+      },
+      "logRecords": {},
+      "staticAttributes": {
+        "atAllTypeAttackPowerBase": 90,
+        "atBeTherapyCoefficient": -102
+      }
+    }
+  }
+}

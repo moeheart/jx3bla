@@ -134,9 +134,9 @@ class AttributeCal():
         self.lastEffects = list(self.equipmentInfo.effects)
         return sumAttrib
 
-    def __init__(self, gameEdition=CURRENT_GAME_EDITION, *, table_cache=None):
+    def __init__(self, gameEdition=CURRENT_GAME_EDITION, *, table_cache=None, battle_time=0):
         self.gameEdition = CURRENT_GAME_EDITION
-        self.equipmentInfo = EquipmentInfo()
+        self.equipmentInfo = EquipmentInfo(battle_time=battle_time)
         self.equipmentInfo.load_for_replay(table_cache)
         self.im = ImportExcelEquipment()
         self.lastWarnings = []

@@ -311,7 +311,7 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual([(m.start, m.end, m.ticks) for m in rows[0][2]], [(100, 600, 2), (800, 800, 0)])
         self.assertNotIn(SPECIAL, [name for _, name, _ in view.canvas.lanes])
 
-    def test_adjacent_actions_keep_separate_icons_and_wrapped_mechanics_keep_their_name(self):
+    def test_adjacent_actions_keep_separate_icons(self):
         actor = sample()
         start = actor.startTime
         actor.occResult["测试玩家"]["result"]["replay"]["normal"] = [
@@ -319,11 +319,38 @@ class TimelineTests(unittest.TestCase):
         view = self.show(actor, "测试玩家")
         casts = next(items for _, label, items in view.canvas.lanes if label == NORMAL)
         self.assertEqual([(len(item.records), item.records[0].ticks) for item in casts], [(1, 4)] * 3)
-        actor.bh.log["environment"] = [env("长机制", start, duration=80000)]
+
+    def test_only_the_start_strip_owns_a_cast_while_continuous_bands_wrap(self):
+        actor = sample()
+        start = actor.startTime
+        actor.bh.log["environment"] = [env("长机制", start+29950, duration=49450),
+                                       env("边界", start+30000), env("长机制", start+60000),
+                                       env("末刻", start+90000)]
+        actor.bh.log["call"]["1234"] = [env("个人进场", start+30100, duration=49300,
+                                             teamStart=start+29950, teamName="长机制")]
+        actor.bh.badPeriodDpsLog = [[start+29000,1],[start+61000,0]]
         view = self.show(actor)
-        labels = [g.label for row in view.canvas.rows for g in row.groups if g.name == '长机制']
-        self.assertGreater(len(labels), 1)
-        self.assertEqual(set(labels), {'长机制'})
+        view.canvas.set_seconds(30)
+        first, middle, last = view.canvas.rows
+        group, = [g for g in first.groups if g.name == "长机制"]
+        self.assertEqual((group.label, group.times, len(group.spans)), ("长机制", (29950,), 1))
+        self.assertIn("个人进场", [m.name for m in group.records if m.start == 30100])
+        self.assertIn("1:19.4", view.canvas.describe(group))
+        self.assertEqual([g.name for g in middle.groups], ["边界"])
+        self.assertEqual({g.label: g.times for g in last.groups},
+                         {"长机制": (60000,), "末刻": (90000,), "终阶段": (60000,)})
+        self.assertTrue(all(row.bands for row in view.canvas.rows))
+        view.canvas.set_seconds(60)
+        self.assertEqual([g.times for row in view.canvas.rows for g in row.groups if g.name == "长机制"],
+                         [(29950,), (60000,)])
+
+    def test_multiple_point_casts_show_separate_starts_instead_of_a_duration(self):
+        actor = sample()
+        actor.bh.log["environment"] = [env("连续点名", actor.startTime+t) for t in (3000, 5000)]
+        view = self.show(actor)
+        group = next(g for g in view.canvas.rows[0].groups if g.name == "连续点名")
+        self.assertEqual(group.spans, ())
+        self.assertIn("0:03.0、0:05.0", view.canvas.describe(group))
 
     def test_team_and_generic_stop_at_actor_end_but_specialists_keep_their_own_boundary(self):
         actor=sample()

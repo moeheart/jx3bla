@@ -2,8 +2,10 @@
 from tools.Names import getIDFromMap, getNickToBoss
 
 
-# Revision 5 added ten-player Luoyang defenses. Revision 6 changes opening buffs on all maps.
-RDPS_ATTRIBUTION_REVISION = 6
+# Revision 5 added ten-player Luoyang defenses. Revision 6 changed opening buffs on all maps.
+# Revision 7 adds the verified equipment effects and corrects fixed damage attribution.
+RDPS_ATTRIBUTION_REVISION = 7
+DONGFANG_REVISION = 3
 SWORD_ANALYSIS_REVISION = 2
 LUOYANG_EFFECTIVE_TIME = 'luoyang-effective-time-20261114'
 RELEASE = 8016008  # parseEdition('8.16.8'); not a new client version.

@@ -1,0 +1,40 @@
+[
+  {
+    "type": "atExecuteScript",
+    "value1": "skill/装备/苍生铸世赛季输出帽子附魔_1280.lua",
+    "value2": "0",
+    "name": "定尘血玉·伤·帽",
+    "ordinaryHandling": "logged_event",
+    "evidence": "event-evidence.json#16694",
+    "wujieHandling": "logged_event",
+    "wujieOccupations": [
+      "212dw",
+      "214w",
+      "24w",
+      "4mw",
+      "5dw",
+      "8w"
+    ]
+  },
+  {
+    "type": "atExecuteScript",
+    "value1": "skill/装备/苍生铸世赛季输出衣服附魔_1280.lua",
+    "value2": "0",
+    "name": "定尘血玉·伤·衣",
+    "ordinaryHandling": "static_attributes",
+    "evidence": "event-evidence.json#16693",
+    "staticAttributes": {
+      "atAllTypeAttackPowerBase": 90,
+      "atBeTherapyCoefficient": -102
+    },
+    "wujieHandling": "static_attributes",
+    "wujieOccupations": [
+      "212dw",
+      "214w",
+      "24w",
+      "4mw",
+      "5dw",
+      "8w"
+    ]
+  }
+]

@@ -54,10 +54,10 @@ class HeroicEquipmentEventTests(unittest.TestCase):
             self.assertEqual(self.rates(counter, identifier)['self']['rate'], 1)
 
     def test_exact_identity_and_wujie_scope_do_not_expand_to_neighbors(self):
-        for occ in ('4pw', '3d', '4p', '4mw', '3dw'):
+        for occ in ('4pw', '3d', '4p', '4mw', '3dw', '7mw'):
             counter = self.counter(occ)
             counter.addBoost('ap', {'atPhysicsAttackPowerBase': 200}, 'provider', 1, 0)
-            if occ in ('4pw', '3d', '4p'):
+            if occ in ('4pw', '3d', '4p', '4mw'):
                 self.assertEqual(self.rates(counter)['self']['rate'], 1)
             else:
                 self.assertAlmostEqual(self.rates(counter)['ap']['rate'], 1/6)

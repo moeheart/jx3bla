@@ -93,6 +93,7 @@ ATTRIB_TYPE = {
     "atPoisonCriticalDamagePowerBase": ["会心效果", 1, 0, 0, 0, 0, 1, 0],
     "atPhysicsCriticalDamagePowerBaseKiloNumRate": ["会心效果", 1, 1, 0, 0, 0, 0, 1/1024],
     "atMagicCriticalDamagePowerBaseKiloNumRate": ["会心效果", 1, 0, 1, 1, 1, 1, 1/1024],
+    "atMagicCriticalDamagePowerPercent": ["会心效果", 1, 0, 1, 1, 1, 1, 0.0001],
     "atSolarCriticalDamagePowerBaseKiloNumRate": ["会心效果", 1, 0, 1, 0, 0, 0, 1/1024],
     "atLunarCriticalDamagePowerBaseKiloNumRate": ["会心效果", 1, 0, 0, 1, 0, 0, 1/1024],
     "atNeutralCriticalDamagePowerBaseKiloNumRate": ["会心效果", 1, 0, 0, 0, 1, 0, 1/1024],

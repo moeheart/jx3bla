@@ -79878,7 +79878,7 @@ BOOST_DICT = {
     '2,15455,1': {'atAllDamageAddPercent': 10},
     '2,15455,2': {'atAllDamageAddPercent': 51},
     '2,15475,1': {'atSolarCriticalStrikeBaseRate': 3000, 'atNeutralCriticalStrikeBaseRate': 3000, 'atLunarCriticalStrikeBaseRate': 3000, 'atPoisonCriticalStrikeBaseRate': 3000},
-    '2,15475,2': {'atSolarCriticalStrikeBaseRate': 3000, 'atNeutralCriticalStrikeBaseRate': 3000, 'atLunarCriticalStrikeBaseRate': 3000, 'atPoisonCriticalStrikeBaseRate': 3000},
+    '2,15475,2': {'atSolarCriticalStrikeBaseRate': 3000, 'atNeutralCriticalStrikeBaseRate': 3000, 'atLunarCriticalStrikeBaseRate': 3000, 'atPoisonCriticalStrikeBaseRate': 3000, 'atMagicCriticalDamagePowerPercent': 1500},
     '2,15488,1': {'atPhysicsCriticalStrike': 18},
     '2,15488,2': {'atPhysicsCriticalStrike': 42},
     '2,15488,3': {'atPhysicsCriticalStrike': 93},

@@ -1,0 +1,1142 @@
+{
+  "clientVersion": "1.6.0.10132",
+  "sha256": {
+    "skills.tab": "999399926db2e476c914278d9fd269381d7aa7ff6cfa0691c75c2793a598e5b4",
+    "Buff.tab": "4211c23459f0b1723a98350c67e9187cb338ffa06260c3e7c5212b5e8c4f5375",
+    "SkillEvent.tab": "81a269a7265cc8b70b64217bdc059b58440403f6884d4a9faf1cc22748733b3d"
+  },
+  "method": [
+    "按 10132 SkillEvent.tab 的精确事件号查技能、等级和分发脚本。技能与气劲按 skills.tab、Buff.tab 对照。相关早期脚本引用以本目录为起点。表内名和穿戴件数可能不同，以 observations.json 的装备来源为准。",
+    "94 份地图 868 的原始 JCL 按出现过该未建模词条的心法统计。S 是该心法施放的 21 号 scheme 1 记录，B 是该心法身上的 13 号非移除记录，含续层、刷新及战斗边界，未按装备来源反推触发次数。队友获得的气劲和共享技能各有独立来源。",
+    "实际气劲、叠层、伤害、治疗及招式修饰只消费已有日志。未见触发不代表禁用。已识别的普通端行为保持，悟仅扩展明确列出的心法。"
+  ],
+  "strain": {
+    "effective": "2026-11-19 07:00 Asia/Shanghai",
+    "boundary": "按 10090 公告日期和项目更新日常用时间划分，具体开服分钟未核定。",
+    "buff": 29608,
+    "versions": {
+      "10087": {
+        "sha256": "3fd69a48a491d161b7d7d30c2556dbd9ce8f1f37e69aae96697e34a4dae2bd6d",
+        "perStack": {
+          "17": 15,
+          "18": 20,
+          "19": 22,
+          "20": 25,
+          "21": 27,
+          "22": 29
+        }
+      },
+      "10090": {
+        "sha256": "d6315f34239a89f72885060ce97bf62fafb6022cc64293bb353b62b434adf70c",
+        "perStack": {
+          "17": 15,
+          "18": 57,
+          "19": 64,
+          "20": 72,
+          "21": 77,
+          "22": 84
+        }
+      },
+      "10132": {
+        "sha256": "4211c23459f0b1723a98350c67e9187cb338ffa06260c3e7c5212b5e8c4f5375",
+        "perStack": {
+          "17": 15,
+          "18": 57,
+          "19": 64,
+          "20": 72,
+          "21": 77,
+          "22": 84
+        }
+      }
+    }
+  },
+  "events": {
+    "1222": {
+      "name": "苍云MT4件套属性",
+      "trigger": "BeHit",
+      "odds": "102",
+      "declared": "1322/13",
+      "dispatcher": "",
+      "skill": "1322/13",
+      "skillName": "增加会心BUFF",
+      "script": "装备\\T系列增加会心buff.lua",
+      "references": [
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/T系列增加会心buff.lua"
+      ],
+      "handling": "受击触发威胁、气血上限与受疗，受疗系数为 153/1024，按日志取值。",
+      "buffs": {
+        "8468/1": {
+          "name": "苍云MT4件套被击属性",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atActiveThreatCoefficient",
+              "0",
+              "205"
+            ],
+            [
+              "atFinalMaxLifeAddPercent",
+              "153",
+              ""
+            ],
+            [
+              "atBeTherapyCoefficient",
+              "153",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S1322/13": {
+          "21t": 209
+        },
+        "B8468/1": {
+          "21t": 202
+        }
+      }
+    },
+    "1936": {
+      "name": "110级新CW特效惊羽",
+      "trigger": "Cast",
+      "odds": "205",
+      "declared": "25775/1",
+      "dispatcher": "",
+      "skill": "25775/1",
+      "skillName": "110级CW新增特效惊羽",
+      "script": "江湖/110级CW新增特效惊羽伤害子技能.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/江湖/110级CW新增特效惊羽伤害子技能.lua"
+      ],
+      "handling": "惊羽伤害子技能。7pw 未见对应结算，保留技能事件路径，不推算未发生的伤害。",
+      "buffs": {},
+      "logRecords": {
+        "S25775/1": {
+          "7pw": 0
+        }
+      }
+    },
+    "1950": {
+      "name": "110级新CW特效洗髓",
+      "trigger": "Cast",
+      "odds": "307",
+      "declared": "25794/1",
+      "dispatcher": "",
+      "skill": "25794/1",
+      "skillName": "110级CW新增特效洗髓",
+      "script": "江湖/110级CW新增特效洗髓伤害子技能.lua",
+      "references": [],
+      "handling": "洗髓阳性单体伤害，取实录 25794/1 的有效伤害，无额外常驻属性。",
+      "buffs": {},
+      "logRecords": {
+        "S25794/1": {
+          "1t": 699
+        }
+      }
+    },
+    "2718": {
+      "name": "130级橙武第三条莫问",
+      "trigger": "Cast",
+      "odds": "34",
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "15183/8",
+      "skillName": "莫问加buff",
+      "script": "item\\橙武_莫问_加BUFF.lua",
+      "references": [
+        "../heroic_equipment10082/event-readable/scripts/skill/item/橙武_莫问_加BUFF.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "莫问橙武，分发到 15183/8，刷新羽调息和招式修饰。",
+      "buffs": {
+        "10192/8": {
+          "name": "130级莫问橙武buff",
+          "maxStack": 3,
+          "attributes": [
+            [
+              "atExecuteScript",
+              "skill/长歌/套路及子技能/橙武刷新羽调息.lua",
+              ""
+            ],
+            [
+              "atSetTalentRecipe",
+              "6228",
+              "1"
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S15183/8": {
+          "22d": 132
+        },
+        "B10192/8": {
+          "22d": 365
+        }
+      }
+    },
+    "2737": {
+      "name": "130级惊羽诀CW特效第三条",
+      "trigger": "Cast",
+      "odds": "45",
+      "declared": "19/1",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "3476/8",
+      "skillName": "惊羽诀_加BUFF",
+      "script": "item\\橙武_惊羽诀_加BUFF.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_惊羽诀_加BUFF.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "惊羽橙武，分发到 3476/8，免读条及招式修饰。悟惊羽未见该事件，不模拟触发。",
+      "buffs": {
+        "3487/8": {
+          "name": "80橙武_惊羽_无限追命",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atDirectCastMask",
+              "4096",
+              "0"
+            ],
+            [
+              "atSetTalentRecipe",
+              "5759",
+              "1"
+            ],
+            [
+              "atClearCoolDown",
+              "463",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S3476/8": {
+          "7pw": 0
+        },
+        "B3487/8": {
+          "7pw": 0
+        }
+      }
+    },
+    "3149": {
+      "name": "34000CW无双",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "39088/17",
+      "dispatcher": "",
+      "skill": "39088/17",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "每层无双 15，最多 5 层。",
+      "buffs": {
+        "29608/17": {
+          "name": "34000CW无双黄字",
+          "maxStack": 5,
+          "attributes": [
+            [
+              "atStrainBase",
+              "15",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S39088/17": {
+          "7pw": 1043
+        },
+        "B29608/17": {
+          "7pw": 818
+        }
+      }
+    },
+    "3204": {
+      "name": "苍生铸世输出护手_1110",
+      "trigger": "Hit",
+      "odds": "102",
+      "declared": "46463/1",
+      "dispatcher": "",
+      "skill": "46463/1",
+      "skillName": "苍生铸世输出护手固定伤害",
+      "script": "装备/苍生铸世赛季输出护手固定伤害.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua"
+      ],
+      "handling": "护手固定伤害，包装技能不补伤害。",
+      "buffs": {},
+      "logRecords": {
+        "S46463/1": {
+          "2dw": 453
+        },
+        "S37562/1": {
+          "2dw": 453
+        }
+      }
+    },
+    "3209": {
+      "name": "苍生铸世T腰带_1110",
+      "trigger": "BeHit",
+      "odds": "154",
+      "declared": "22129/18",
+      "dispatcher": "",
+      "skill": "22129/18",
+      "skillName": "新附魔T回复血量",
+      "script": "装备\\新附魔T回复血量.lua",
+      "references": [
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/新附魔T回复血量.lua"
+      ],
+      "handling": "受击回复自身气血，按治疗日志结算。",
+      "buffs": {},
+      "logRecords": {
+        "S22129/18": {
+          "3t": 73
+        }
+      }
+    },
+    "3215": {
+      "name": "苍生铸世输出腰带_1280",
+      "trigger": "Hit",
+      "odds": "205",
+      "declared": "22169/1",
+      "dispatcher": "",
+      "skill": "22169/1",
+      "skillName": "输出附魔伤害波动",
+      "script": "装备\\输出附魔伤害波动.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/输出附魔伤害波动.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/输出附魔伤害波动.lua"
+      ],
+      "handling": "按气劲等级计入 10/1024 或 51/1024 伤害加成。",
+      "buffs": {
+        "15455/1": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "10",
+              ""
+            ]
+          ]
+        },
+        "15455/2": {
+          "name": "输出伤害波动",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atAllDamageAddPercent",
+              "51",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S22169/1": {
+          "2dw": 226,
+          "7pw": 204
+        },
+        "B15455/1": {
+          "2dw": 74,
+          "7pw": 58
+        },
+        "B15455/2": {
+          "2dw": 151,
+          "7pw": 144
+        }
+      }
+    },
+    "3216": {
+      "name": "苍生铸世输出护手_1280",
+      "trigger": "Hit",
+      "odds": "102",
+      "declared": "46463/2",
+      "dispatcher": "",
+      "skill": "46463/2",
+      "skillName": "苍生铸世输出护手固定伤害",
+      "script": "装备/苍生铸世赛季输出护手固定伤害.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出护手固定伤害.lua"
+      ],
+      "handling": "护手固定伤害，包装技能为 2 级，子技能仍是 1 级。",
+      "buffs": {},
+      "logRecords": {
+        "S46463/2": {
+          "7pw": 343
+        },
+        "S37562/1": {
+          "7pw": 343
+        }
+      }
+    },
+    "3217": {
+      "name": "苍生铸世输出鞋子_1280",
+      "trigger": "CriticalStrike",
+      "odds": "1024",
+      "declared": "46464/2",
+      "dispatcher": "",
+      "skill": "46464/2",
+      "skillName": "苍生铸世输出鞋子固定伤害",
+      "script": "装备/苍生铸世赛季输出鞋子固定伤害.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/苍生铸世赛季输出鞋子固定伤害.lua"
+      ],
+      "handling": "鞋子固定伤害，包装技能为 2 级，子技能仍是 1 级。",
+      "buffs": {},
+      "logRecords": {
+        "S46464/2": {
+          "2dw": 622,
+          "7pw": 560
+        },
+        "S37561/1": {
+          "2dw": 622,
+          "7pw": 560
+        }
+      }
+    },
+    "3218": {
+      "name": "苍生铸世治疗护手_1280",
+      "trigger": "Cast",
+      "odds": "205",
+      "declared": "22155/1",
+      "dispatcher": "",
+      "skill": "22155/1",
+      "skillName": "新附魔_治疗护腕额外减伤",
+      "script": "item\\新附魔_治疗额外减伤.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/新附魔_治疗额外减伤.lua"
+      ],
+      "handling": "治疗目标获得 15434/1，关联共享减伤 33086/20，减伤 205/1024。不能按共享减伤总次数反推触发数。",
+      "buffs": {
+        "15434/1": {
+          "name": "治疗招式额外触发减伤效果",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atCallSubBuff",
+              "33086",
+              "20"
+            ]
+          ]
+        },
+        "33086/20": {
+          "name": "主角技能可共存实际减伤",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atGlobalResistPercent",
+              "205",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S22155/1": {
+          "212h": 554,
+          "22h": 575,
+          "2h": 413,
+          "5h": 567,
+          "6h": 806
+        },
+        "B15434/1": {
+          "212h": 181,
+          "22h": 65,
+          "2h": 139,
+          "5h": 89,
+          "6h": 161
+        },
+        "B33086/20": {
+          "212h": 732,
+          "22h": 348,
+          "2h": 338,
+          "5h": 293,
+          "6h": 247
+        }
+      }
+    },
+    "3219": {
+      "name": "苍生铸世治疗衣服_1280",
+      "trigger": "BeHit",
+      "odds": "1024",
+      "declared": "22211/2",
+      "dispatcher": "",
+      "skill": "22211/2",
+      "skillName": "新附魔_治疗加爆发",
+      "script": "item\\新附魔_治疗爆发加会心.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/新附魔_治疗爆发加会心.lua"
+      ],
+      "handling": "内功会心提高 30 个百分点，会效提高 15 个百分点。1500 按万分制处理，见 docs/160/心法属性来源审计.md。",
+      "buffs": {
+        "15475/2": {
+          "name": "治疗衣服加会心",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atSolarCriticalStrikeBaseRate",
+              "3000",
+              ""
+            ],
+            [
+              "atNeutralCriticalStrikeBaseRate",
+              "3000",
+              ""
+            ],
+            [
+              "atLunarCriticalStrikeBaseRate",
+              "3000",
+              ""
+            ],
+            [
+              "atPoisonCriticalStrikeBaseRate",
+              "3000",
+              ""
+            ],
+            [
+              "atMagicCriticalDamagePowerPercent",
+              "1500",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S22211/2": {
+          "212h": 10,
+          "22h": 24,
+          "2h": 37,
+          "5h": 27,
+          "6h": 13
+        },
+        "B15475/2": {
+          "212h": 9,
+          "22h": 22,
+          "2h": 36,
+          "5h": 26,
+          "6h": 13
+        }
+      }
+    },
+    "3220": {
+      "name": "苍生铸世治疗腰带_1280",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "33248/1",
+      "dispatcher": "",
+      "skill": "33248/1",
+      "skillName": "奶妈附魔腰带治疗+移速",
+      "script": "装备/腰带_大附魔_高血量额外治疗及移速加成.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/腰带_大附魔_高血量额外治疗及移速加成.lua"
+      ],
+      "handling": "高气血额外治疗和移速。按子技能实际治疗结算。",
+      "buffs": {
+        "24766/1": {
+          "name": "治疗腰带新大附魔移速加成",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atMoveSpeedPercent",
+              "103",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S33248/1": {
+          "212h": 908,
+          "2h": 1986,
+          "5h": 2363,
+          "6h": 2270
+        },
+        "S33613/1": {
+          "212h": 620,
+          "2h": 1620,
+          "5h": 1814,
+          "6h": 1067
+        },
+        "B24766/1": {
+          "212h": 298,
+          "2h": 403,
+          "5h": 273,
+          "6h": 252
+        }
+      }
+    },
+    "3225": {
+      "name": "苍生铸世治疗鞋子_1280",
+      "trigger": "CriticalStrike",
+      "odds": "1024",
+      "declared": "40511/5",
+      "dispatcher": "",
+      "skill": "40511/5",
+      "skillName": "新治疗大附魔_鞋子会心加疗效",
+      "script": "装备/新治疗大附魔_鞋子会心加疗效.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/新治疗大附魔_鞋子会心加疗效.lua"
+      ],
+      "handling": "治疗鞋会心后增加治疗量 80。",
+      "buffs": {
+        "30601/5": {
+          "name": "苍生铸世治疗鞋疗效_1280",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atTherapyPowerBase",
+              "80",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S40511/5": {
+          "212h": 30612,
+          "22h": 152492,
+          "2h": 3537,
+          "5h": 30255,
+          "6h": 43153
+        },
+        "B30601/5": {
+          "212h": 10574,
+          "22h": 10531,
+          "2h": 2858,
+          "5h": 13296,
+          "6h": 13255
+        }
+      }
+    },
+    "3226": {
+      "name": "苍生铸世T鞋子_1280",
+      "trigger": "EnterFight",
+      "odds": "1024",
+      "declared": "40512/5",
+      "dispatcher": "",
+      "skill": "40512/5",
+      "skillName": "新t大附魔_鞋子加内外防",
+      "script": "装备/新t大附魔_鞋子加内外防.lua",
+      "references": [
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/新t大附魔_鞋子加内外防.lua"
+      ],
+      "handling": "进战后内外防各增加 90。",
+      "buffs": {
+        "30602/5": {
+          "name": "苍生铸世T鞋内外防_1280",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atPhysicsShieldBase",
+              "90",
+              ""
+            ],
+            [
+              "atMagicShield",
+              "90",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S40512/5": {
+          "10t": 106,
+          "21t": 105,
+          "3t": 76
+        },
+        "B30602/5": {
+          "10t": 106,
+          "21t": 96,
+          "3t": 75
+        }
+      }
+    },
+    "3229": {
+      "name": "50级1110品CW无双",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "39088/20",
+      "dispatcher": "event_handler.lua",
+      "skill": "39088/20",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "1110 品神兵，10090 起每层无双 72。",
+      "buffs": {
+        "29608/20": {
+          "name": "50级1110品CW无双黄字",
+          "maxStack": 5,
+          "attributes": [
+            [
+              "atStrainBase",
+              "72",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S39088/20": {
+          "2d": 19587,
+          "4p": 25541,
+          "7m": 37700
+        },
+        "B29608/20": {
+          "2d": 17680,
+          "4p": 15320,
+          "7m": 17181
+        }
+      }
+    },
+    "3230": {
+      "name": "50级1170品CW无双",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "39088/21",
+      "dispatcher": "event_handler.lua",
+      "skill": "39088/21",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "1170 品神兵，10090 起每层无双 77。",
+      "buffs": {
+        "29608/21": {
+          "name": "50级1170品CW无双黄字",
+          "maxStack": 5,
+          "attributes": [
+            [
+              "atStrainBase",
+              "77",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S39088/21": {
+          "3d": 17251
+        },
+        "B29608/21": {
+          "3d": 11553
+        }
+      }
+    },
+    "3231": {
+      "name": "50级1240品CW无双",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "39088/22",
+      "dispatcher": "event_handler.lua",
+      "skill": "39088/22",
+      "skillName": "130级CW风",
+      "script": "装备\\130级橙武风.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/装备/130级橙武风.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/装备/130级橙武风.lua"
+      ],
+      "handling": "1240 品神兵，10090 起每层无双 84。",
+      "buffs": {
+        "29608/22": {
+          "name": "50级1240品CW无双黄字",
+          "maxStack": 5,
+          "attributes": [
+            [
+              "atStrainBase",
+              "84",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S39088/22": {
+          "22d": 22515,
+          "7p": 18493
+        },
+        "B29608/22": {
+          "22d": 15374,
+          "7p": 12803
+        }
+      }
+    },
+    "3240": {
+      "name": "50级1280品水·内功",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "4877/87",
+      "dispatcher": "",
+      "skill": "4877/87",
+      "skillName": "水(2级)",
+      "script": "装备\\特殊属性水.lua",
+      "references": [
+        "../heroic_equipment20261114/event-readable/scripts/skill/装备/特殊属性水.lua"
+      ],
+      "handling": "水·灭虚，每层全攻击 22，最多 10 层。",
+      "buffs": {
+        "4761/87": {
+          "name": "50级1280品水·灭虚",
+          "maxStack": 10,
+          "attributes": [
+            [
+              "atAllTypeAttackPowerBase",
+              "22",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S4877/87": {
+          "7pw": 5976
+        },
+        "B4761/87": {
+          "7pw": 4841
+        }
+      }
+    },
+    "3242": {
+      "name": "50级1280品水·防御",
+      "trigger": "Hit",
+      "odds": "1024",
+      "declared": "4877/89",
+      "dispatcher": "",
+      "skill": "4877/89",
+      "skillName": "水(2级)",
+      "script": "装备\\特殊属性水.lua",
+      "references": [
+        "../heroic_equipment20261114/event-readable/scripts/skill/装备/特殊属性水.lua"
+      ],
+      "handling": "水·封山，每层体质 22，最多 10 层。",
+      "buffs": {
+        "4761/89": {
+          "name": "50级1280品水·封山",
+          "maxStack": 10,
+          "attributes": [
+            [
+              "atVitalityBase",
+              "22",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S4877/89": {
+          "10t": 3179,
+          "1t": 8259,
+          "21t": 2874
+        },
+        "B4761/89": {
+          "10t": 2384,
+          "1t": 6295,
+          "21t": 2092
+        }
+      }
+    },
+    "3244": {
+      "name": "50级橙武_降魔境_主特效",
+      "trigger": "Cast",
+      "odds": "31",
+      "declared": "1855/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1855/9",
+      "skillName": "洗髓经_加buff",
+      "script": "item\\橙武_洗髓经_加buff.lua",
+      "references": [
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "洗髓经橙武，招式修饰 2862/1。",
+      "buffs": {
+        "1920/9": {
+          "name": "50级橙武_降魔境_主特效",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atSetTalentRecipe",
+              "2862",
+              "1"
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S1855/9": {
+          "1t": 176
+        },
+        "B1920/9": {
+          "1t": 176
+        }
+      }
+    },
+    "3245": {
+      "name": "50级橙武_意真_主特效",
+      "trigger": "Cast",
+      "odds": "41",
+      "declared": "1856/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1856/9",
+      "skillName": "花间游_加buff",
+      "script": "item\\橙武_花间游_加buff.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_花间游_加buff.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "花间游橙武，招式状态。",
+      "buffs": {
+        "1913/9": {
+          "name": "50级橙武_意真_主特效",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atClearCoolDown",
+              "176",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S1856/9": {
+          "2d": 374
+        },
+        "B1913/9": {
+          "2d": 369
+        }
+      }
+    },
+    "3250": {
+      "name": "50级橙武_镇恶_主特效",
+      "trigger": "Cast",
+      "odds": "31",
+      "declared": "1852/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "1852/9",
+      "skillName": "太虚剑意_加buff",
+      "script": "item\\橙武_太虚剑意_加buff.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_太虚剑意_加buff.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/橙武_太虚剑意_加buff.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "太虚剑意橙武，重置八荒和招式修饰。",
+      "buffs": {
+        "1915/9": {
+          "name": "50级橙武_镇恶_主特效",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atExecuteScript",
+              "skill\\纯阳\\套路及子技能\\橙武重置八荒.lua",
+              ""
+            ],
+            [
+              "atSetTalentRecipe",
+              "5758",
+              "1"
+            ],
+            [
+              "atClearCoolDown",
+              "438",
+              ""
+            ],
+            [
+              "atClearCoolDown",
+              "3428",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S1852/9": {
+          "4p": 218
+        },
+        "B1915/9": {
+          "4p": 218
+        }
+      }
+    },
+    "3255": {
+      "name": "50级橙武_碧岚幽炎_主特效",
+      "trigger": "Cast",
+      "odds": "25",
+      "declared": "3477/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "3477/9",
+      "skillName": "天罗诡道_加BUFF",
+      "script": "item\\橙武_天罗诡道_加BUFF.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_天罗诡道_加BUFF.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "天罗诡道橙武，招式状态。",
+      "buffs": {
+        "3488/9": {
+          "name": "50级橙武_碧岚幽炎_主特效",
+          "maxStack": 2,
+          "attributes": []
+        }
+      },
+      "logRecords": {
+        "S3477/9": {
+          "7m": 221
+        },
+        "B3488/9": {
+          "7m": 435
+        }
+      }
+    },
+    "3256": {
+      "name": "50级橙武_银羽雪辉_主特效",
+      "trigger": "Cast",
+      "odds": "45",
+      "declared": "3476/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "3476/9",
+      "skillName": "惊羽诀_加BUFF",
+      "script": "item\\橙武_惊羽诀_加BUFF.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_惊羽诀_加BUFF.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "惊羽诀橙武，免读条和招式修饰。",
+      "buffs": {
+        "3487/9": {
+          "name": "50级橙武_银羽雪辉_主特效",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atDirectCastMask",
+              "4096",
+              "0"
+            ],
+            [
+              "atSetTalentRecipe",
+              "5759",
+              "1"
+            ],
+            [
+              "atClearCoolDown",
+              "463",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S3476/9": {
+          "7p": 225
+        },
+        "B3487/9": {
+          "7p": 224
+        }
+      }
+    },
+    "3260": {
+      "name": "50级橙武_瀚海引_主特效",
+      "trigger": "Cast",
+      "odds": "24",
+      "declared": "4940/9",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "4940/9",
+      "skillName": "橙武_明教dps_加BUFF",
+      "script": "item\\橙武_明教dps_加BUFF.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_明教dps_加BUFF.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "焚影圣诀橙武，招式状态。",
+      "buffs": {
+        "4930/9": {
+          "name": "50级橙武_瀚海引_主特效",
+          "maxStack": 4,
+          "attributes": []
+        }
+      },
+      "logRecords": {
+        "S4940/9": {
+          "10d": 223
+        },
+        "B4930/9": {
+          "10d": 865
+        }
+      }
+    },
+    "3271": {
+      "name": "50级橙武_幽微夜_主特效",
+      "trigger": "Cast",
+      "odds": "31",
+      "declared": "33316/3",
+      "dispatcher": "item/OrangeWeaponSceneEntry.lua",
+      "skill": "33316/3",
+      "skillName": "120级灵素新橙武主动",
+      "script": "item/橙武_灵素_无限当归赤芍.lua",
+      "references": [
+        "../equipment_effects/event-readable/scripts/skill/item/橙武_灵素_无限当归赤芍.lua",
+        "../heroic_equipment10082/event-readable/scripts/skill/item/OrangeWeaponSceneEntry.lua"
+      ],
+      "handling": "灵素橙武，33316/3 绑定 21803/9，重置赤芍、当归。",
+      "buffs": {
+        "21803/9": {
+          "name": "50级橙武_幽微夜_主特效",
+          "maxStack": 1,
+          "attributes": [
+            [
+              "atExecuteScript",
+              "skill/北天药宗/重置赤芍当归调息.lua",
+              ""
+            ],
+            [
+              "atExecuteScript",
+              "skill/北天药宗/重置赤芍当归调息.lua",
+              ""
+            ]
+          ]
+        }
+      },
+      "logRecords": {
+        "S33316/3": {
+          "212h": 117
+        },
+        "B21803/9": {
+          "212h": 117
+        }
+      }
+    }
+  },
+  "scripts": {
+    "16694": {
+      "name": "定尘血玉·伤·帽",
+      "reference": "../heroic_equipment10082/script-evidence.json#16694",
+      "handling": "监控 15435/19，按实际获得和移除 15436/19 计入破防 90。",
+      "logRecords": {
+        "B15436/19": {
+          "2dw": 293,
+          "7pw": 278
+        }
+      }
+    },
+    "16693": {
+      "name": "定尘血玉·伤·衣",
+      "reference": "../heroic_equipment10082/script-evidence.json#16693",
+      "handling": "被动全攻击 +90，受疗系数 -102，只应用一次。"
+    }
+  }
+}

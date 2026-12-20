@@ -2,6 +2,10 @@
 
 用户可收藏[固定发布页](https://jx3bla.moeheart.cn/release/)。页面读取正式更新公告，下载按钮使用公告中当前版本的 EXE 地址。
 
+## 9.2.0
+
+[下载 9.2.0](https://jx3bla.moeheart.cn/downloads/j3jz-9.2.0.exe) · [东方未暝复盘及发布记录](../docs/9.2/9.2.0发布记录.md) · [装备特效核验](../docs/9.2/装备特效核验.md)。正式构建使用标准入口，包含浮屠寂庐目标防御表和 317 项装备特效，rDPS 归因修订为 7。旧记录需保留原始 JCL 才能重算。
+
 ## 9.1.0
 
 [下载 9.1.0](https://jx3bla.moeheart.cn/downloads/j3jz-9.1.0.exe) · [发布记录与校验值](../docs/9.1/9.1.0发布记录.md) · [一削分榜及历史修正流程](../docs/9.1/洛阳之战一削分榜.md) · [分配记录与掉落推算](../docs/9.1/聊天打码与掉率推算.md)。正式包使用标准启动入口，掉落解析修订 4 首次重扫本赛季，仍由用户确认上传。
@@ -84,7 +88,7 @@ C:/Python314/python.exe -m release.EquipmentEffectGenerator --check
 - `Custom_Trinket.tab`、`Custom_Armor.tab`、`Custom_Weapon.tab`
 - `attrib.tab`、`enchant.tab`、`item.txt`、`other.tab`、`Set.tab`
 - `StrengthableAttrib.tab`、`xinfa50.json`、`global_parameters.json`
-- `luoyang_npc_defense.json`、`luoyang_heroic_npc_defense.json`、`average_equipment.json`、`equipment_effects.json`
+- `luoyang_npc_defense.json`、`luoyang_heroic_npc_defense.json`、`futu_npc_defense.json`、`average_equipment.json`、`equipment_effects.json`
 
 英雄洛阳适配后为 15 项运行资源；新增英雄 NPC 表来自正式服 `1.6.0.10082`，以 54 级本体和各小怪独立防御档案计算。复核命令：`python -m tools.ValidateLuoyangNpcDefense --heroic --source docs/160/evidence/heroic10082/sNpcTemplate.tab`。
 

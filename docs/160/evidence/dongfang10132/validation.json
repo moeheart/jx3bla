@@ -1,0 +1,1755 @@
+{
+  "version": "9.2.0",
+  "guide": "https://www.jx3box.com/fb/112195",
+  "guideModified": "2026-12-20 15:18:27",
+  "catalogue": {
+    "bytes": 95483,
+    "sha256": "8f790473d5496c4b13797ef386793522efc814e37abf29ec2803f8f25f4008f8"
+  },
+  "preview": {
+    "name": "MainWindow.exe",
+    "sha256": "2ae5ba5d399b08977d5803e252e19de4e110f39232e52c533701e86ab49cee83",
+    "bytes": 59571312,
+    "offline": true,
+    "smokeTest": "passed",
+    "replays": [
+      "2026-12-19-01-10-44",
+      "2026-12-19-22-30-44",
+      "2026-12-19-23-12-55",
+      "2026-12-19-16-49-17",
+      "2026-12-20-13-59-24",
+      "2026-12-20-20-00-55",
+      "2026-12-20-21-35-56",
+      "2026-12-20-23-33-01"
+    ]
+  },
+  "tests": [
+    "tools.ValidateDongfang --equipment 逐场读取，保留实际技能 45679 的原始伤害和有效扣血。",
+    "ReplaySession.analyse(recount_only=True) 按场独立计算归因，release.SmokeTest.check_damage_conservation 检查分配前后伤害差。全体与本体均须小于 0.001。星灼按实际有承伤或吸收的周期结算记录。",
+    "本地复测包禁用网络，8 份记录复核判胜、结果页与伤害守恒。所有数值为本批 JCL 的观察结果，不用作通关阈值。"
+  ],
+  "total": {
+    "fights": 99,
+    "victories": 7,
+    "playerFights": 2474,
+    "estimatedPlayerFights": 11,
+    "status": {
+      "supported": 94,
+      "estimated": 5
+    },
+    "unmodeled": 0,
+    "unassignedDamage": 0.0,
+    "maxAbsError": 5.960464477539062e-07,
+    "maxAbsMainError": 7.152557373046875e-07
+  },
+  "pulls": [
+    {
+      "time": "2026-12-18-20-06-50",
+      "durationMs": 114341,
+      "win": 0,
+      "players": 24,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 137668174,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-10-13",
+      "durationMs": 56635,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 95174696,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-11-36",
+      "durationMs": 53908,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 84623347,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-12-52",
+      "durationMs": 114530,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 154562276,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-15-11",
+      "durationMs": 114461,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 154089914,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-17-16",
+      "durationMs": 11001,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 350696,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-17-58",
+      "durationMs": 113904,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 157415381,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-22-23",
+      "durationMs": 114177,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 157267891,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-24-43",
+      "durationMs": 114440,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 153491957,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-27-43",
+      "durationMs": 114354,
+      "win": 0,
+      "players": 25,
+      "estimated": 1,
+      "status": "estimated",
+      "playerBodyDamage": 174523254,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-30-05",
+      "durationMs": 114303,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 176153697,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-32-30",
+      "durationMs": 114323,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 167667170,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-34-52",
+      "durationMs": 114019,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 178022251,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-37-29",
+      "durationMs": 114488,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 166733624,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-41-19",
+      "durationMs": 114565,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 177498670,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-43-43",
+      "durationMs": 112519,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 173480026,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-46-42",
+      "durationMs": 114144,
+      "win": 0,
+      "players": 25,
+      "estimated": 1,
+      "status": "estimated",
+      "playerBodyDamage": 173503684,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-49-18",
+      "durationMs": 249138,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 302074708,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-54-43",
+      "durationMs": 114481,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 194191318,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-20-57-54",
+      "durationMs": 249443,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 355325824,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-02-47",
+      "durationMs": 114669,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 189911088,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-05-11",
+      "durationMs": 249305,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 331551004,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-09-42",
+      "durationMs": 9130,
+      "win": 0,
+      "players": 25,
+      "estimated": 2,
+      "status": "estimated",
+      "playerBodyDamage": 663217,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-10-36",
+      "durationMs": 249176,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 374728168,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-15-10",
+      "durationMs": 249516,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 371436698,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-19-49",
+      "durationMs": 249391,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 356678225,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-24-40",
+      "durationMs": 249302,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 368974871,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-29-08",
+      "durationMs": 249469,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 373116507,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-36-14",
+      "durationMs": 245649,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 350169892,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-52-38",
+      "durationMs": 249600,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 378651562,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-21-58-41",
+      "durationMs": 249604,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 412031354,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-03-15",
+      "durationMs": 249311,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 401206741,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-10-08",
+      "durationMs": 142158,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 237322541,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-12-49",
+      "durationMs": 249322,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 394350278,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-17-23",
+      "durationMs": 249297,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 410314359,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-22-00",
+      "durationMs": 114456,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 195754457,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-24-38",
+      "durationMs": 249308,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 402590321,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-29-16",
+      "durationMs": 251095,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 393826381,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-34-25",
+      "durationMs": 249571,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 399237737,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-39-09",
+      "durationMs": 249335,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 393877836,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-43-54",
+      "durationMs": 249313,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 401442055,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-48-40",
+      "durationMs": 249403,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 398745472,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-22-53-54",
+      "durationMs": 249425,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 401805198,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-05-43",
+      "durationMs": 8029,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 23993,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-06-00",
+      "durationMs": 8973,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 7123,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-07-33",
+      "durationMs": 249177,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 373833248,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-12-13",
+      "durationMs": 249551,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 377252236,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-18-03",
+      "durationMs": 249429,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 360981194,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-24-41",
+      "durationMs": 248250,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 355626399,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-29-29",
+      "durationMs": 204140,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 322953974,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-33-18",
+      "durationMs": 375945,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 441657010,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 13
+    },
+    {
+      "time": "2026-12-18-23-40-50",
+      "durationMs": 9016,
+      "win": 0,
+      "players": 25,
+      "estimated": 3,
+      "status": "estimated",
+      "playerBodyDamage": 127725,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-43-31",
+      "durationMs": 89969,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 149003052,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-45-21",
+      "durationMs": 422046,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 511791053,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 23
+    },
+    {
+      "time": "2026-12-18-23-56-08",
+      "durationMs": 7117,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 29226,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-18-23-57-04",
+      "durationMs": 249466,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 396331182,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-01-36",
+      "durationMs": 193086,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 308373737,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-06-08",
+      "durationMs": 434315,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 569201920,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 46
+    },
+    {
+      "time": "2026-12-19-00-15-02",
+      "durationMs": 368142,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 532871169,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 4
+    },
+    {
+      "time": "2026-12-19-00-22-31",
+      "durationMs": 210141,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 333225111,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-26-22",
+      "durationMs": 219182,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 372753691,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-30-33",
+      "durationMs": 353345,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 508561405,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 18
+    },
+    {
+      "time": "2026-12-19-00-36-57",
+      "durationMs": 195024,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 316342300,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-40-39",
+      "durationMs": 203183,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 334533839,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-44-30",
+      "durationMs": 434313,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 545521016,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 15
+    },
+    {
+      "time": "2026-12-19-00-53-33",
+      "durationMs": 195182,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 326899799,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-00-57-29",
+      "durationMs": 434414,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 567075141,
+      "mechanismDamage": 292710000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        }
+      ],
+      "starBurnHits": 20
+    },
+    {
+      "time": "2026-12-19-01-09-28",
+      "durationMs": 59088,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 106396110,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-01-10-44",
+      "durationMs": 458205,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 682990000,
+      "mechanismDamage": 292710000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        }
+      ],
+      "starBurnHits": 45
+    },
+    {
+      "time": "2026-12-19-16-49-17",
+      "durationMs": 626977,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 609812500,
+      "mechanismDamage": 365887500,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        },
+        {
+          "raw": 73177500,
+          "effective": 73177500
+        }
+      ],
+      "starBurnHits": 74
+    },
+    {
+      "time": "2026-12-19-20-45-13",
+      "durationMs": 262038,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 242603274,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-20-50-55",
+      "durationMs": 249359,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 260006987,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-20-57-15",
+      "durationMs": 114354,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 139666184,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-20-59-43",
+      "durationMs": 201047,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 238914556,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-21-04-23",
+      "durationMs": 249203,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 269522039,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-21-10-57",
+      "durationMs": 244613,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 260191936,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-21-15-32",
+      "durationMs": 519868,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 477990347,
+      "mechanismDamage": 292710000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        }
+      ],
+      "starBurnHits": 39
+    },
+    {
+      "time": "2026-12-19-21-27-57",
+      "durationMs": 337083,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 400709805,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-21-34-17",
+      "durationMs": 49022,
+      "win": 0,
+      "players": 25,
+      "estimated": 4,
+      "status": "estimated",
+      "playerBodyDamage": 68811197,
+      "mechanismDamage": 0,
+      "collapseDeductions": [],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-21-35-54",
+      "durationMs": 434375,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 470638849,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 25
+    },
+    {
+      "time": "2026-12-19-21-44-39",
+      "durationMs": 371187,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 414958206,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 20
+    },
+    {
+      "time": "2026-12-19-21-52-37",
+      "durationMs": 434582,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 491744228,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 16
+    },
+    {
+      "time": "2026-12-19-22-01-04",
+      "durationMs": 355090,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 429396098,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 10
+    },
+    {
+      "time": "2026-12-19-22-07-50",
+      "durationMs": 114470,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 155078690,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-10-07",
+      "durationMs": 219057,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 283794974,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-14-12",
+      "durationMs": 357183,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 438962569,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 8
+    },
+    {
+      "time": "2026-12-19-22-20-59",
+      "durationMs": 249659,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 333524338,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-30-44",
+      "durationMs": 434318,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 482879086,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 18
+    },
+    {
+      "time": "2026-12-19-22-38-32",
+      "durationMs": 434407,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 445962880,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 41
+    },
+    {
+      "time": "2026-12-19-22-46-38",
+      "durationMs": 110061,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 142081878,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-49-05",
+      "durationMs": 172294,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 231825266,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-52-26",
+      "durationMs": 239070,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 312369070,
+      "mechanismDamage": 48785000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        }
+      ],
+      "starBurnHits": 0
+    },
+    {
+      "time": "2026-12-19-22-57-21",
+      "durationMs": 422067,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 442688807,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 23
+    },
+    {
+      "time": "2026-12-19-23-05-49",
+      "durationMs": 386919,
+      "win": 0,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 445051029,
+      "mechanismDamage": 146355000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        }
+      ],
+      "starBurnHits": 19
+    },
+    {
+      "time": "2026-12-19-23-12-55",
+      "durationMs": 568581,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 682990000,
+      "mechanismDamage": 292710000,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        }
+      ],
+      "starBurnHits": 50
+    },
+    {
+      "time": "2026-12-20-13-59-24",
+      "durationMs": 624283,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 609812500,
+      "mechanismDamage": 365887500,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        },
+        {
+          "raw": 73177500,
+          "effective": 73177500
+        }
+      ],
+      "starBurnHits": 48
+    },
+    {
+      "time": "2026-12-20-20-00-55",
+      "durationMs": 620089,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 609812500,
+      "mechanismDamage": 365887500,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        },
+        {
+          "raw": 73177500,
+          "effective": 73177500
+        }
+      ],
+      "starBurnHits": 43
+    },
+    {
+      "time": "2026-12-20-21-35-56",
+      "durationMs": 612968,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 623520856,
+      "mechanismDamage": 352179144,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        },
+        {
+          "raw": 73177500,
+          "effective": 59469144
+        }
+      ],
+      "starBurnHits": 82
+    },
+    {
+      "time": "2026-12-20-23-33-01",
+      "durationMs": 612897,
+      "win": 1,
+      "players": 25,
+      "estimated": 0,
+      "status": "supported",
+      "playerBodyDamage": 613076929,
+      "mechanismDamage": 362623071,
+      "collapseDeductions": [
+        {
+          "raw": 48785000,
+          "effective": 48785000
+        },
+        {
+          "raw": 97570000,
+          "effective": 97570000
+        },
+        {
+          "raw": 146355000,
+          "effective": 146355000
+        },
+        {
+          "raw": 73177500,
+          "effective": 69913071
+        }
+      ],
+      "starBurnHits": 40
+    }
+  ]
+}

@@ -13,9 +13,9 @@ class EquipmentEffectCatalogueTests(unittest.TestCase):
     def test_runtime_catalogue_is_reproducible_from_reviewed_evidence(self):
         catalogue = build_catalogue()
         self.assertEqual(json.loads(OUTPUT.read_text(encoding='utf-8')), catalogue)
-        self.assertEqual(len(catalogue['effects']), 205)
+        self.assertEqual(len(catalogue['effects']), 317)
         self.assertEqual(sum(row['ordinaryHandling'] == 'inactive_mobile'
-                             for row in catalogue['effects']), 67)
+                             for row in catalogue['effects']), 85)
         for row in catalogue['effects']:
             self.assertTrue((EVIDENCE / row['evidence'].split('#', 1)[0]).is_file(), row)
         for source in catalogue['evidenceSources']:
@@ -40,7 +40,7 @@ class EquipmentEffectCatalogueTests(unittest.TestCase):
     def test_mobile_recipes_are_inactive_only_for_ordinary_specializations(self):
         effect = self.effect(value='17239')
         self.assertEqual(resolve_equipment_effects([effect], '2d')[0][0]['handling'], 'inactive_mobile')
-        self.assertEqual(resolve_equipment_effects([effect], '2dw'), ([], {effect['warning']}, {}))
+        self.assertEqual(resolve_equipment_effects([effect], '3dw'), ([], {effect['warning']}, {}))
         with self.assertRaises(ValueError):
             resolve_equipment_effects([effect], 'unknown-specialization')
 
@@ -54,7 +54,14 @@ class EquipmentEffectCatalogueTests(unittest.TestCase):
         self.assertEqual({row['value2'] for row in display.ac.lastEffects
                           if row['type'] == 'atSetEquipmentRecipe'}, {'1'})
         mobile = AttributeDisplay()
-        self.assertTrue(mobile.GetBaseAttrib(text, '2dw')['_warnings'])
+        for item, occ in ((45303, '2dw'), (45314, '7pw')):
+            with self.subTest(item=item, occ=occ):
+                weapon = equipment_text({'0': [item, 0, 0, 0, 0, 0, 0, 0]})
+                panel = mobile.GetBaseAttrib(weapon, occ)
+                self.assertNotIn('_warnings', panel)
+                self.assertEqual(len(panel['_modeledEffects']), 9)
+                self.assertEqual(mobile.status['status'], 'supported')
+        self.assertTrue(mobile.GetBaseAttrib(text, '3dw')['_warnings'])
         self.assertEqual(mobile.status['status'], 'incomplete')
 
     def test_unknown_script_remains_explicit_and_prevents_precision(self):

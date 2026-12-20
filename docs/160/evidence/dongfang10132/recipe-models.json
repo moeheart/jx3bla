@@ -1,0 +1,196 @@
+[
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "817",
+    "value2": "1",
+    "name": "PVE6件套_花间",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#817/1",
+    "wujieOccupations": [
+      "2dw"
+    ],
+    "wujieHandling": "inactive_ordinary"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "818",
+    "value2": "6",
+    "name": "PVE6件套_藏剑",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#818/6"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "946",
+    "value2": "1",
+    "name": "PVE6件套_箭弩",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#946/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1514",
+    "value2": "1",
+    "name": "90级洗髓橙武属性1",
+    "ordinaryHandling": "non_combat",
+    "evidence": "recipe-evidence.json#1514/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1515",
+    "value2": "1",
+    "name": "90级洗髓橙武属性2",
+    "ordinaryHandling": "non_combat",
+    "evidence": "recipe-evidence.json#1515/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1534",
+    "value2": "1",
+    "name": "90级惊羽橙武属性1",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#1534/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1535",
+    "value2": "1",
+    "name": "90级惊羽橙武属性2",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#1535/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1546",
+    "value2": "1",
+    "name": "花间PVE套装属性快雪",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#1546/1",
+    "wujieOccupations": [
+      "2dw"
+    ],
+    "wujieHandling": "inactive_ordinary"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1969",
+    "value2": "1",
+    "name": "PVE6件套_箭弩_暴雨10%",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#1969/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "1971",
+    "value2": "1",
+    "name": "PVE治疗2件套_云裳",
+    "ordinaryHandling": "skill_coefficient",
+    "evidence": "recipe-evidence.json#1971/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17239",
+    "value2": "1",
+    "name": "【套装】【对阵招式】伤害提高2%",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17239/1",
+    "wujieOccupations": [
+      "4pw",
+      "5dw",
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17250",
+    "value2": "1",
+    "name": "【套装】【对阵招式】伤害提高5%",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17250/1",
+    "wujieOccupations": [
+      "23w",
+      "2dw",
+      "4pw",
+      "5dw",
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17356",
+    "value2": "1",
+    "name": "【橙武】【傍身招式】威胁值提高（普渡四方+立地成佛）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17356/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17360",
+    "value2": "1",
+    "name": "【橙武】释放【绝技招式】威胁值提高持续一段时间（醍醐灌顶+舍身弘法）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17360/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17361",
+    "value2": "1",
+    "name": "【橙武】【对阵招式】后减【绝技招式】调息时间（洗髓）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17361/1"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17435",
+    "value2": "1",
+    "name": "【橙武】【傍身招式】伤害提高2%（夺魄箭+罡风镖·悟）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17435/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "skill_coefficient"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17438",
+    "value2": "1",
+    "name": "【橙武第三条】【绝技】释放绝技后提高8%伤害（百里追魂+流火连星）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17438/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "logged_event"
+  },
+  {
+    "type": "atSetEquipmentRecipe",
+    "value1": "17439",
+    "value2": "1",
+    "name": "【橙武第四条】释放【对阵招式】降低绝技调息（百里追魂+流火连星）",
+    "ordinaryHandling": "inactive_mobile",
+    "evidence": "recipe-evidence.json#17439/1",
+    "wujieOccupations": [
+      "7pw"
+    ],
+    "wujieHandling": "logged_event"
+  }
+]
