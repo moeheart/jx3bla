@@ -3,7 +3,8 @@
 
 from equip.EquipmentFallback import REQUIRED_EQUIPMENT_SLOTS
 from replayer.Name import SKILL_NAME
-from tools.Names import LUOYANG_FIRST_NERF
+from tools.Names import LUOYANG_FIRST_NERF, isFutuMap
+from replayer.boss.futujilu.Names import DISPLAY_NAMES
 
 def get_reflected_damage(event, info):
     """Return (reflecting player, original NPC attacker, logged amount).
@@ -547,6 +548,8 @@ class OverallData():
             return self.skill[full_id]["1"].strip('"')
         if full_id == "2,30945,4" and (getattr(self, "battleTime", 0) or 0) >= LUOYANG_FIRST_NERF:
             return "愈·会心"
+        if lvl0_id in DISPLAY_NAMES and isFutuMap(getattr(self, "map", None)):
+            return DISPLAY_NAMES[lvl0_id]
         return SKILL_NAME.get(full_id, SKILL_NAME.get(lvl0_id, full_id))
 
     def getOcc(self, key):

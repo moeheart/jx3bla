@@ -58,10 +58,11 @@ NPC_PROFILE_FILES = {
     '828': 'luoyang_ten_npc_defense.json',
     '835': 'luoyang_npc_defense.json',
     '836': 'luoyang_heroic_npc_defense.json',
+    '868': 'futu_npc_defense.json',
 }
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def npc_data(map_id='835'):
     return json.loads((RESOURCE_ROOT / NPC_PROFILE_FILES[map_id]).read_text(encoding='utf-8'))
 

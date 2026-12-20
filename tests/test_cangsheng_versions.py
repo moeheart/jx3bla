@@ -40,7 +40,8 @@ class CangshengVersionTests(unittest.TestCase):
         )
         for edition, label, period in expected:
             with self.subTest(edition=edition):
-                self.assertEqual(GAMEEDITION_RAW[edition], [label, list(MAP_IDS), [period]])
+                maps = [*MAP_IDS, "868"] if edition == "162" else list(MAP_IDS)
+                self.assertEqual(GAMEEDITION_RAW[edition], [label, maps, [period]])
                 for map_id in MAP_IDS:
                     self.assertEqual(getGameEditionFromTime(map_id, period[0]), edition)
                     self.assertEqual(getGameEditionFromTime(map_id, period[1] - 1), edition)

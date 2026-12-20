@@ -1411,7 +1411,7 @@ class DesktopWindow(QMainWindow):
         event.accept()
 
 
-def run(*, upload_replays=True):
+def run(*, upload_replays=True, offline_preview=False):
     import sys
     from window.QtSettings import LicenseDialog, load_desktop_config, offer_recount_writeback
     app = QApplication.instance() or QApplication(sys.argv)
@@ -1425,7 +1425,11 @@ def run(*, upload_replays=True):
     except (OSError, ValueError) as exc:
         QMessageBox.critical(None, '无法读取配置', str(exc))
         return 1
-    offer_recount_writeback(config, None)
-    window = DesktopWindow(config, upload_replays=upload_replays)
+    if not offline_preview:
+        offer_recount_writeback(config, None)
+    window = DesktopWindow(config, services=not offline_preview, discover=True,
+                           upload_replays=upload_replays and not offline_preview)
+    if offline_preview:
+        window.setWindowTitle(f'剑三警长 {EDITION} · 本地复测 · 复盘不上传')
     window.show()
     return app.exec()

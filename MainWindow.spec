@@ -9,7 +9,10 @@ from release.ReleaseResources import EXCLUDED_MODULES, bundle_datas, desktop_bin
 runtime_datas = bundle_datas(SPECPATH)
 preview_hooks = []
 preview_modules = []
-if '--loot-preview' in sys.argv:
+if '--replay-preview' in sys.argv:
+    from pathlib import Path
+    preview_hooks.append(str(Path(SPECPATH) / 'release' / 'replay_preview_hook.py'))
+elif '--loot-preview' in sys.argv:
     from pathlib import Path
     from PyInstaller.utils.hooks import copy_metadata
 

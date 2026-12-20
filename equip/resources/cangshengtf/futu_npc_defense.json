@@ -1,0 +1,60 @@
+{
+  "mapId": "868",
+  "map": "浮屠寂庐",
+  "clientVersion": "1.6.0.10132",
+  "playerLevel": 50,
+  "source": {
+    "path": "settings/NpcTemplate/FuTuJiLu/sNpcTemplate.tab",
+    "sha256": "666e2ba60aef32ef374c385309975bc638a220b3613d2b16290c7caa0c3d29ea"
+  },
+  "profiles": {
+    "138051": {
+      "name": "东方未暝",
+      "level": 54,
+      "sourceLine": 8,
+      "shieldBase": {
+        "Physics": 6592,
+        "Solar": 6592,
+        "Lunar": 6592,
+        "Neutral": 6592,
+        "Poison": 6592
+      }
+    },
+    "139288": {
+      "name": "狼牙工匠",
+      "level": 54,
+      "sourceLine": 38,
+      "shieldBase": {
+        "Physics": 6592,
+        "Solar": 6592,
+        "Lunar": 6592,
+        "Neutral": 6592,
+        "Poison": 6592
+      }
+    },
+    "139662": {
+      "name": "黄道万象仪",
+      "level": 54,
+      "sourceLine": 41,
+      "shieldBase": {
+        "Physics": 6592,
+        "Solar": 6592,
+        "Lunar": 6592,
+        "Neutral": 6592,
+        "Poison": 6592
+      }
+    },
+    "141786": {
+      "name": "狼牙工匠",
+      "level": 54,
+      "sourceLine": 49,
+      "shieldBase": {
+        "Physics": 6592,
+        "Solar": 6592,
+        "Lunar": 6592,
+        "Neutral": 6592,
+        "Poison": 6592
+      }
+    }
+  }
+}

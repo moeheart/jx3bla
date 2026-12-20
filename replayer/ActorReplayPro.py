@@ -89,6 +89,7 @@ from replayer.boss.langfengxuancheng.TangHuairen import TangHuairenReplayer
 from replayer.boss.langfengxuancheng.LuNianxue import LuNianxueReplayer
 from replayer.boss.langfengxuancheng.Qianjiyuanshu import QianjiyuanshuReplayer
 from replayer.boss.luoyangzhizhan.TuliHeshun import TuliHeshunReplayer
+from replayer.boss.futujilu.DongfangWeiming import DongfangWeimingReplayer, dongfang_encounter
 from replayer.boss.luoyangzhizhan.TianChengsi import TianChengsiReplayer
 from replayer.boss.luoyangzhizhan.YimanTwins import YimanTwinsReplayer
 from replayer.boss.luoyangzhizhan.AshinaChengqing import LuoyangAshinaChengqingReplayer
@@ -330,7 +331,7 @@ class ActorProReplayer(ReplayerBase):
                     self.finalTime = event.time + 5000  # 防止脱战失败导致数据延长
 
         # 如果进行了时间修剪，就调整battletime的逻辑，否则battletime就使用复盘数据中附带的结果
-        if isLuoyangMap(self.mapDetail) or abs(self.finalTime - self.startTime - self.battleTime) > 6000:
+        if isLuoyangMap(self.mapDetail) or getattr(self, "dongfang", False) or abs(self.finalTime - self.startTime - self.battleTime) > 6000:
             self.battleTime = self.finalTime - self.startTime
 
         for id in self.bld.info.player:
@@ -593,7 +594,11 @@ class ActorProReplayer(ReplayerBase):
             "史朝义": ShiChaoyiReplayer,
         }
         luoyang_encounter = isLuoyangMap(self.mapDetail) and self.bossAnalyseName in luoyangReplayers
-        if luoyang_encounter:
+        if self.dongfang:
+            bossAnalyser = DongfangWeimingReplayer(self.bld, occDetailList, self.startTime, self.finalTime,
+                                                    self.battleTime, self.bossNamePrint, self.config)
+            self.finalTime = bossAnalyser.finalTime
+        elif luoyang_encounter:
             bossAnalyser = luoyangReplayers[self.bossAnalyseName](
                 self.bld, occDetailList, self.startTime, self.finalTime,
                 self.battleTime, self.bossNamePrint, self.config)
@@ -783,7 +788,8 @@ class ActorProReplayer(ReplayerBase):
 
         if not self.lastTry and luoyang_encounter:
             bossAnalyser.completeAttemptFailed = not self._full_luoyang_attempt_won(bossAnalyser)
-        if not self.lastTry and (not luoyang_encounter or bossAnalyser.completeAttemptFailed):
+        # 东方未暝的末段含覆灭和延迟重伤，按本场日志边界分析，保留失败结算。
+        if not self.lastTry and not self.dongfang and (not luoyang_encounter or bossAnalyser.completeAttemptFailed):
             self.finalTime -= self.failThreshold * 1000
             if isLuoyangMap(self.mapDetail):
                 self.finalTime = max(self.startTime + 1, self.finalTime)
@@ -1308,7 +1314,7 @@ class ActorProReplayer(ReplayerBase):
         self.potList = potList
         self.win = self.bossAnalyser.win
         self.stunCounter = stunCounter
-        if isLuoyangMap(self.mapDetail):
+        if self.dongfang or isLuoyangMap(self.mapDetail):
             for counters in (self.battleDict, self.stunCounter):
                 for counter in counters.values():
                     counter.finalTime = self.finalTime
@@ -1799,6 +1805,9 @@ class ActorProReplayer(ReplayerBase):
         self.bld = bldDict[fileNameInfo[0]]
         self.bossname = getNickToBoss(self.bld.info.boss, self.bld.info.map)
         self.mapDetail = self.bld.info.map
+        self.dongfang = isFutuMap(self.mapDetail) and dongfang_encounter(self.bld, self.bossname)
+        if self.dongfang:
+            self.bossname = self.bld.info.boss = "东方未暝"
         self.gameEdition = int(getGameEditionFromTime(getIDFromMap(self.mapDetail), self.bld.info.battleTime))
         self.battleDate = time.strftime("%Y-%m-%d", time.localtime(self.bld.info.battleTime))
         self.numTry = 0  # TODO 修改为战斗次数
@@ -1813,7 +1822,7 @@ class ActorProReplayer(ReplayerBase):
         self.statDict = []
         self.equipmentDict = {}
         self.available = True  # 暂时用来判定月泉淮中间分片
-        self.bossAnalyseName = "未知"
+        self.bossAnalyseName = self.bossname if self.dongfang else "未知"
         if isLuoyangMap(self.mapDetail) and self.bossname in ("突利和顺", "田承嗣", "伊曼双子", "阿史那承庆", "史朝义"):
             self.bossAnalyseName = self.bossname
         self.occDetailList = {}

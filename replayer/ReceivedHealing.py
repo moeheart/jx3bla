@@ -64,9 +64,13 @@ class ReceivedHealing:
         if full_id == YUNXIU_WU:
             # 三个原生招式检查自己的71615，然后只在此次命中内挂70176.10并回滚。
             coefficient = Name.THERAPY_DICT['2,70176,10']['atBeTherapyCoefficient']
-        if not coefficient:
+        if full_id == '2,35862,1' and self.game_edition >= 162:
+            # 千疮百孔，10132 Buff.tab 的受疗系数与层数上限。
+            coefficient, exclusive, max_stack = -410, True, 3
+        elif not coefficient:
             return
-        exclusive, max_stack = Name.RECEIVED_HEALING_STACK_RULES.get(full_id, (True, 1))
+        else:
+            exclusive, max_stack = Name.RECEIVED_HEALING_STACK_RULES.get(full_id, (True, 1))
         if full_id == '2,34376,1' and self.game_edition == 162:
             max_stack = 10  # 10121 changes only the stack cap of 失魂.
         slot = getattr(event, 'instanceID', None)

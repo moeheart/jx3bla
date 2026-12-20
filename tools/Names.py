@@ -95,6 +95,7 @@ BOSS_RAW = {"未知": [0, 1, []],
             "伊曼双子": [19, 3, ["伊曼·寂夜", "伊曼·逐焰", "伊曼寂夜", "伊曼逐焰"]],
             # 阿史那承庆在阆风悬城、洛阳之战均为四号；由地图选择复盘类。
             "史朝义": [19, 5, ["史朝義"]],
+            "东方未暝": [20, 1, ["東方未暝", "东方未瞑", "東方未瞑"]],
             }
 
 MAP_NAME_LIST = ["未知地图",  # 0
@@ -117,6 +118,7 @@ MAP_NAME_LIST = ["未知地图",  # 0
                  "阆风悬城",  # 17
                  "挑战阆风悬城",  # 18
                  "洛阳之战",  # 19
+                 "浮屠寂庐",  # 20
                  ]
 
 # 地图ID, logs得分系数, 别名
@@ -139,6 +141,7 @@ MAP_RAW = {"未知地图": [0, 0, [], "未知版本", "0-0"],
            "缚罪之渊": [720, 6, ["縛罪之淵"], "山海源流", "130-3"],
            "阆风悬城": [793, 1, [], "阆风悬城", "130-4"],
            "挑战阆风悬城": [796, 1, ["阆风悬城·元心殿"], "挑战阆风悬城", "130-4"],
+           "浮屠寂庐": [868, 6, ["浮屠寂廬", "25人挑战浮屠寂庐", "25人挑戰浮屠寂廬"], "苍生铸世", "50-1"],
            "洛阳之战": [828, 1, ["洛陽之戰"], "苍生铸世", "50-1", [828, 835, 836]],
            }
 
@@ -174,7 +177,7 @@ GAMEEDITION_RAW = {
     # 区间沿用左闭右开规则；时间戳由显式 UTC+8 生成，与运行机器时区无关。
     "160": ["苍生铸世（测试）", list(LUOYANG_MAP_IDS), [[0, 1793228400]]],
     "161": ["苍生铸世（初版）", list(LUOYANG_MAP_IDS), [[1793228400, LUOYANG_FIRST_NERF]]],
-    "162": ["苍生铸世（一削）", list(LUOYANG_MAP_IDS), [[LUOYANG_FIRST_NERF, 2147483647]]],
+    "162": ["苍生铸世（一削）", [*LUOYANG_MAP_IDS, "868"], [[LUOYANG_FIRST_NERF, 2147483647]]],
 }
 
 BOSS_DICT = {}
@@ -219,7 +222,13 @@ def isLuoyangMap(mapName):
     return str(mapName) in ("828", "835", "836") or "洛阳之战" in str(mapName) or "洛陽之戰" in str(mapName)
 
 
+def isFutuMap(name):
+    return str(name) == "868" or name == "浮屠寂庐" or MAP_TRADITIONAL.get(name) == "浮屠寂庐"
+
+
 def getNickToBoss(nick, mapName=None, templateID=None):
+    if isFutuMap(mapName) and str(templateID) == "138051":
+        return "东方未暝"
     if isLuoyangMap(mapName):
         # 史朝义的分身/友方目标会成为茗伊文件名。限定地图，避免污染其它遭遇。
         if nick in ("煞将", "煞將", "李复", "李復") or str(templateID) in (
@@ -239,7 +248,7 @@ def getJclEncounter(filename):
     if len(parts) < 8:
         return "未知", "未知"
     mapName = parts[6].split("(", 1)[0]
-    mapName = MAP_TRADITIONAL.get(mapName, mapName)
+    mapName = "浮屠寂庐" if parts[6].endswith("(868)") else MAP_TRADITIONAL.get(mapName, mapName)
     bossPart = parts[7]
     bossName = bossPart.split("(", 1)[0]
     templateID = bossPart.rsplit("(", 1)[-1].rstrip(")") if "(" in bossPart else None
@@ -354,6 +363,8 @@ def getIDFromMap(map):
     '''
 
     # Some Luoyang clients and historical rows supply a numeric ID or traditional text.
+    if isFutuMap(map):
+        return "868"
     if str(map) in LUOYANG_MAP_IDS:
         return str(map)
     if map in MAP_TRADITIONAL and MAP_DICT_REVERSE.get(MAP_TRADITIONAL[map]) in LUOYANG_MAP_IDS:

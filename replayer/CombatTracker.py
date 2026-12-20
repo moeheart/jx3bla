@@ -2083,7 +2083,7 @@ class CombatTracker():
         self.isCangsheng = True  # Current runtime profile; retained for result consumers.
         self.boostDict = Name.BOOST_DICT
         self.absorbDict = Name.ABSORB_DICT
-        self.resistDict = Name.RESIST_BY_SCHOOL_DICT
+        self.resistDict = self.timing.resist_profiles
         self.therapyDict = Name.THERAPY_DICT
         if info.battleTime >= LUOYANG_FIRST_NERF:
             # 10121 changed the 1280 healer belt and rings. Only consume actual Buff

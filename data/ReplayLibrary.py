@@ -112,6 +112,7 @@ def header(result):
     return dict(bossAnalyseName=result.bossAnalyseName, mapDetail=result.mapDetail, server=result.server,
                 timestamp=result.timestamp, battleTime=result.battleTime, win=result.win,
                 gameEdition=getGameEditionFromTime(getIDFromMap(result.mapDetail), result.timestamp or 0),
+                dongfangRevision=getattr(result, 'detail', {}).get('dongfangRevision'),
                 winInferred=bool(getattr(result, 'detail', {}).get('winInferred')),
                 panelFingerprint=json.dumps(getattr(result, 'panelFingerprint', ())),
                 rdpsAttributionRevision=tracker['rdps'].get('attributionRevision', 1) if tracker.get('rdps') else None,
@@ -143,6 +144,9 @@ def _needs_victory_check(meta):
 
 
 def _needs_reanalysis(meta, path=None):
+    if (getIDFromMap(meta.get('mapDetail')) == '868' and meta.get('bossAnalyseName') == '东方未暝'
+            and not meta.get('dongfangRevision')):
+        return True
     # A cached 9.0.7 replay may have the old defense, mechanic verdict or ranking stage.
     if (getGameEditionFromTime(getIDFromMap(meta.get('mapDetail')), meta.get('timestamp') or 0) == '162'
             and meta.get('gameEdition') != '162'):

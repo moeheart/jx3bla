@@ -4,7 +4,7 @@ from collections import defaultdict
 from copy import deepcopy
 from dataclasses import replace
 from replayer import Name
-from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS, absorb_capacity
+from replayer.HealingAbsorb import AbsorbOpening, ZIKU_IDS, absorb_buffs, absorb_capacity
 from replayer.HealingPenetration import raid_penetration
 from replayer.Longkui import debt_levels, shield_evidence
 from replayer.RaidHealing import BoostedHeal, DebtPacket, HpLossEvent, NeedlePayment, RaidHealing
@@ -76,7 +76,12 @@ class JclTimingHps:
         self.summon_owners = summon_owners or {}
         self.received = ReceivedHealing(players, self.summon_owners, game_edition)
         self.game_edition = game_edition
-        self.absorb_buffs = Name.THERAPY_ABSORB_BUFFS if game_edition >= 160 else Name.LEGACY_THERAPY_ABSORB_BUFFS
+        self.absorb_buffs = absorb_buffs(game_edition)
+        self.resist_profiles = Name.RESIST_BY_SCHOOL_DICT
+        if game_edition >= 162:
+            # 10132 钻心印、剜骨痕、陨铁震荡均为全系易伤，每层 +1024/1024。
+            self.resist_profiles = {**self.resist_profiles, **{
+                f'2,{key},1': dict.fromkeys(SCHOOLS, -1024) for key in ('34272', '34273', '36082')}}
         self.combat_start = combat_start
         self.bad_periods = bad_periods
         self.period_index = 0
@@ -385,8 +390,8 @@ class JclTimingHps:
         meihua = event.id == '9334' and event.level in (1, 2, 3, 4)
         if meihua or full_id in Name.ABSORB_DICT:
             self._update(self.shields, event, full_id, Name.RESTRICTED_SHIELD_SCHOOLS.get(full_id))
-        if full_id in Name.RESIST_BY_SCHOOL_DICT:
-            self._update(self.resists, event, full_id, Name.RESIST_BY_SCHOOL_DICT[full_id])
+        if full_id in self.resist_profiles:
+            self._update(self.resists, event, full_id, self.resist_profiles[full_id])
         if full_id in self.absorb_buffs:
             self.advance(event.time)
             self._update(self.debts, event, full_id, None)

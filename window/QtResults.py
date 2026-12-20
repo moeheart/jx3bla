@@ -44,6 +44,10 @@ SKILLS = {
     'jwfh': '九微飞花', 'tzhy': '跳珠撼玉',
 }
 LABELS = {
+    'bodyDamage': '本体伤害', 'addDamage': '工匠伤害', 'nailCount': '碎钉刺',
+    'cleaveHits': '顺劈', 'spinHits': '旋舞剪', 'pierceHits': '钻心剜骨', 'bladeHits': '千机飞刃',
+    'breakHits': '碎骨击', 'shockHits': '震荡受击', 'zodiacHits': '黄道受击',
+    'woundsPeak': '千疮百孔峰值', 'shockPeak': '震荡峰值', 'fragilePeak': '脆弱峰值',
     **METRICS, **MARGINAL_METRICS, 'name': '名称', 'occ': '心法', 'score': '评分', 'num': '次数', 'time': '时间',
     'sum': '总量', 'sumPerSec': '每秒', 'percent': '占比', 'HPS': 'HPS', 'numPerSec': '每秒次数',
     'delay': '平均延迟（毫秒）', 'delaySamples': '延迟样本数', 'ticks': '有效跳数', 'effRate': '有效比例',
@@ -591,9 +595,12 @@ class BattleView(QWidget):
             layout.addWidget(warning)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
-        for name, factory in [('团队', self._team),
-                              ('战斗记录', self._mistakes), ('数值统计', self._combat),
-                              ('时间轴', self._timeline), ('个人复盘', self._personal)]:
+        tabs = [('团队', self._team), ('战斗记录', self._mistakes), ('数值统计', self._combat),
+                ('时间轴', self._timeline), ('个人复盘', self._personal)]
+        if self.detail.get('dongfang'):
+            from window.QtDongfang import DongfangView
+            tabs.insert(1, ('首领机制', lambda body: body.addWidget(DongfangView(self))))
+        for name, factory in tabs:
             page, body = _padded_page()
             body.setContentsMargins(0, 0, 0, 0)
             self.pages[self.tabs.addTab(page, name)] = (body, factory)
@@ -815,6 +822,8 @@ class BattleView(QWidget):
             self.combat_selector.currentIndexChanged.emit(self.combat_selector.currentIndex())
 
     def _mistakes(self, body):
+        if self.detail.get('dongfang'):
+            body.addWidget(_label('犯错统计　碎钉刺每轮每人一条提示。选中可查看分摊前后每一口治疗，是否应奶掉由团队分工决定。'))
         self.pot_table = _table()
         self.pot_details = QPlainTextEdit()
         self.pot_details.setReadOnly(True)

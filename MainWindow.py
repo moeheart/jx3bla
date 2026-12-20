@@ -134,4 +134,5 @@ if __name__ == "__main__":
         raise SystemExit(main(sys.argv[2:]))
     else:
         from window.QtDesktop import run
-        raise SystemExit(run(upload_replays="--preview-replay" not in sys.argv))
+        raise SystemExit(run(upload_replays="--preview-replay" not in sys.argv,
+                             offline_preview="--offline-preview" in sys.argv))

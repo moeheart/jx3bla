@@ -7,6 +7,16 @@ from replayer import Name
 # Only they can incur a negative credit. An NPC with the same display name cannot.
 ZIKU_IDS = frozenset({"20399", "71160"})
 
+# 浮屠寂庐 10132，35909/1 的 atGlobalTherapyAbsorb。保留 10009 原始生成表。
+NAIL_CAPACITY = 12000
+ABSORBS_162 = {**Name.THERAPY_ABSORB_BUFFS, "2,35909,1": (NAIL_CAPACITY, 0)}
+
+
+def absorb_buffs(game_edition):
+    if game_edition >= 162:
+        return ABSORBS_162
+    return Name.THERAPY_ABSORB_BUFFS if game_edition >= 160 else Name.LEGACY_THERAPY_ABSORB_BUFFS
+
 
 @dataclass
 class AbsorbOpening:
@@ -28,7 +38,7 @@ def absorb_capacity(full_id, max_health, stacks=1, game_edition=160):
     The caller supplies new stacks, not live stacks, and caps the activation
     separately. Integer rounding is per layer, as in the 自苦 consumption ledger.
     """
-    table = Name.THERAPY_ABSORB_BUFFS if game_edition >= 160 else Name.LEGACY_THERAPY_ABSORB_BUFFS
+    table = absorb_buffs(game_edition)
     parameters = table.get(full_id.strip('"'))
     if parameters is None:
         return None
